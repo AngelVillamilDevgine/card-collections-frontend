@@ -2608,22 +2608,23 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
 .finish-tile small { font-size: 12px; color: var(--ink2); }
 
 /* El cuadro de una carta que tenés EN UNA VARIANTE: lleva la foto o el color del acabado (el relleno va
-   en línea, viene del catálogo). El número y el rótulo van sobre una chapita clara, que es lo que
-   los deja leerse sobre cualquier foto — hay 16 y ninguna se puede medir de antemano. Borde
-   sólido y no punteado: el relleno ya dice «otra versión» mejor que el trazo. */
+   en línea, viene del catálogo). Borde sólido y no punteado: el relleno ya dice «otra versión» mejor
+   que el trazo.
+
+   EL NÚMERO Y EL RÓTULO VAN SIN CAJA. Iban sobre una chapita blanca —también el nombre y la tirada en
+   las fichas anchas de las únicas— y Angel la mandó sacar el 2026-11-30 («quedó ese cuadro blanco
+   alrededor del número y la variante, horrible»); no reintroducirla. Sobre un COLOR liso la tinta
+   la elige `textColorOn` y viaja en línea con el relleno (App.jsx). Sobre una FOTO no hay color que
+   medir —hay 16 y ninguna es pareja—, así que va blanco con contorno oscuro, la misma receta del
+   encabezado de la planilla; el contador de repetidas tiene su propio fondo y no la hereda. */
 .card.variant.filled { border-style: solid; border-color: rgba(32, 29, 26, 0.35); }
-.card .face-number,
-.card.filled .variant-mark {
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--ink);
-  border-radius: 4px;
+.card.filled.photo-fill {
+  color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 3px rgba(0, 0, 0, 0.7);
 }
-.card .face-number { padding: 0 5px; line-height: 1.4; font-weight: 600; }
-.card.filled .variant-mark { padding: 1px 3px; bottom: 3px; left: 3px; }
-/* En las fichas anchas (las únicas) el texto va sobre el relleno liso: lo mismo de arriba, para que se lea. */
-.grid.detailed .card.filled .detail-name,
-.grid.detailed .card.filled .detail-label,
-.grid.detailed .card.filled .backup-detail { background: rgba(255, 255, 255, 0.9); color: var(--ink); border-radius: 4px; padding: 0 5px; align-self: flex-start; }
+.card.filled .dupes { text-shadow: none; }
+.card .face-number { font-weight: 600; }
+.card.filled .variant-mark { bottom: 3px; left: 3px; }
 
 /* El rótulo del encabezado sobre una foto: blanco con contorno oscuro y SIN caja (la chapita blanca se sacó, Angel 2026-11-24); igual que en la imagen que se comparte. */
 .print-table th span.on-photo { color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7); }

@@ -254,12 +254,18 @@ const Card = memo(function Card({ cardKey, number, label, detail, variant, condi
      Sólo con algo que tengas: al restar la última el mantenido anuncia el cuadro vacío
      (`shownQuantity` 0) y el estilo en línea taparía ese aviso. Un acabado sin foto ni color —Común—
      se queda como siempre. Va en `style` y no en una clase por acabado: son 40 colores y fotos que
-     salen del catálogo, que se edita sin recompilar. */
+     salen del catálogo, que se edita sin recompilar.
+
+     EL NÚMERO Y EL RÓTULO VAN SIN CAJA. Iban sobre una chapita blanca y Angel la mandó sacar el
+     2026-11-30 («quedó ese cuadro blanco alrededor del número y la variante, horrible»), igual que
+     antes en el encabezado de la planilla. Sobre un COLOR liso la tinta es la que más contrasta
+     (`textColorOn`, la cuenta de las bandas), y viaja acá junto al relleno; sobre una FOTO no hay
+     color que medir, así que va blanco con contorno oscuro (la clase `photo-fill`, en el CSS). */
   const fill = variant && shownQuantity > 0 && (variant.foto || variant.color) ? variant : null
   const fillStyle = fill
     ? fill.foto
       ? { backgroundImage: `url("${fill.foto}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
-      : { backgroundColor: fill.color }
+      : { backgroundColor: fill.color, color: textColorOn(fill.color) }
     : undefined
 
   /* Sin `title`: decía lo mismo que el aria-label, y varios lectores de pantalla leen la
@@ -268,7 +274,7 @@ const Card = memo(function Card({ cardKey, number, label, detail, variant, condi
      estado y el número chico de la esquina es la cantidad. */
   return (
     <button
-      className={`card ${conditionClass(shownCondition, shownQuantity)}${unsaved ? ' unsaved' : ''}${variant ? ' variant' : ''}${fill ? ' filled' : ''}${subtracting ? ' subtracting' : ''}${detail?.imagen ? ' with-photo' : ''}`}
+      className={`card ${conditionClass(shownCondition, shownQuantity)}${unsaved ? ' unsaved' : ''}${variant ? ' variant' : ''}${fill ? ' filled' : ''}${fill?.foto ? ' photo-fill' : ''}${subtracting ? ' subtracting' : ''}${detail?.imagen ? ' with-photo' : ''}`}
       aria-label={`${accessibleName}. ${statusText}${unsaved ? '. Sin guardar' : ''}`}
       /* La forma estándar de anunciar un atajo de teclado. Restar con Backspace no
          estaba dicho en ningún lado: ni en la ayuda, ni en la etiqueta. Para quien usa
