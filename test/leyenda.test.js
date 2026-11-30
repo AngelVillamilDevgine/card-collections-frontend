@@ -564,9 +564,11 @@ test('Guerreros Legendarios 1: nueve cartas sin variante común', () => {
 /* LA TABLA DE ANGEL (2026-11-24): cada carta de GL1 ofrece EXACTAMENTE lo que dice su fila (un casillero negro es una
    variante que no existe). Hay tres patrones de sobre y uno de caja; Hielo = Azul hielo (Cyan se sacó de GL1 el 2026-11-24: eran lo mismo; el catálogo tenía las dos
    y la tabla trae una). Las marcas que alguien ya tenga en una combinación que no existe NO se tocan: el diálogo deja de
-   ofrecerla y la carta la sigue dibujando. «Rosa cobre» es el Rose del tracker (id ros), que el APK 8.1 no lista en GL1. */
+   ofrecerla y la carta la sigue dibujando. «Rosa cobre» es el Rose del tracker (id ros), que el APK 8.1 no lista en GL1.
+   VERDE MATRIX (2026-11-30, Angel: «ahora viene en todas las cartas»): en la tabla faltaba en el patrón A y en la
+   1222 Full; hoy lo ofrecen las 43 con variantes y la Full. Las 93 que no tienen variantes siguen sin ninguna. */
 test('Guerreros Legendarios 1: cada carta ofrece lo que dice la tabla de Angel', () => {
-  const A = ['dor', 'nar', 'roj', 'azh', 'azu', 'ref', 'fue', 'dia', 'hol', 'pxd', 'maz', 'avi', 'tor']
+  const A = ['dor', 'nar', 'roj', 'azh', 'azu', 'ref', 'fue', 'dia', 'hol', 'pxd', 'maz', 'mtx', 'avi', 'tor']
   const B = ['ros', 'pla', 'dor', 'nar', 'vcl', 'roj', 'azu', 'psy', 'fue', 'hol', 'pxd', 'maz', 'mtx', 'avi', 'sgr']
   const CAJA = ['pla', 'dor', 'nar', 'vcl', 'vio', 'azh', 'azu', 'hol', 'pxd', 'ref', 'avi', 'fue', 'maz', 'mtx', 'psy', 'dia', 'arc', 'sgr']
   const SIN_COMUN = [1098, 1099, 1127, 1157, 1158, 1167, 1199, 1204, 1223]
@@ -583,6 +585,10 @@ test('Guerreros Legendarios 1: cada carta ofrece lo que dice la tabla de Angel',
   }
   /* La F1222 («1222 Full») sigue el patrón A, con común. */
   assert.deepEqual(variantsFor(appExpansion('ley-gl1f'), 1222).map((v) => v.id).sort(), [...A, 'com'].sort())
+  /* Verde Matrix: en todas las que tienen variantes, y en ninguna de las que no. */
+  const conVerdeMatrix = gl1.cardNumbers.filter((n) => variantsFor(gl1, n).some((v) => v.id === 'mtx'))
+  assert.deepEqual(conVerdeMatrix, gl1.cardNumbers.filter((n) => variantsFor(gl1, n).length > 0))
+  assert.equal(conVerdeMatrix.length, 43)
   /* Los nombres que pidió Angel, con el mismo id de siempre. */
   const byId = Object.fromEntries(gl1.variantes.map((v) => [v.id, v.nombre]))
   assert.equal(byId.ros, 'Rosa cobre')

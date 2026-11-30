@@ -877,7 +877,7 @@
           ]
         },
         {
-          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres: no existen en rosa cobre, plateado, verde oliva, ocular, verde matrix ni hippie",
+          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres: no existen en rosa cobre, plateado, verde oliva, ocular ni hippie. Verde Matrix desde el 2026-11-30 (Angel: ahora viene en todas las cartas)",
           "variantes": [
             { "id": "avi", "corto": "AVI", "nombre": "Azul Viento" },
             { "id": "azh", "corto": "AHI", "nombre": "Azul hielo" },
@@ -888,6 +888,7 @@
             { "id": "fue", "corto": "FVI", "nombre": "Fucsia Viento" },
             { "id": "hol", "corto": "HOL", "nombre": "Holográfica" },
             { "id": "maz", "corto": "AMA", "nombre": "Azul Matrix" },
+            { "id": "mtx", "corto": "VMA", "nombre": "Verde Matrix" },
             { "id": "nar", "corto": "NAR", "nombre": "Naranja" },
             { "id": "pxd", "corto": "PIX", "nombre": "PixelGlitter dorado" },
             { "id": "ref", "corto": "RVI", "nombre": "Rojo Viento" },
@@ -922,6 +923,7 @@
             { "id": "fue", "corto": "FVI", "nombre": "Fucsia Viento" },
             { "id": "hol", "corto": "HOL", "nombre": "Holográfica" },
             { "id": "maz", "corto": "AMA", "nombre": "Azul Matrix" },
+            { "id": "mtx", "corto": "VMA", "nombre": "Verde Matrix" },
             { "id": "nar", "corto": "NAR", "nombre": "Naranja" },
             { "id": "pxd", "corto": "PIX", "nombre": "PixelGlitter dorado" },
             { "id": "ref", "corto": "RVI", "nombre": "Rojo Viento" },
@@ -1010,7 +1012,7 @@
       "fuera": true,
       "grupos": [
         {
-          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres, 1222 Full: igual que el patron A (sin rosa cobre, plateado, verde oliva, ocular, verde matrix ni hippie)",
+          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres, 1222 Full: igual que el patron A (sin rosa cobre, plateado, verde oliva, ocular ni hippie). Verde Matrix desde el 2026-11-30 (Angel: ahora viene en todas las cartas)",
           "variantes": [
             { "id": "avi", "corto": "AVI", "nombre": "Azul Viento" },
             { "id": "azh", "corto": "AHI", "nombre": "Azul hielo" },
@@ -1021,6 +1023,7 @@
             { "id": "fue", "corto": "FVI", "nombre": "Fucsia Viento" },
             { "id": "hol", "corto": "HOL", "nombre": "Holográfica" },
             { "id": "maz", "corto": "AMA", "nombre": "Azul Matrix" },
+            { "id": "mtx", "corto": "VMA", "nombre": "Verde Matrix" },
             { "id": "nar", "corto": "NAR", "nombre": "Naranja" },
             { "id": "pxd", "corto": "PIX", "nombre": "PixelGlitter dorado" },
             { "id": "ref", "corto": "RVI", "nombre": "Rojo Viento" },
