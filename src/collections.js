@@ -226,6 +226,25 @@ export function missingVariantsOf(exp, n, quantities, drawable) {
   return cardVariants.filter((v) => !((quantities[slotKey(exp.id, n, v.id)] ?? 0) > 0))
 }
 
+/* QUÉ COLUMNAS DE LA PLANILLA DE VARIANTES ESTÁN COMPLETAS: tenés ese fondo en TODAS las cartas
+   donde existe. Ahí la planilla traza una línea a lo largo de la columna en vez de una tilde por
+   celda (pedido de Angel, 2026-11-30): la columna no se saca —«como para no excluirla
+   directamente»— pero se lee de un vistazo que ese color ya está. Una celda `null` es «no existe
+   en ese fondo» y no cuenta ni a favor ni en contra; una columna donde no existe en NINGUNA carta
+   no está completa: no hay nada que tener. Vive acá y no en ExportDialog para poder testearla. */
+export function fullColumns(rows, columnCount) {
+  return Array.from({ length: columnCount }, (_, i) => {
+    let offered = 0
+    for (const row of rows) {
+      const cell = row.cells[i]
+      if (!cell) continue
+      if (!cell.owned) return false
+      offered++
+    }
+    return offered > 0
+  })
+}
+
 /* CÓMO SE LLAMA UNA CARTA, y no es sólo su número.
  *
  * En Leyenda hay dos expansiones que repiten números de otra: `ley-f` va de 504 a 513 y

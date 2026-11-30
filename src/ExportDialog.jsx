@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trapFocus, useCloseOnEscape } from './dialog'
-import { slotsOf, missingVariantsOf, cardLabel, variantsFor, slotKey } from './collections'
+import { slotsOf, missingVariantsOf, cardLabel, variantsFor, slotKey, fullColumns } from './collections'
 import { CONDITIONS } from './conditions'
 import { downloadBlob } from './api'
 import { columnStyleOf, CELL_WASH } from './color'
@@ -267,6 +267,16 @@ function buildText(mode, selectedExpansions, catalog, quantities, heading, varia
 const ABSENT_GRAY = '#9a9a9a'
 const variantShort = (v) => v.corto ?? v.id.toUpperCase()
 
+/* La leyenda, por partes: la imagen y la vista previa dicen lo mismo, y la de la LÍNEA sólo va
+   cuando hay alguna columna completa — explicar un signo que no está en la hoja es ruido. */
+const legendParts = (full, date) => [
+  '✓ la tenés',
+  ...(full.some(Boolean) ? ['línea: tenés todas las de ese fondo'] : []),
+  'vacía: te falta',
+  'gris oscuro: no existe en ese fondo',
+  date,
+]
+
 /* La columna de cada acabado lleva su foto o su color: `columnStyleOf`, en `color.js`. */
 /* Las fotos del canvas: se cargan una vez por dirección y se guardan. Una que falla resuelve null y
    la columna cae al color — no tumba la imagen entera. Es el mismo origen que la página, así que el
@@ -310,7 +320,7 @@ function drawCover(ctx, img, x, y, w, h) {
 }
 
 function sheetImageCanvas(table, legendDate, images = new Map()) {
-  const { exp, cols, rows, offeredCells, ownedCells } = table
+  const { exp, cols, rows, offeredCells, ownedCells, full } = table
   const styles = cols.map((v) => columnStyleOf(v, images.has(v.id)))
 
   /* Medición en un contexto descartable: el ancho de la columna de la carta lo manda el
@@ -320,26 +330,41 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   const cardW = Math.ceil(Math.max(60, ...rows.map((r) => probe.measureText(r.label).width + 16)))
   probe.font = '600 10px system-ui, sans-serif'
   probe.letterSpacing = '1px'
-  const colW = Math.ceil(Math.max(26, ...cols.map((v) => probe.measureText(variantShort(v)).width + 12)))
+  let colW = Math.ceil(Math.max(26, ...cols.map((v) => probe.measureText(variantShort(v)).width + 12)))
   probe.letterSpacing = '0px'
   const headH = 24
   const rowH = 22
   const pad = 14
+  /* UNA TABLA ANGOSTA NO PUEDE MANDAR EL ANCHO DE LA IMAGEN: las Cartas F son tres columnas y
+     daban 202 px, con el título cortado contra el borde («29 de 30 variante») y la leyenda en
+     cinco renglones. El piso es lo que mide el título (y 340 para la leyenda), y las columnas se
+     estiran hasta llenarlo, como hace la tabla de la vista previa. */
+  const title = `${exp.nombre} · ${ownedCells} de ${offeredCells} variantes`
+  probe.font = '700 15px system-ui, sans-serif'
+  const minW = Math.max(340, Math.ceil(probe.measureText(title).width) + pad * 2)
+  if (pad * 2 + cardW + cols.length * colW < minW) colW = Math.ceil((minW - pad * 2 - cardW) / cols.length)
   const w = pad * 2 + cardW + cols.length * colW
 
   /* La clave de los cortos — «NA Naranja · RO Rojo…» — envuelta al ancho de la tabla:
      el que recibe la imagen por WhatsApp no tiene otra forma de saber qué es «TU». */
   probe.font = '11px system-ui, sans-serif'
-  const keyLines = []
-  let line = ''
-  for (const part of cols.map((v) => `${variantShort(v)} ${v.nombre}`)) {
-    const joined = line ? `${line} · ${part}` : part
-    if (line && probe.measureText(joined).width > w - pad * 2) { keyLines.push(line); line = part }
-    else line = joined
+  const wrap = (parts) => {
+    const lines = []
+    let line = ''
+    for (const part of parts) {
+      const joined = line ? `${line} · ${part}` : part
+      if (line && probe.measureText(joined).width > w - pad * 2) { lines.push(line); line = part }
+      else line = joined
+    }
+    if (line) lines.push(line)
+    return lines
   }
-  if (line) keyLines.push(line)
+  const keyLines = wrap(cols.map((v) => `${variantShort(v)} ${v.nombre}`))
+  /* La leyenda también envuelve: en una tabla angosta (las Cartas F son tres columnas) se cortaba
+     contra el borde derecho de la imagen. */
+  const legendLines = wrap(legendParts(full, legendDate))
 
-  const titleH = 44 + keyLines.length * 15
+  const titleH = 29 + (legendLines.length + keyLines.length) * 15
   /* El pie con la dirección, como en el texto exportado y por lo mismo: la imagen la ve
      gente que no sabe que la app existe, y el pie es lo único que se lo dice. */
   const footH = 26
@@ -356,11 +381,11 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   ctx.fillRect(0, 0, w, h)
   ctx.fillStyle = '#1a1a1a'
   ctx.font = '700 15px system-ui, sans-serif'
-  ctx.fillText(`${exp.nombre} · ${ownedCells} de ${offeredCells} variantes`, pad, 21)
+  ctx.fillText(title, pad, 21)
   ctx.fillStyle = '#555'
   ctx.font = '11px system-ui, sans-serif'
-  ctx.fillText(`✓ la tenés · vacía: te falta · gris oscuro: no existe en ese fondo · ${legendDate}`, pad, 38)
-  keyLines.forEach((k, i) => ctx.fillText(k, pad, 53 + i * 15))
+  legendLines.forEach((k, i) => ctx.fillText(k, pad, 38 + i * 15))
+  keyLines.forEach((k, i) => ctx.fillText(k, pad, 38 + (legendLines.length + i) * 15))
 
   const left = pad
   const top = titleH
@@ -416,7 +441,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
       if (!cell) {
         ctx.fillStyle = ABSENT_GRAY
         ctx.fillRect(x, y, colW, rowH)
-      } else if (cell.owned) {
+      } else if (cell.owned && !full[ci]) {
         ctx.fillStyle = styles[ci] ? styles[ci].cellInk : '#1a1a1a'
         ctx.font = '700 13px system-ui, sans-serif'
         ctx.fillText('✓', x + colW / 2, y + rowH / 2 + 1)
@@ -440,6 +465,22 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
     ctx.lineTo(left + cardW + cols.length * colW, y)
   }
   ctx.stroke()
+
+  /* LA COLUMNA COMPLETA lleva UNA línea de punta a punta en vez de una tilde por celda (pedido de
+     Angel, 2026-11-30): la columna sigue ahí, pero se lee de un vistazo que ese fondo ya está. Pasa
+     también por las celdas grises —en esa columna no queda nada por conseguir— y va DESPUÉS de la
+     grilla: dibujada antes, las líneas horizontales la cortaban en cada fila. */
+  ctx.lineCap = 'round'
+  ctx.lineWidth = 2
+  full.forEach((isFull, i) => {
+    if (!isFull) return
+    const x = left + cardW + i * colW + colW / 2
+    ctx.strokeStyle = styles[i] ? styles[i].cellInk : '#1a1a1a'
+    ctx.beginPath()
+    ctx.moveTo(x, top + headH + 4)
+    ctx.lineTo(x, gridBottom - 4)
+    ctx.stroke()
+  })
 
   ctx.fillStyle = '#555'
   ctx.font = '600 12px system-ui, sans-serif'
@@ -540,7 +581,7 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
       const name = exp.detalle?.[n]?.nombre ?? null
       rows.push({ n, label: cardLabel(exp, n) + (name ? ` · ${name}` : ''), cells })
     }
-    if (rows.length) tables.push({ exp, cols, rows, offeredCells, ownedCells })
+    if (rows.length) tables.push({ exp, cols, rows, offeredCells, ownedCells, full: fullColumns(rows, cols.length) })
   }
   const legendDate = new Date().toLocaleDateString('es-AR')
 
@@ -562,10 +603,9 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
       <div className="print-sheet-body">
         <h1>{heading ? `${heading} · ` : ''}Planilla de variantes</h1>
         <p className="print-sheet-legend">
-          ✓ la tenés · vacía: te falta · gris oscuro: no existe en ese fondo
-          · {legendDate}
+          {legendParts(tables.flatMap((t) => t.full), legendDate).join(' · ')}
         </p>
-        {tables.map(({ exp, cols, rows, offeredCells, ownedCells }) => {
+        {tables.map(({ exp, cols, rows, offeredCells, ownedCells, full }) => {
           const styles = cols.map((v) => columnStyleOf(v))
           return (
           <section key={exp.id} className="print-table">
@@ -602,14 +642,21 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
                         tiene que leerse aunque el gris pase desapercibido. El gris le
                         gana al tinte de la columna a propósito: «no existe» es más
                         fuerte que «de qué color es». */}
+                    {/* En una columna COMPLETA no va la tilde: va la línea de punta a punta
+                        (`td.full::after`), igual que en la imagen. El color de la línea viaja en
+                        una variable para que sea UNO por columna, también sobre las grises. */}
                     {cells.map((c, i) => (
                       <td
                         key={cols[i].id}
-                        className={c ? (c.owned ? 'owned' : '') : 'absent'}
+                        className={`${c ? (c.owned ? 'owned' : '') : 'absent'}${full[i] ? ' full' : ''}`}
                         title={c ? undefined : 'No existe en ese fondo'}
-                        style={c && styles[i] ? cellStyle(styles[i]) : undefined}
+                        aria-label={c && full[i] ? 'La tenés' : undefined}
+                        style={{
+                          ...(c && styles[i] ? cellStyle(styles[i]) : null),
+                          ...(full[i] ? { '--full-line': styles[i]?.cellInk ?? '#1a1a1a' } : null),
+                        }}
                       >
-                        {c ? (c.owned ? '✓' : '') : null}
+                        {c ? (c.owned && !full[i] ? '✓' : '') : null}
                       </td>
                     ))}
                   </tr>

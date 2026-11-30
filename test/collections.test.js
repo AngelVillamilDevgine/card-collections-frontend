@@ -15,7 +15,7 @@ import {
   parseNumberList, bulkTargets, bulkPlan, expansionRangeText,
   COLLECTIONS, DEFAULT_COLLECTION, readCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, albumNames, cardLabel, cardDetail, listLabel, albumPercent,
   withVariants, variantsFor, slotKey, slotsOf, missingVariantsOf, albumTally, closestToComplete, drawableVariants, pointsToASlot, numbersOf,
-  slotOf, slotName, orphanName, completionBy, countsInTally, expansionForNumber, plainNumberRun, finishGuide, holeOwned,
+  slotOf, slotName, orphanName, completionBy, countsInTally, expansionForNumber, plainNumberRun, finishGuide, holeOwned, fullColumns,
 } from '../src/collections.js'
 import { columnStyleOf, tintOf } from '../src/color.js'
 
@@ -1030,4 +1030,27 @@ test('expansionRangeText: usa el mismo rótulo que el resto', () => {
   assert.equal(expansionRangeText(by('exp-1')), '1–129')
   assert.equal(expansionRangeText(by('especiales')), '504E–513E')
   assert.equal(expansionRangeText(by('manuales')), 'Manual 1–Manual 10')
+})
+
+// ---------------------------------------------------------------- fullColumns
+
+/* La planilla traza una línea en la columna que tenés COMPLETA (pedido de Angel, 2026-11-30). Lo
+   que no se ve mirando la pantalla con los datos de hoy son los bordes: una columna donde ese
+   fondo no existe en ninguna carta NO está completa (no hay nada que tener), y una sola celda
+   que falte alcanza para que no lo esté. */
+test('fullColumns: completa es tener ese fondo en TODAS las cartas donde existe', () => {
+  const has = { owned: true }
+  const lacks = { owned: false }
+  const rows = [
+    { cells: [has, has, null, lacks, null] },
+    { cells: [has, null, null, has, null] },
+    { cells: [has, has, null, has, lacks] },
+  ]
+  assert.deepEqual(fullColumns(rows, 5), [true, true, false, false, false])
+  /* columna 0: las tres · 1: las dos donde existe (la del medio no existe y no cuenta en contra)
+     · 2: no existe en ninguna · 3: falta la primera · 4: existe en una sola y falta */
+})
+
+test('fullColumns: sin filas no hay ninguna columna completa', () => {
+  assert.deepEqual(fullColumns([], 3), [false, false, false])
 })

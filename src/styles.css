@@ -2256,6 +2256,23 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
   background: #9a9a9a;
 }
 .print-table td.owned { font-weight: 700; }
+/* LA COLUMNA COMPLETA: una línea de punta a punta en vez de una tilde por celda, igual que en la
+   imagen (Angel, 2026-11-30). Cada celda dibuja su tramo y se estira 1px sobre los bordes para que
+   no se corte entre filas; la primera y la última dejan el mismo aire que el canvas. Posicionada
+   SIN z-index: queda debajo de la columna fija «Carta» (z 1), como pide la escalera de arriba. */
+.print-table td.full { position: relative; }
+.print-table td.full::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--full-line, #1a1a1a);
+}
+.print-table tbody tr:first-child td.full::after { top: 4px; border-radius: 1px 1px 0 0; }
+.print-table tbody tr:last-child td.full::after { bottom: 4px; border-radius: 0 0 1px 1px; }
 
 /* ----------------------------- barra lateral ----------------------------- */
 
