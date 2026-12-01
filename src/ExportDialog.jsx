@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trapFocus, useCloseOnEscape } from './dialog'
-import { slotsOf, missingVariantsOf, cardLabel, variantsFor, slotKey, fullColumns } from './collections'
+import { slotsOf, missingVariantsOf, cardLabel, variantsFor, slotKey } from './collections'
 import { CONDITIONS } from './conditions'
 import { downloadBlob } from './api'
 import { columnStyleOf, CELL_WASH } from './color'
@@ -267,15 +267,11 @@ function buildText(mode, selectedExpansions, catalog, quantities, heading, varia
 const ABSENT_GRAY = '#9a9a9a'
 const variantShort = (v) => v.corto ?? v.id.toUpperCase()
 
-/* La leyenda, por partes: la imagen y la vista previa dicen lo mismo, y la de la LÍNEA sólo va
-   cuando hay alguna columna completa — explicar un signo que no está en la hoja es ruido. */
-const legendParts = (full, date) => [
-  '✓ la tenés',
-  ...(full.some(Boolean) ? ['línea: tenés todas las de ese fondo'] : []),
-  'vacía: te falta',
-  'gris oscuro: no existe en ese fondo',
-  date,
-]
+/* La leyenda, por partes: la imagen y la vista previa dicen lo mismo, y en la imagen envuelve.
+   SÓLO TILDES: un día (2026-11-30) la columna que tenías completa llevó una línea de punta a
+   punta en vez de una tilde por celda, y Angel la mandó sacar al otro día — «sin la línea esa,
+   que vuelvan los sólo tildes». No reintroducirla. */
+const legendParts = (date) => ['✓ la tenés', 'vacía: te falta', 'gris oscuro: no existe en ese fondo', date]
 
 /* La columna de cada acabado lleva su foto o su color: `columnStyleOf`, en `color.js`. */
 /* Las fotos del canvas: se cargan una vez por dirección y se guardan. Una que falla resuelve null y
@@ -320,7 +316,7 @@ function drawCover(ctx, img, x, y, w, h) {
 }
 
 function sheetImageCanvas(table, legendDate, images = new Map()) {
-  const { exp, cols, rows, offeredCells, ownedCells, full } = table
+  const { exp, cols, rows, offeredCells, ownedCells } = table
   const styles = cols.map((v) => columnStyleOf(v, images.has(v.id)))
 
   /* Medición en un contexto descartable: el ancho de la columna de la carta lo manda el
@@ -362,7 +358,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   const keyLines = wrap(cols.map((v) => `${variantShort(v)} ${v.nombre}`))
   /* La leyenda también envuelve: en una tabla angosta (las Cartas F son tres columnas) se cortaba
      contra el borde derecho de la imagen. */
-  const legendLines = wrap(legendParts(full, legendDate))
+  const legendLines = wrap(legendParts(legendDate))
 
   const titleH = 29 + (legendLines.length + keyLines.length) * 15
   /* El pie con la dirección, como en el texto exportado y por lo mismo: la imagen la ve
@@ -441,7 +437,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
       if (!cell) {
         ctx.fillStyle = ABSENT_GRAY
         ctx.fillRect(x, y, colW, rowH)
-      } else if (cell.owned && !full[ci]) {
+      } else if (cell.owned) {
         ctx.fillStyle = styles[ci] ? styles[ci].cellInk : '#1a1a1a'
         ctx.font = '700 13px system-ui, sans-serif'
         ctx.fillText('✓', x + colW / 2, y + rowH / 2 + 1)
@@ -465,22 +461,6 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
     ctx.lineTo(left + cardW + cols.length * colW, y)
   }
   ctx.stroke()
-
-  /* LA COLUMNA COMPLETA lleva UNA línea de punta a punta en vez de una tilde por celda (pedido de
-     Angel, 2026-11-30): la columna sigue ahí, pero se lee de un vistazo que ese fondo ya está. Pasa
-     también por las celdas grises —en esa columna no queda nada por conseguir— y va DESPUÉS de la
-     grilla: dibujada antes, las líneas horizontales la cortaban en cada fila. */
-  ctx.lineCap = 'round'
-  ctx.lineWidth = 2
-  full.forEach((isFull, i) => {
-    if (!isFull) return
-    const x = left + cardW + i * colW + colW / 2
-    ctx.strokeStyle = styles[i] ? styles[i].cellInk : '#1a1a1a'
-    ctx.beginPath()
-    ctx.moveTo(x, top + headH + 4)
-    ctx.lineTo(x, gridBottom - 4)
-    ctx.stroke()
-  })
 
   ctx.fillStyle = '#555'
   ctx.font = '600 12px system-ui, sans-serif'
@@ -581,7 +561,7 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
       const name = exp.detalle?.[n]?.nombre ?? null
       rows.push({ n, label: cardLabel(exp, n) + (name ? ` · ${name}` : ''), cells })
     }
-    if (rows.length) tables.push({ exp, cols, rows, offeredCells, ownedCells, full: fullColumns(rows, cols.length) })
+    if (rows.length) tables.push({ exp, cols, rows, offeredCells, ownedCells })
   }
   const legendDate = new Date().toLocaleDateString('es-AR')
 
@@ -603,9 +583,9 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
       <div className="print-sheet-body">
         <h1>{heading ? `${heading} · ` : ''}Planilla de variantes</h1>
         <p className="print-sheet-legend">
-          {legendParts(tables.flatMap((t) => t.full), legendDate).join(' · ')}
+          {legendParts(legendDate).join(' · ')}
         </p>
-        {tables.map(({ exp, cols, rows, offeredCells, ownedCells, full }) => {
+        {tables.map(({ exp, cols, rows, offeredCells, ownedCells }) => {
           const styles = cols.map((v) => columnStyleOf(v))
           return (
           <section key={exp.id} className="print-table">
@@ -642,21 +622,14 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
                         tiene que leerse aunque el gris pase desapercibido. El gris le
                         gana al tinte de la columna a propósito: «no existe» es más
                         fuerte que «de qué color es». */}
-                    {/* En una columna COMPLETA no va la tilde: va la línea de punta a punta
-                        (`td.full::after`), igual que en la imagen. El color de la línea viaja en
-                        una variable para que sea UNO por columna, también sobre las grises. */}
                     {cells.map((c, i) => (
                       <td
                         key={cols[i].id}
-                        className={`${c ? (c.owned ? 'owned' : '') : 'absent'}${full[i] ? ' full' : ''}`}
+                        className={c ? (c.owned ? 'owned' : '') : 'absent'}
                         title={c ? undefined : 'No existe en ese fondo'}
-                        aria-label={c && full[i] ? 'La tenés' : undefined}
-                        style={{
-                          ...(c && styles[i] ? cellStyle(styles[i]) : null),
-                          ...(full[i] ? { '--full-line': styles[i]?.cellInk ?? '#1a1a1a' } : null),
-                        }}
+                        style={c && styles[i] ? cellStyle(styles[i]) : undefined}
                       >
-                        {c ? (c.owned && !full[i] ? '✓' : '') : null}
+                        {c ? (c.owned ? '✓' : '') : null}
                       </td>
                     ))}
                   </tr>
