@@ -937,7 +937,7 @@
           ]
         },
         {
-          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres: no existen en azul hielo, rojo viento, diamantes ni tornasolado",
+          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres: no existen en azul hielo, diamantes ni tornasolado. Rojo Viento desde el 2026-12-01 (Angel: pone todas las rojo viento disponible)",
           "variantes": [
             { "id": "avi", "corto": "AVI", "nombre": "Azul Viento" },
             { "id": "azu", "corto": "AZU", "nombre": "Azul" },
@@ -951,6 +951,7 @@
             { "id": "pla", "corto": "PLA", "nombre": "Plateado" },
             { "id": "psy", "corto": "OCU", "nombre": "Ocular" },
             { "id": "pxd", "corto": "PIX", "nombre": "PixelGlitter dorado" },
+            { "id": "ref", "corto": "RVI", "nombre": "Rojo Viento" },
             { "id": "roj", "corto": "ROJ", "nombre": "Rojo" },
             { "id": "ros", "corto": "ROS", "nombre": "Rosa cobre" },
             { "id": "sgr", "corto": "HIP", "nombre": "Hippie" },
@@ -987,6 +988,7 @@
             { "id": "pla", "corto": "PLA", "nombre": "Plateado" },
             { "id": "psy", "corto": "OCU", "nombre": "Ocular" },
             { "id": "pxd", "corto": "PIX", "nombre": "PixelGlitter dorado" },
+            { "id": "ref", "corto": "RVI", "nombre": "Rojo Viento" },
             { "id": "roj", "corto": "ROJ", "nombre": "Rojo" },
             { "id": "ros", "corto": "ROS", "nombre": "Rosa cobre" },
             { "id": "sgr", "corto": "HIP", "nombre": "Hippie" },
