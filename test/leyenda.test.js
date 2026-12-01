@@ -585,8 +585,10 @@ test('Guerreros Legendarios 1: cada carta ofrece lo que dice la tabla de Angel',
     const esperadas = SIN_COMUN.includes(n) ? ids : [...ids, 'com']
     assert.deepEqual(variantsFor(gl1, n).map((v) => v.id).sort(), [...esperadas].sort(), `la ${n}`)
   }
-  /* La F1222 («1222 Full») sigue el patrón A, con común. */
-  assert.deepEqual(variantsFor(appExpansion('ley-gl1f'), 1222).map((v) => v.id).sort(), [...A, 'com'].sort())
+  /* La F1222 («1222 Full») sigue el patrón A y NO existe en común (Angel, 2026-12-01: «sacá la variante común de la
+     1222 full background y dejala en la 1222 de la lista normal»). La 1222 de la corrida sí la conserva. */
+  assert.deepEqual(variantsFor(appExpansion('ley-gl1f'), 1222).map((v) => v.id).sort(), [...A].sort())
+  assert.ok(variantsFor(gl1, 1222).some((v) => v.id === 'com'), 'la 1222 de la corrida conserva la Común')
   /* Verde Matrix y Rojo Viento: en todas las que tienen variantes, y en ninguna de las que no. */
   const conVariantes = gl1.cardNumbers.filter((n) => variantsFor(gl1, n).length > 0)
   assert.equal(conVariantes.length, 43)

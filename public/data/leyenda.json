@@ -1014,12 +1014,11 @@
       "fuera": true,
       "grupos": [
         {
-          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres, 1222 Full: igual que el patron A (sin rosa cobre, plateado, verde oliva, ocular ni hippie). Verde Matrix desde el 2026-11-30 (Angel: ahora viene en todas las cartas)",
+          "_de": "Angel, 2026-11-24, tabla de variantes: De sobres, 1222 Full: igual que el patron A (sin rosa cobre, plateado, verde oliva, ocular ni hippie). Verde Matrix desde el 2026-11-30 (Angel: ahora viene en todas las cartas). SIN comun desde el 2026-12-01 (Angel: la comun es de la 1222 de la corrida, no de la Full)",
           "variantes": [
             { "id": "avi", "corto": "AVI", "nombre": "Azul Viento" },
             { "id": "azh", "corto": "AHI", "nombre": "Azul hielo" },
             { "id": "azu", "corto": "AZU", "nombre": "Azul" },
-            { "id": "com", "corto": "COM", "nombre": "Común" },
             { "id": "dia", "corto": "DIA", "nombre": "Diamantes" },
             { "id": "dor", "corto": "DOR", "nombre": "Dorado" },
             { "id": "fue", "corto": "FVI", "nombre": "Fucsia Viento" },
