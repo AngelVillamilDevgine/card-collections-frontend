@@ -15,6 +15,9 @@
 
 export const STALE_DAYS = {
   respaldo: 2,
+  /* La copia FUERA del server (un bucket de R2), desde el 2026-12-02. Sube con el respaldo
+     de cada noche, así que tiene su mismo plazo. Es la única que cubre perder el server. */
+  respaldo_afuera: 2,
   restauracion: 10,
   despliegue: null, // no envejece: el último deploy puede ser de hace un mes y estar bien
 }
@@ -35,6 +38,7 @@ export function isStale(entry, key) {
    que va en castellano como todo lo que se lee. */
 export const STALE_LABEL = {
   respaldo: 'la copia de la base',
+  respaldo_afuera: 'la copia fuera del server',
   restauracion: 'la prueba de restauración',
 }
 

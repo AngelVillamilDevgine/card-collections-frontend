@@ -33,6 +33,7 @@ function timeAgo(minutes) {
 function HealthStatus({ health }) {
   if (!health) return null
   const r = health.respaldo
+  const a = health.respaldo_afuera
   const d = health.despliegue
   const p = health.restauracion
 
@@ -43,6 +44,18 @@ function HealthStatus({ health }) {
       detail: r
         ? `${timeAgo(r.hace)} · ${Math.round((r.valor?.bytes ?? 0) / 1024)} KB · ${r.valor?.copias ?? '?'} guardadas`
         : 'nunca se anotó ninguna',
+    },
+    {
+      /* LA COPIA DE AFUERA (2026-12-02). El renglón de arriba dice que hay copia EN el
+         server; éste, que esa misma copia está además en otro lado —un bucket de R2—,
+         comprobada contra el MD5 del archivo local. Es lo único que cubre perder el server
+         entero. `dbz-respaldo.sh` anota SÓLO cuando lo que quedó arriba coincide, así que
+         si deja de subir, esto envejece y se pone rojo solo. */
+      label: 'Copia fuera del server',
+      isBad: isStale(a, 'respaldo_afuera'),
+      detail: a
+        ? `${timeAgo(a.hace)} · ${Math.round((a.valor?.bytes ?? 0) / 1024)} KB · en R2`
+        : 'nunca se subió ninguna',
     },
     {
       /* TENER COPIAS NO ES LO MISMO QUE PODER RESTAURARLAS, y ése es el renglón que
