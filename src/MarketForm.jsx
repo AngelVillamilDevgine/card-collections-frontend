@@ -6,6 +6,7 @@ import {
   LISTING_KINDS, TITLE_MAX, DESCRIPTION_MAX, MAX_PHOTOS, buildListing, cardTitle, parsePrice, formatPrice,
 } from './listing'
 import { preparePhoto } from './photo'
+import PhotoCropper from './PhotoCropper'
 
 /* CREAR UNA PUBLICACIÓN. Lo que decidió Angel y esto implementa: tres tipos (carta, lote,
  * sellado); si es una carta se elige del catálogo y el título se arma solo; hasta cuatro
@@ -27,13 +28,21 @@ const EXAMPLES = {
   sealed: 'Ej.: Caja sellada de Leyenda Personajes',
 }
 
-export default function MarketForm({ collections, catalogs, profileOpen, onEditProfile, onSessionExpired, onDone, onCancel }) {
+export default function MarketForm({
+  collections, catalogs, profileOpen, onEditProfile, onSessionExpired, onDone, onCancel,
+  cropping = false, onOpenCrop, onCloseCrop,
+}) {
   const [form, setForm] = useState({
     kind: 'card', collection: collections[0]?.id ?? '', expansionId: '', number: '', variantId: '',
     condition: 'bien', title: '', description: '', price: '', negotiable: false,
   })
-  /* Cada foto: { key, blob, preview, uploaded }. `uploaded` se llena cuando ya está arriba. */
+  /* Cada foto: { key, file, edit, blob, preview, uploaded }. `file` es el archivo elegido, que
+     se guarda para poder recortarla de nuevo desde la original; `edit` es el recorte (null si
+     nadie la tocó: se sube entera); `uploaded` se llena cuando ya está arriba. */
   const [photos, setPhotos] = useState([])
+  /* Cuál se está recortando. Que el recorte esté ABIERTO lo dice `cropping`, que viene de la
+     dirección (`#mercado/nueva/recorte`): así Atrás lo cierra sin llevarse el formulario. */
+  const [cropKey, setCropKey] = useState(null)
   const [preparing, setPreparing] = useState(false)
   const [error, setError] = useState(null) // { field, message }: va al lado de ese campo
   const [phase, setPhase] = useState('editing') // editing | sending | failed
@@ -111,7 +120,7 @@ export default function MarketForm({ collections, catalogs, profileOpen, onEditP
         const { blob, preview } = await preparePhoto(file)
         if (!alive.current) return
         setPhotos((list) => (list.length < MAX_PHOTOS
-          ? [...list, { key: ++photoKey.current, blob, preview, uploaded: null }]
+          ? [...list, { key: ++photoKey.current, file, edit: null, blob, preview, uploaded: null }]
           : list))
       } catch {
         unreadable++
@@ -180,12 +189,20 @@ export default function MarketForm({ collections, catalogs, profileOpen, onEditP
     if (alive.current) onCancel()
   }
 
+  const cropPhoto = cropping ? photos.find((p) => p.key === cropKey && !p.uploaded) : null
+  const openCrop = (photo) => { setCropKey(photo.key); setError(null); onOpenCrop() }
+  const cropped = (edit, result) => {
+    setPhotos((list) => list.map((p) => (p.key === cropKey ? { ...p, edit, ...result } : p)))
+    onCloseCrop()
+  }
+
   const changeKind = (kind) => set({ kind })
   const changeCollection = (collection) => set({ collection, expansionId: '', number: '', variantId: '' })
   const changeExpansion = (expansionId) => set({ expansionId, number: '', variantId: '' })
   const changeNumber = (text) => set({ number: text, variantId: '' })
 
   return (
+    <>
     <form className="market-form" onSubmit={submit} noValidate>
       {profileOk === false && (
         <div className="market-form-profile">
@@ -308,7 +325,15 @@ export default function MarketForm({ collections, catalogs, profileOpen, onEditP
         <ul className="market-photos" aria-labelledby="market-photos-label">
           {photos.map((photo, i) => (
             <li className="market-photo" key={photo.key}>
-              <img src={photo.uploaded?.url ?? photo.preview} alt={`Foto ${i + 1}`} />
+              {/* La foto entera es el botón de recortarla. Una que ya subió no se toca más. */}
+              {photo.uploaded || sending
+                ? <img src={photo.uploaded?.url ?? photo.preview} alt={`Foto ${i + 1}`} />
+                : (
+                  <button type="button" className="market-photo-edit" aria-label={`Recortar la foto ${i + 1}`}
+                          onClick={() => openCrop(photo)}>
+                    <img src={photo.preview} alt="" />
+                  </button>
+                )}
               {i === 0 && <em className="market-photo-cover">Portada</em>}
               {!photo.uploaded && !sending && (
                 <button type="button" className="market-photo-remove" aria-label={`Sacar la foto ${i + 1}`}
@@ -332,6 +357,9 @@ export default function MarketForm({ collections, catalogs, profileOpen, onEditP
           )}
         </ul>
         <input type="file" accept="image/*" multiple hidden ref={fileInput} onChange={addFiles} />
+        {photos.some((p) => !p.uploaded) && !sending && (
+          <p className="market-photos-hint">Tocá una foto para recortarla.</p>
+        )}
         {errorOf('photos')}
       </div>
 
@@ -388,5 +416,12 @@ export default function MarketForm({ collections, catalogs, profileOpen, onEditP
           : <button type="button" className="market-button" onClick={onCancel} disabled={sending}>Cancelar</button>}
       </div>
     </form>
+
+    {/* El recorte va FUERA del formulario: es otra pantalla encima, no un campo más (adentro,
+        un Enter en su barra podía terminar enviando la publicación). */}
+    {cropPhoto && (
+      <PhotoCropper file={cropPhoto.file} initial={cropPhoto.edit} onDone={cropped} onCancel={onCloseCrop} />
+    )}
+    </>
   )
 }

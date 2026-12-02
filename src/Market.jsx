@@ -37,8 +37,18 @@ const readRoute = () =>
 
 /* '' es el feed; 'nueva', el formulario; 'p/<id>', una publicación. Lo que no sea ninguna
    de las tres se trata como el feed: una dirección mal escrita no deja media pantalla en blanco. */
+/* El recorte de una foto (`nueva/recorte`) existe sólo mientras el formulario tiene esa foto
+   en memoria. Si se llega con esa dirección ya escrita —un F5— no hay nada que recortar: se
+   corrige en el lugar y se arranca en el formulario. */
+function readInitialRoute() {
+  const route = readRoute()
+  if (route !== 'nueva/recorte') return route
+  history.replaceState(history.state, '', `${MARKET_HASH}/nueva`)
+  return 'nueva'
+}
+
 function useMarketRoute() {
-  const [route, setRoute] = useState(readRoute)
+  const [route, setRoute] = useState(readInitialRoute)
   useEffect(() => {
     const sync = () => setRoute(readRoute())
     window.addEventListener('popstate', sync)
@@ -247,7 +257,9 @@ export default function Market({
   const [problem, setProblem] = useState(null)
   const [flash, setFlash] = useState('')
 
-  const view = route === 'nueva' ? 'form' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
+  /* `nueva/recorte` sigue siendo el formulario, con el recorte abierto encima: es la misma
+     vista, así que el formulario no se desmonta y lo escrito no se pierde. */
+  const view = route === 'nueva' || route === 'nueva/recorte' ? 'form' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
   const openId = view === 'detail' ? Number(route.slice(2)) : null
 
   /* Escape: con un diálogo de la app encima no es para acá (los dos escuchan en `window` y
@@ -418,7 +430,8 @@ export default function Market({
         {view === 'form' && (
           <MarketForm collections={collections} catalogs={catalogs} profileOpen={profileOpen}
                       onEditProfile={onEditProfile} onSessionExpired={onSessionExpired}
-                      onDone={published} onCancel={back} />
+                      onDone={published} onCancel={back}
+                      cropping={route === 'nueva/recorte'} onOpenCrop={() => go('nueva/recorte')} onCloseCrop={back} />
         )}
 
         {view === 'detail' && (

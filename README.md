@@ -46,11 +46,14 @@ el botón apagado con la etiqueta «Pronto». Quién entra lo decide la API (`ma
 - Lleva de una a cuatro fotos. Se achican en el teléfono antes de subirlas (1280 px de lado,
   unos 200 KB cada una) y viven en un bucket aparte, que hay que nombrar en la política de
   seguridad de `public/_headers`.
+- Tocando una foto se la puede recortar: un cuadro fijo y cuadrado —así se ve en el feed—, y
+  la foto se mueve arrastrando y se acerca pellizcando, con la barra o con la rueda. También
+  se gira. La que nadie recorta se sube entera.
 - El contacto es el WhatsApp del perfil: para publicar hacen falta el WhatsApp y la
   provincia, y el formulario avisa que en la publicación se van a ver.
 - Las publicaciones de una cuenta común esperan a que el administrador las apruebe.
 
-Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/listing.js`, `src/photo.js`)
+Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/PhotoCropper.jsx`, `src/listing.js`, `src/photo.js`)
 y viaja aparte del bundle principal.
 
 ## Correrlo
