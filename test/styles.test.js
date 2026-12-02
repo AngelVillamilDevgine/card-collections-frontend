@@ -84,6 +84,63 @@ test('en market.css todo empieza con .market-, y ese prefijo no lo usa ninguna o
   }
 })
 
+/* LA BARRA DE ARRIBA SE ALINEA CON EL CONTENIDO DE CADA PANTALLA (2026-12-02). `TopBar` es
+   una sola para toda la app, pero cada pantalla le pasa el ancho y la canaleta de SU cuerpo:
+   el fondo va de borde a borde y lo de adentro —«Volver», el título, el botón— arranca y
+   termina donde arranca y termina el contenido de abajo. Ese par de números vive en dos
+   lados que no se pueden importar uno al otro (un atributo en el JSX y una regla en la hoja
+   de esa pantalla), y si se separan nada avisa: la barra queda unos píxeles corrida y listo.
+
+   Ya pasó el día que se hizo: `.panel-body` bajaba su canaleta a 14 px en el teléfono y la
+   barra seguía en 16. Por eso además se exige UNA sola regla por cuerpo: una segunda adentro
+   de un `@media` es exactamente ese caso. */
+const declarations = (css, selector) =>
+  [...withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((m) => m[1].split(',').some((s) => s.trim() === selector))
+    .map((m) => m[2])
+
+function bodyBox(sheet, selector) {
+  const blocks = declarations(read(sheet), selector)
+  return {
+    widths: blocks.flatMap((b) => [...b.matchAll(/max-width:\s*(\d+)px/g)].map((m) => Number(m[1]))),
+    /* La canaleta es el relleno de los costados: `padding-inline`, o el segundo valor del
+       atajo `padding` (el primero si viene uno solo). */
+    gutters: blocks.flatMap((b) => [
+      ...[...b.matchAll(/padding-inline:\s*(\d+)px/g)].map((m) => Number(m[1])),
+      ...[...b.matchAll(/(?:^|[;\s])padding:\s*([^;]+)/g)].map((m) => {
+        const parts = m[1].trim().split(/\s+/)
+        return parseFloat(parts[1] ?? parts[0])
+      }),
+    ]),
+  }
+}
+
+const topBars = (file) =>
+  [...read(file).matchAll(/<TopBar\b[\s\S]{0,300}?width=\{(\d+)\}\s+gutter=\{(\d+)\}/g)].map((m) => [Number(m[1]), Number(m[2])])
+
+test('la barra de arriba de cada pantalla mide lo mismo que el contenido de esa pantalla', () => {
+  const bodies = {
+    'el inicio': bodyBox('styles.css', '.column'),
+    'el Mercado': bodyBox('market.css', '.market-body'),
+    'el Panel': bodyBox('dashboard.css', '.panel-body'),
+  }
+  for (const [name, box] of Object.entries(bodies)) {
+    assert.equal(box.widths.length, 1, `${name}: el cuerpo tiene que tener UN ancho máximo, y tiene ${box.widths.join(', ') || 'ninguno'}`)
+    assert.equal(box.gutters.length, 1, `${name}: el cuerpo tiene que tener UNA canaleta para todos los anchos, y tiene ${box.gutters.join(', ') || 'ninguna'}`)
+  }
+  const pair = (name) => [bodies[name].widths[0], bodies[name].gutters[0]]
+  /* `App.jsx` dibuja dos: la del inicio y la de la cáscara del panel, la que se ve mientras
+     su pedazo todavía viaja. */
+  assert.deepEqual(topBars('App.jsx'), [pair('el inicio'), pair('el Panel')])
+  assert.deepEqual(topBars('Market.jsx'), [pair('el Mercado')])
+  assert.deepEqual(topBars('Dashboard.jsx'), [pair('el Panel')])
+  /* Y ninguna barra sin sus dos números: caería en los de fábrica del componente, que son
+     los del Mercado, sin que nada lo diga. */
+  for (const file of ['App.jsx', 'Market.jsx', 'Dashboard.jsx']) {
+    assert.equal(read(file).match(/<TopBar\b/g).length, topBars(file).length, `${file}: hay una <TopBar> sin width y gutter`)
+  }
+})
+
 test('y el lector de selectores ve las reglas de verdad (si no, el test de arriba no mira nada)', () => {
   const found = selectors(read('dashboard.css'))
   assert.ok(found.includes('.devices-pie'), 'no encontró .devices-pie')

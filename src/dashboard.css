@@ -79,65 +79,34 @@ body:has(.panel-page) {
   position: fixed;
   inset: 0;
   z-index: 70;
+  /* UNA COLUMNA: la barra de arriba —la de toda la app (`TopBar`, sus estilos están en
+     `styles.css`)— y, debajo, lo que scrollea. La barra va AFUERA de lo que scrollea: así
+     llega de borde a borde y la barra de scroll arranca debajo de ella. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--p-bg);
+  color: var(--p-text);
+}
+.panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  background: var(--p-bg);
-  color: var(--p-text);
+  /* Para que mida lo mismo por dentro que la barra de arriba, haya o no qué scrollear: es lo
+     que alinea el contenido de la barra con el del cuerpo (ver `.full-page > .topbar`). */
+  scrollbar-gutter: stable;
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
 }
-
-/* Pegajosa: en una tabla larga, «Volver» tiene que estar siempre a mano.
-   La cinta holo de abajo es la firma de la landing (su acto 2025) y ES todo el arcoíris
-   que hay en el panel — más que esto ya empieza a gritar otra cosa. */
-.panel-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  padding-top: calc(10px + env(safe-area-inset-top, 0px));
-  background: var(--p-bg);
+/* DE ESCRITORIO PARA ARRIBA LA BARRA LATERAL QUEDA A LA VISTA, igual que en el Mercado
+   (2026-12-02): el panel es una sección más de la app, no algo que la tapa. Tapándola, era la
+   única pantalla sin menú y con otra cabecera. Va debajo de la barra lateral (10). El telón
+   de sus modales se corre lo mismo, para que el modal quede centrado sobre el panel. */
+@media (min-width: 1024px) {
+  .panel-page { left: 248px; z-index: 9; }
+  .panel-modal-backdrop { left: 248px; }
 }
-.panel-head::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: linear-gradient(90deg, #e6b13c, #7fd0c0, #7fa8e6, #c78fd6, #e6b13c);
-}
-
-/* El título en la voz display de la landing: Anton, mayúsculas, aire entre letras. */
-.panel-head h1 {
-  margin: 0;
-  font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
-  font-weight: 400;
-  font-size: 19px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--p-text);
-}
-.panel-head h1:focus { outline: none; }
-.panel-head h1:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 3px; }
-
-.panel-head .back {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 12px 7px 9px;
-  border: 1px solid var(--p-line);
-  border-radius: 999px;
-  background: var(--p-card);
-  color: var(--p-text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.panel-head .back:hover { border-color: var(--p-gold); color: var(--p-gold); }
-.panel-head .back:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
 
 /* EL FILTRO DE PERÍODO: cuatro píldoras pegadas, el elegido en dorado macizo con tinta
    oscura — el mismo trato que el CTA de la landing, porque acá también es «lo único
@@ -170,8 +139,10 @@ body:has(.panel-page) {
 .stats .tiles.small.four .tile b { font-size: 25px; }
 .stats .tiles.small.four .tile-foot { font-size: 12px; }
 
-/* El cuerpo con un ancho cómodo de lectura y su canaleta a los costados. La canaleta va
-   acá y no en `.panel-page`, para que la cabecera pegajosa llegue de borde a borde. */
+/* El cuerpo con un ancho cómodo de lectura y su canaleta a los costados. EL ANCHO Y LA
+   CANALETA SON LOS QUE EL PANEL LE PASA A LA BARRA DE ARRIBA (`width={760} gutter={16}` en
+   `Dashboard.jsx`): así «Volver» arranca donde arranca el contenido. Por eso la canaleta es
+   la misma en todos los anchos — en el teléfono fueron 14 px y la barra quedaba 2 corrida. */
 .panel-body {
   max-width: 760px;
   margin: 0 auto;
@@ -532,15 +503,29 @@ body:has(.panel-page) {
   text-transform: uppercase;
   color: var(--p-text3);
 }
+/* LA FLECHA ES NUESTRA, no la del navegador (2026-12-02; Angel: «los selectores están raros,
+   se chocan las flechas»): la del sistema quedaba pegada al borde redondeado y encima del
+   texto. Se apaga, se dibuja una a 10 px del borde y el texto tiene su lugar reservado. Ojo:
+   el fondo va con `background-color` y NO con `background` a secas, acá y en `.on`: el
+   atajo borraría la flecha. */
 .panel-select select {
   width: 100%;
-  padding: 8px 10px;
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 8px 32px 8px 10px;
   border: 1px solid var(--p-line);
   border-radius: 10px;
-  background: var(--p-rail);
+  background-color: var(--p-rail);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c9c0aa' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
   color: var(--p-text);
   font: inherit;
   font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
 }
 .panel-select select:hover { border-color: var(--p-gold); }
@@ -550,7 +535,7 @@ body:has(.panel-page) {
 .panel-select select.on {
   border-color: var(--p-gold);
   color: var(--p-text);
-  background: var(--p-card);
+  background-color: var(--p-card);
 }
 
 .panel-filter-count {
@@ -630,8 +615,6 @@ body:has(.panel-page) {
 .stats .row-note:empty { display: none; }
 
 @media (max-width: 560px) {
-  .panel-body { padding-inline: 14px; }
-
   /* Cuatro cuadros en fila no entran en un teléfono: a 412 px darían 88 px cada uno y el
      rótulo «Volvieron otro día» se partiría en tres renglones. De a dos, cada uno mide
      ~180 px y el rótulo entra en uno o dos. */
@@ -688,7 +671,7 @@ body:has(.panel-page) {
    `.panel-page` para heredar los tokens `--p-*`, y por encima de su z-index (70).
    Mientras está abierto, el panel de atrás no scrollea: el mismo arreglo del doble
    scroll, un nivel más arriba. */
-.panel-page:has(.panel-modal) { overflow: hidden; }
+.panel-scroll:has(.panel-modal) { overflow: hidden; }
 
 .panel-modal-backdrop {
   position: fixed;

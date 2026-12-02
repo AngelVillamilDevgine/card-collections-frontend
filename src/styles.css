@@ -64,14 +64,11 @@ button { cursor: pointer; }
 
 
 
-/* EL TAMAÑO DEL LOGO ESTÁ UNA SOLA VEZ, más abajo, junto al resto del encabezado.
-   Acá había un segundo `.masthead h1 img` con `width: 330px`, muerto: la regla de abajo
-   tiene la misma especificidad y gana por venir después. No era sólo ruido — el
-   `CLAUDE.md` razona el peso del PNG sobre los **240 px** a los que se muestra («660
-   alcanza hasta para pantallas de 3x»), y con 330 esa cuenta deja de cerrar. Un valor
-   muerto que contradice a la documentación es el que después se despierta al mover un
-   bloque. */
-.masthead h1 img { display: block; height: auto; }
+/* EL TAMAÑO DEL LOGO ESTÁ UNA SOLA VEZ: en `.topbar-title img`, más abajo, desde que el logo
+   vive en la barra de arriba (2026-12-02). Ahí mide 44 px de alto, o sea 173 de ancho; el PNG
+   es de 660, que alcanza de sobra hasta para pantallas de 3x. Acá hubo dos reglas
+   `.masthead h1 img` (330 y 240 px de ancho) peleándose por orden en el archivo: un valor
+   muerto que contradice a la documentación es el que después se despierta al mover un bloque. */
 
 .masthead p { margin: 0; color: var(--ink2); font-size: 14px; }
 
@@ -1448,22 +1445,153 @@ button { cursor: pointer; }
    franja va de lado a lado, lo de adentro queda alineado con las cartas. */
 .column { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
+/* LA BARRA DE ARRIBA, LA MISMA EN TODA LA APP (`TopBar.jsx`, 2026-12-02). Angel: «la barra
+   superior de la app, estaría bueno que esté en todos lados, panel, home, y que se acomode
+   bien la responsividad de eso, al menos en desktop no está bien».
+
+   EL FONDO VA DE LADO A LADO Y LO DE ADENTRO SE ALINEA CON EL CONTENIDO. Era lo que estaba mal
+   en escritorio: la barra del Mercado iba de borde a borde y su contenido en una columna
+   centrada, así que en una pantalla ancha «Volver» quedaba en una punta y el botón en la
+   otra, sin alinear con nada. Cada pantalla pasa el ancho y la canaleta de SU cuerpo
+   (`--topbar-width`, `--topbar-gutter`): 1120 y 24 en el inicio, 920 y 16 en el Mercado,
+   760 y 16 en el Panel. Si se toca el ancho de un cuerpo, se toca el que pasa su barra.
+
+   Vive acá y no en la hoja de ninguna sección: la usan pantallas que viajan aparte
+   (`market.css`, `dashboard.css`), y ninguna de esas dos hojas puede nombrar `.topbar` —
+   lo ata `styles.test.js`—. */
+.topbar {
+  position: relative;
+  flex: none;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: var(--topbar-width, 920px);
+  margin: 0 auto;
+  padding: 10px var(--topbar-gutter, 16px);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+/* El título puede partirse en dos renglones: el nombre y, si no entra al lado, su etiqueta
+   debajo. Con `line-height: 1.1` las dos cosas entran en los 40 px de los botones, así la
+   barra mide 61 px en todos los anchos. */
+.topbar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 1px;
+  min-height: 40px;
+  margin: 0;
+  font-family: "Arial Black", "Arial Bold", Impact, sans-serif;
+  font-style: italic;
+  font-size: 19px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.topbar-title:focus { outline: none; }
+.topbar-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* En el inicio el título es el LOGO. 44 px de alto —173 de ancho— con margen negativo para
+   que no agrande la barra: es lo más grande que entra sin que el inicio mida más que el resto. */
+.topbar-title img { display: block; width: auto; height: 44px; margin: -2px 0; }
+.topbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .topbar-back:hover { border-color: var(--accent); color: var(--accent); }
+}
+.topbar-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* La etiqueta al lado del nombre: hoy, el «Beta» del Mercado. */
+.topbar-tag {
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--accent);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.25;
+}
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+/* LA CINTA DE COLORES de la landing por borde: es la firma del Panel, que es la única pantalla
+   en la noche. La barra sigue siendo la blanca de toda la app; lo que cambia es su borde.
+   Va como FONDO de la barra y no como un `::after` absoluto: un absoluto se mide contra la caja
+   sin el lugar de la barra de scroll (ver abajo) y la cinta se quedaba 15 px corta. El renglón
+   de relleno ocupa el lugar del borde, así la barra mide lo mismo que las otras. */
+.topbar-holo {
+  border-bottom: 0;
+  padding-bottom: 1px;
+  background:
+    linear-gradient(90deg, #e6b13c, #7fd0c0, #7fa8e6, #c78fd6, #e6b13c) left bottom / 100% 3px no-repeat,
+    var(--white);
+}
+/* EN UNA PÁGINA ENTERA LA BARRA RESERVA EL MISMO LUGAR DE LA BARRA DE SCROLL QUE EL CUERPO.
+   La barra va afuera de lo que scrollea, así que mide 15 px más que el contenido de abajo
+   cuando el sistema dibuja la barra de scroll (Windows): centradas las dos cosas, lo de
+   adentro de la barra quedaba 8 px corrido respecto del contenido. Medido en el Panel: 8 a la
+   izquierda y −7 a la derecha. `scrollbar-gutter: stable` reserva ese lugar aunque no haya
+   nada que scrollear —por eso el `overflow: hidden`, que es lo que lo habilita—, y lo que
+   scrollea debajo (`.market-scroll`, `.panel-scroll`) lleva lo mismo: las dos cajas miden
+   igual por dentro, haya o no barra de scroll, sin medir nada con JavaScript. En un teléfono
+   la barra de scroll flota y no reserva nada: no cambia. */
+.full-page > .topbar { overflow: hidden; scrollbar-gutter: stable; }
+@media (max-width: 420px) {
+  .topbar-inner { gap: 8px; }
+  .topbar-back { padding: 0 12px 0 8px; font-size: 13px; }
+}
+/* CON UNA PÁGINA ENTERA ABIERTA (el Mercado, el Panel) NO SE RESERVA EL LUGAR DE LA BARRA DE
+   SCROLL. `html` lleva `scrollbar-gutter: stable` para que la página no salte 15 px al abrir
+   un diálogo; pero con una de estas páginas encima el documento no scrollea y ese lugar
+   quedaba como una franja clara de arriba abajo, a la derecha — al lado del Panel, que es
+   oscuro, se veía como un defecto. No se puede tapar (se probó: lo que se dibuja ahí lo
+   recorta el navegador), así que se deja de reservar mientras la página está abierta: la
+   página llega al borde y su propia barra de scroll arranca debajo de la barra de arriba.
+   `.full-page` la llevan las dos páginas; va con una clase común porque esta hoja no puede
+   nombrar las de `market.css`. */
+html:has(.full-page) { scrollbar-gutter: auto; }
+
 /* Un header es una franja con borde, no contenido suelto sobre el papel. Marca a la
    izquierda, avance a la derecha; en el celular uno abajo del otro. */
+/* Desde que el logo y el botón del menú viven en la barra de arriba (`TopBar`), acá queda lo
+   que es de la colección: qué álbum estoy mirando y cuánto llevo. */
 .masthead {
   background: var(--white);
   border-bottom: 1px solid var(--line);
-  padding: 22px 0 20px;
+  padding: 16px 0 18px;
 }
 .masthead .column {
   display: flex;
-  align-items: flex-end;
+  /* Al centro y no abajo: desde que el logo se fue a la barra de arriba, el selector de álbum
+     es más bajo que el bloque del avance, y alineado abajo dejaba un hueco encima. */
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px 48px;
 }
-.masthead h1 { margin: 0 0 6px; }
-.masthead h1 img { width: 240px; max-width: 70vw; }
 /* La columna derecha del encabezado: el botón del panel arriba, el avance abajo.
    El `flex: 0 1 400px` que antes tenía `.progress` es ahora de `.side`, que es el que
    pasó a ser hijo del flex. */
@@ -1502,7 +1630,6 @@ button { cursor: pointer; }
 /* Los botones de la cuenta, juntos en un renglón: «Panel» (sólo el admin) y «Mi perfil»
    (todos). En el teléfono este envoltorio es UNA celda de la grilla del encabezado — ver
    el @media de abajo. */
-.header-actions { display: flex; align-items: center; gap: 8px; }
 
 /* «Mi perfil»: un círculo con el mismo borde que «Panel», para que se lean como una
    familia. 34 px dibujados y 44 de blanco de toque con un `::after` estirado, que es como
@@ -1602,7 +1729,7 @@ button { cursor: pointer; }
      necesita. */
   .masthead .column {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: end;
     gap: 14px 12px;
   }
@@ -1615,11 +1742,9 @@ button { cursor: pointer; }
   /* El botón va en el renglón del LOGO, no en el del subtítulo. Puesto al lado del
      subtítulo lo partía en dos y dejaba un «2008» solo abajo: el logo mide 240 px fijos
      y a su derecha hay lugar de sobra, el subtítulo no. */
-  .masthead h1 { grid-area: 1 / 1; align-self: center; min-width: 0; }
   /* Desde que existe «Mi perfil», la celda es del ENVOLTORIO de los botones y no de
      «Panel»: así los dos comparten el renglón del logo, también para quien no es admin y
      sólo tiene el de perfil. */
-  .masthead .header-actions { grid-area: 1 / 2; align-self: center; }
   /* El selector ocupa el renglón que dejó el subtítulo, así que el encabezado NO gana una
      fila. Sin `grid-area` se auto-colocaría en una fila implícita, que es exactamente lo
      que llevó este encabezado de 162 a 266 px la primera vez.
@@ -1632,12 +1757,13 @@ button { cursor: pointer; }
      alineado con la barra de avance que está justo abajo y con el borde del encabezado
      — antes flotaba a la izquierda, más angosto que todo lo demás. De paso cada mitad
      pasa a ser un blanco de toque del doble de ancho. */
-  .masthead .album-switch { grid-area: 2 / 1 / 3 / -1; }
-  .masthead .progress { grid-area: 3 / 1 / 4 / -1; }
+  /* Dos filas desde que el logo y el botón del menú se fueron a la barra de arriba (eran la
+     primera de tres): el selector y, debajo, el avance. */
+  .masthead .album-switch { grid-area: 1 / 1 / 2 / -1; }
+  .masthead .progress { grid-area: 2 / 1 / 3 / -1; }
 
   /* Abajo de ~400 px el logo de 240 y el botón no entran juntos. El logo cede, que para
      eso ya tenía un `max-width`; encogerlo un poco se nota mucho menos que pisarlo. */
-  .masthead h1 img { max-width: 100%; }
 }
 
 /* --------------------------------- footer --------------------------------- */

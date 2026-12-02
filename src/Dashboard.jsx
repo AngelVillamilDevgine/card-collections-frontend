@@ -9,6 +9,7 @@ import { fetchAdminSummary, resetUserPassword } from './api'
 import { albumPercent } from './collections'
 import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './health'
 import NoticesAdmin from './NoticesAdmin'
+import TopBar from './TopBar'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
 
@@ -571,7 +572,7 @@ function BarRow({ label, value, max, note, thin }) {
 const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado']]
 const PERIOD_KEY = 'dbz-cromeros-panel-period'
 
-export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers }) {
+export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers, covered = false }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
   /* El período elegido se recuerda en el aparato, como las expansiones plegadas: es una
@@ -613,6 +614,10 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
      Escape deshace un paso, igual que Atrás. Si cerrara todo, salir de la lista te
      devolvería a las cartas y habría que volver a abrir el panel para ver los números. */
   useCloseOnEscape(() => {
+    /* Con un diálogo de la APP encima —«Mi perfil» o «Colecciones», que desde que el panel
+       deja la barra lateral a la vista se pueden abrir sin salir de acá— el Escape es de ese
+       diálogo: los dos escuchan en `window`, y sin esto cerraba el diálogo Y el panel. */
+    if (covered) return
     if (document.querySelector('.panel-modal')) return
     if (view !== 'numbers') { onBackToNumbers?.(); return }
     onClose()
@@ -666,20 +671,14 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
      pantalla entera y scrollea como una página, sin techo y sin ancho de diálogo. */
   const isUsers = view === 'users'
   return (
-    <div className="panel-page" ref={pageRef}>
-      <header className="panel-head">
-        {/* El «Volver» retrocede UN paso: de la lista a los números, y de los números a
-            las cartas. Nunca saltea una vista, así que siempre lleva a donde estabas. */}
-        <button className="back" onClick={isUsers ? onBackToNumbers : onClose}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          Volver
-        </button>
-        {/* `tabIndex={-1}` para poder enfocarlo al entrar sin meterlo en el orden del Tab. */}
-        <h1 tabIndex={-1} ref={titleRef}>{isUsers ? 'Usuarios' : 'Los números'}</h1>
-      </header>
+    <div className="panel-page full-page">
+      {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), con la cinta de colores de la
+          landing por borde. El «Volver» retrocede UN paso: de la lista a los números, y de los
+          números a las cartas. Nunca saltea una vista, así que siempre lleva a donde estabas. */}
+      <TopBar onBack={isUsers ? onBackToNumbers : onClose} titleRef={titleRef} width={760} gutter={16} holo
+              title={isUsers ? 'Usuarios' : 'Los números'} />
+      {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. */}
+      <div className="panel-scroll" ref={pageRef}>
       <div className="panel-body stats">
         {/* EL FILTRO DE PERÍODO, PRIMERO EN EL CUERPO y NO en la cabecera — lo marcó
             Angel: un filtro no comparte estructura con un título y un botón de volver.
@@ -705,6 +704,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
           ? <UsersPage d={summary} collections={collections ?? []} onSessionExpired={onSessionExpired} />
           : <DashboardBody d={summary} collections={collections ?? []} period={period}
                            onOpenUsers={() => onOpenView?.('users')} onSessionExpired={onSessionExpired} />)}
+      </div>
       </div>
     </div>
   )

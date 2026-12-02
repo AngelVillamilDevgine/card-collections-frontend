@@ -8,17 +8,31 @@
  * esto lo va a ver todo el mundo. Usa los tokens de `styles.css` (`--paper`, `--ink`…),
  * que ya están medidos por contraste contra el papel. */
 
-/* Una página, no un diálogo: ocupa la pantalla y scrollea ella. `overscroll-behavior` para
-   que al llegar al fondo el gesto no se lo lleve la grilla de atrás (ver dialog.js). */
+/* Una página, no un diálogo: ocupa la pantalla. Es una COLUMNA: la barra de arriba (`TopBar`,
+   la de toda la app) y, debajo, lo que scrollea. La barra va AFUERA de lo que scrollea y no
+   pegajosa adentro: así llega de borde a borde y la barra de scroll arranca debajo de ella —
+   pegajosa, en escritorio quedaba un recorte arriba a la derecha, donde la barra de scroll
+   le comía la esquina. */
 .market-page {
   position: fixed;
   inset: 0;
   /* Por encima de las barras fijas del teléfono (20) y del cajón del menú (30). */
   z-index: 70;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--paper);
   color: var(--ink);
+}
+/* `overscroll-behavior` para que al llegar al fondo el gesto no se lo lleve la grilla de
+   atrás (ver dialog.js). `scrollbar-gutter` para que mida lo mismo por dentro que la barra de
+   arriba, haya o no qué scrollear: es lo que las alinea (ver `.full-page > .topbar`). */
+.market-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 /* De escritorio para arriba la barra lateral queda a la vista: el Mercado es una sección
    más de la app, no algo que la tapa. Va DEBAJO de la barra (10) y encima de todo lo demás. */
@@ -26,61 +40,25 @@
   .market-page { left: 248px; z-index: 9; }
 }
 
-.market-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  padding-top: calc(10px + env(safe-area-inset-top, 0px));
-  background: var(--white);
-  border-bottom: 1px solid var(--line);
-}
-.market-head h1 {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-family: "Arial Black", "Arial Bold", Impact, sans-serif;
-  font-style: italic;
-  font-size: 19px;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.market-head h1:focus { outline: none; }
-.market-head h1:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-
-.market-back,
+/* «Crear publicación», a la derecha de la barra de arriba. La barra en sí es `TopBar`, que
+   comparte toda la app: sus estilos (`.topbar…`) viven en `styles.css`. */
 .market-create {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex: none;
   min-height: 40px;
-  padding: 0 14px 0 10px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--accent);
   border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.market-back {
-  border: 1px solid var(--line2);
-  background: var(--white);
-  color: var(--ink);
-}
-@media (hover: hover) {
-  .market-back:hover { border-color: var(--accent); color: var(--accent); }
-}
-.market-create {
-  padding-left: 12px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-.market-back:focus-visible,
 .market-create:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .market-body {
@@ -140,13 +118,11 @@
 /* En angosto «Crear publicación» no entra al lado del título: queda «Crear». El rótulo
    entero lo sigue diciendo el aria-label. El corte sale de barrer anchos, no de medir uno. */
 @media (max-width: 420px) {
-  .market-head { gap: 8px; padding-left: 12px; padding-right: 12px; }
-  .market-back, .market-create { padding-left: 10px; padding-right: 12px; font-size: 13px; }
+  .market-create { padding-left: 10px; padding-right: 12px; font-size: 13px; }
 }
 @media (max-width: 399px) {
   .market-create-rest { display: none; }
 }
-.market-head h1 { white-space: nowrap; }
 
 /* ============================ LAS PUBLICACIONES (2026-12-02) ============================ */
 
@@ -707,22 +683,6 @@
 .market-crop-actions .market-button-primary { flex: 1 1 auto; min-height: 48px; font-size: 15.5px; }
 /* ====================== EL LANZAMIENTO: «BETA» Y COMPARTIR (2026-12-02) ====================== */
 
-/* El título puede partirse en dos: el nombre y, si no entra al lado, el cartelito debajo. */
-.market-head h1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 1px; line-height: 1.1; }
-.market-beta {
-  padding: 1px 7px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--white);
-  color: var(--accent);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 10.5px;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: .06em;
-  line-height: 1.25;
-}
-
 /* Cómo llegar a quien publica y cómo pasarle la publicación a otro: una fila en escritorio,
    y en el teléfono uno por renglón, al ancho entero, como el resto de los botones. */
 .market-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -735,4 +695,23 @@
 @media (max-width: 560px) {
   .market-reach { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .market-share-note { flex: none; }
+}
+/* ============================ LAS FLECHAS DE LOS DESPLEGABLES ============================ */
+/* Angel, con una captura: «los selectores están raros, se chocan las flechas». La flecha la
+   dibujaba el navegador, pegada al borde redondeado y encima del texto cuando la opción era
+   larga («Guerreros Legendar⌄»). Ahora es NUESTRA: se apaga la del sistema, se dibuja una a
+   12 px del borde, y el texto tiene su lugar reservado y se corta con puntos suspensivos
+   antes de tocarla. Va como imagen `data:`, que la política de seguridad del sitio permite. */
+.market-filter select,
+.market-field select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f6963' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
 }

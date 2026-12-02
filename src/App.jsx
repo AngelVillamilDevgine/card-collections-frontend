@@ -62,6 +62,7 @@ import {
 } from './api'
 import NoticeDialog from './Notice'
 import { MarketIcon } from './MarketIcon'
+import TopBar from './TopBar'
 
 /* Los tres listados que un coleccionista realmente necesita: qué buscar,
    qué puede cambiar y qué le conviene reemplazar. */
@@ -2313,6 +2314,10 @@ export default function App() {
         onLogout={() => { setMenuOpen(false); handleLogout() }}
         loggingOut={loggingOut}
         onPanel={() => {
+          /* Ya abierto no se empuja otra entrada: desde que el panel deja la barra lateral a
+             la vista se puede tocar «Panel» estando adentro, y un segundo `#panel` dejaría un
+             Atrás que no hace nada. */
+          if (dashboardOpen) return
           /* Cerrando el cajón se saca su entrada del historial con un back() asíncrono; el
              panel empuja la suya recién cuando eso termina, o el back() se llevaría puesta
              la del panel. De escritorio para arriba no hay cajón y se abre directo. */
@@ -2339,12 +2344,27 @@ export default function App() {
 
       {/* Header, barra y footer van fuera de la columna de las cartas: así el fondo
           de cada franja llega de lado a lado y lo de adentro sigue alineado. */}
-      <header className="masthead">
+      {/* LA BARRA DE ARRIBA, la misma de toda la app (`TopBar`). En el inicio el título es el
+          LOGO —el oficial, nunca un texto en su lugar— y a la derecha va el botón que abre el
+          menú, que de 1024 px para arriba no se dibuja porque la barra lateral está siempre.
+          Antes el logo y ese botón eran parte del encabezado de abajo: en el teléfono
+          compartían un renglón de su grilla, y entre 640 y 1024 px el botón flotaba solo en
+          un renglón propio, arriba del logo. */}
+      <TopBar width={1120} gutter={24} title={<img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" />}>
+        <button type="button" className="menu-button" aria-label="Abrir el menú"
+                aria-expanded={menuOpen} ref={menuButtonRef} onClick={() => setMenuOpen(true)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      </TopBar>
+
+      {/* Ya no es un `<header>`: el de la página es la barra de arriba. Esto es lo que va
+          debajo —qué álbum estoy mirando y cuánto llevo—. */}
+      <div className="masthead">
         <div className="column">
           <div className="mark">
-              <h1>
-                <img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" />
-              </h1>
             {/* QUÉ ÁLBUM ESTOY MIRANDO. Píldoras y no un `<select>`: con dos opciones el
                 desplegable es un click de más.
 
@@ -2407,30 +2427,10 @@ export default function App() {
               </div>
             )}
           </div>
-          {/* El botón del panel y el avance comparten la columna derecha: el botón arriba,
-              el avance abajo. Antes `.progress` era el segundo hijo del flex del header;
-              ahora lo es `.side`, y `.progress` se queda con el ancho de su columna.
-
-              Va acá y NO en la barra de filtros: en teléfono esa barra se convierte en la
-              de abajo, con cinco lugares de ancho igual, y un sexto hermano les saca a los
-              cuatro filtros el 20% que tienen cada uno. El encabezado es donde vive lo que
-              no es la colección. */}
+          {/* La columna derecha es el avance y nada más. Fue también el lugar de los botones de
+              la cuenta («Panel», «Mi perfil» y después el del menú): los dos primeros se
+              mudaron a la barra lateral y el del menú, a la barra de arriba (`TopBar`). */}
           <div className="side">
-            {/* LOS BOTONES DE LA CUENTA, JUNTOS: «Panel» (sólo el admin) y «Mi perfil»
-                (todos). Van en un envoltorio para que en el teléfono ocupen UNA celda de la
-                grilla del encabezado —la del renglón del logo— y no se auto-coloque ninguno
-                en una fila implícita, que es lo que ya infló este encabezado una vez. */}
-            {/* El menú de la cuenta vive en la barra lateral; abajo de 1024 px el encabezado
-                sólo lleva el botón que abre el cajón. */}
-            <div className="header-actions">
-              <button type="button" className="menu-button" aria-label="Abrir el menú"
-                      aria-expanded={menuOpen} ref={menuButtonRef} onClick={() => setMenuOpen(true)}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
-                  <path d="M4 7h16M4 12h16M4 17h16" />
-                </svg>
-              </button>
-            </div>
             <div className="progress">
               {/* TRES BANDAS Y NO UN MONTÓN: el avance arriba, la barra, y debajo lo
                   secundario. Eran cuatro datos en una sola línea que además se partía
@@ -2549,7 +2549,7 @@ export default function App() {
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
       <div className="toolbar">
         <div className="column">
@@ -2888,23 +2888,16 @@ export default function App() {
               completa. Y dice «Buscando…», que es lo mismo que muestra el panel mientras
               esperan los datos, así que al montar no cambia el texto. */}
           <Suspense fallback={
-            <div className="panel-page">
-              <header className="panel-head">
-                <button className="back" onClick={panelView === 'users' ? backToPanelNumbers : closeDashboard}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                       strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                  Volver
-                </button>
-                <h1>{panelView === 'users' ? 'Usuarios' : 'Los números'}</h1>
-              </header>
+            <div className="panel-page full-page">
+              <TopBar onBack={panelView === 'users' ? backToPanelNumbers : closeDashboard} width={760} gutter={16} holo
+                      title={panelView === 'users' ? 'Usuarios' : 'Los números'} />
               <div className="panel-body stats"><p className="nothing">Buscando…</p></div>
             </div>
           }>
             <Dashboard onClose={closeDashboard} onSessionExpired={handleSessionExpired}
                           collections={dashboardCollections}
-                          view={panelView} onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers} />
+                          view={panelView} onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers}
+                          covered={isDialogOpen} />
           </Suspense>
           </ErrorBoundary>
         )}

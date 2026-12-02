@@ -9,6 +9,7 @@ import {
   shareUrl, shareText, canShare,
 } from './listing'
 import MarketForm from './MarketForm'
+import TopBar from './TopBar'
 import './market.css'
 
 /* EL MERCADO. En construcción desde el 2026-12-02: hoy lo abre sólo el admin, para ir
@@ -458,23 +459,14 @@ export default function Market({
       : tab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
 
   return (
-    <div className="market-page" ref={page}>
-      <header className="market-head">
-        <button className="market-back" onClick={view === 'feed' ? onClose : back}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          Volver
-        </button>
-        <h1 tabIndex={-1} ref={title}>
-          {/* Títulos de una palabra: «Nueva publicación» se partía en dos renglones a 320 px. */}
-          {view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
-          {/* EL CARTELITO DE BETA (Angel, al lanzarlo: «ponele el cartelito de Beta al mercado»).
-              Va pegado al nombre; si no entra al lado —a 320 px, entre los dos botones—, baja
-              debajo del título en vez de empujar nada. */}
-          {view === 'feed' && <em className="market-beta">Beta</em>}
-        </h1>
+    <div className="market-page full-page">
+      {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), alineada a la columna de este
+          contenido. Títulos de una palabra: «Nueva publicación» se partía en dos renglones a
+          320 px. El cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre y sólo en el
+          feed; si no entra al lado, baja debajo del título en vez de empujar nada. */}
+      <TopBar onBack={view === 'feed' ? onClose : back} titleRef={title} width={920} gutter={16}
+              title={view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
+              tag={view === 'feed' ? 'Beta' : null}>
         {view === 'feed' && (
           <button className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -486,8 +478,10 @@ export default function Market({
             <span>Crear<span className="market-create-rest"> publicación</span></span>
           </button>
         )}
-      </header>
+      </TopBar>
 
+      {/* Lo que scrollea es ESTO y no la página: la barra queda quieta arriba, de borde a borde. */}
+      <div className="market-scroll" ref={page}>
       <div className="market-body">
         {view === 'form' && (
           <MarketForm collections={collections} catalogs={catalogs} profileOpen={profileOpen}
@@ -567,6 +561,7 @@ export default function Market({
             )}
           </>
         )}
+      </div>
       </div>
     </div>
   )

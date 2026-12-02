@@ -452,13 +452,17 @@ export default function ProfileDialog({ onClose, onSessionExpired, market = fals
         {/* Región viva SIEMPRE en el DOM, con el texto cambiando adentro — la regla de
             este proyecto para que el cambio de «Cargando…» se anuncie. */}
         <p className="dialog-note" role="status">
+          {/* QUIÉN VE ESTOS DATOS, dicho de corrido. Fueron dos frases pegadas —«lo ve sólo el
+              administrador» y enseguida «salvo en el Mercado»— donde la segunda desmentía a la
+              primera, y Angel la mandó rearmar. Hoy cada frase dice una cosa y las dos son
+              ciertas a la vez: qué hace falta para publicar y se ve, y que el resto no lo ve
+              nadie más. Sin `market` —el servidor no le habilitó el Mercado a esta cuenta—
+              queda la promesa de siempre, que ahí es toda la verdad. */}
           {form === null && !error
             ? 'Cargando…'
-            : 'Nada es obligatorio. Lo que completes lo ve sólo el administrador de la app, para poder contactarte.'}
-          {/* LA PROMESA DE ARRIBA TIENE UNA EXCEPCIÓN, y se dice acá mismo: quien publica en el
-              Mercado muestra su contacto. Sale sólo a quien puede publicar (`market` lo manda
-              el servidor), así que el día que el Mercado se abra a todos aparece solo. */}
-          {market && form !== null && ' Salvo en el Mercado: en tus publicaciones se ven tu nombre, tu provincia y tu WhatsApp.'}
+            : market
+              ? 'Nada es obligatorio. Para publicar en el Mercado hacen falta tu WhatsApp y tu provincia, que se muestran en tus publicaciones junto con tu nombre. El resto lo ve sólo el administrador de la app.'
+              : 'Nada es obligatorio. Lo que completes lo ve sólo el administrador de la app, para poder contactarte.'}
         </p>
         {account && <p className="profile-account">Tu cuenta: <b>{account}</b></p>}
         <form className="login-form profile-form" onSubmit={submit} noValidate>
