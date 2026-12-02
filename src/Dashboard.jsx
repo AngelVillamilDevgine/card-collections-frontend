@@ -26,7 +26,7 @@ function timeAgo(minutes) {
 
    Va arriba de todo y en silencio cuando está bien, porque sólo importa cuando está
    mal. Existe porque cuando esas dos cosas fallan no se entera nadie: el correo del
-   servidor no sale —rebota antes de llegar a Gmail— y nadie mira los logs del VPS. La
+   servidor no sale —rebota antes de llegar a Gmail— y nadie mira los logs del server. La
    base es el único canal que ven los dos lados, así que ellos anotan ahí y esto lo lee.
 
    Si algo deja de correr, la fecha se pone vieja sola. Esa fecha vieja ES el aviso. */
@@ -64,7 +64,7 @@ function HealthStatus({ health }) {
       /* CUALQUIER estado que no sea «ok» va en rojo, y no sólo «descartado».
          `dbz-despliegue.sh` escribe cuatro estados y acá se miraba uno: un
          `dockerfile-sin-aprobar` —que es el portón puesto para que el Dockerfile de un
-         commit no corra como root en la máquina de los clientes— se dibujaba en gris,
+         commit no corra como root en el servidor sin que nadie lo mire— se dibujaba en gris,
          idéntico a un deploy que salió bien. Y el correo del servidor no sale, así que
          este bloque es el único aviso que llega. Lista blanca y no negra: lo que no
          conocemos es sospechoso, no correcto. */
