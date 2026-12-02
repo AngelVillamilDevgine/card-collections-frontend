@@ -39,15 +39,18 @@ const VIEW_BY_HASH = Object.fromEntries(Object.entries(PANEL_HASH).map(([view, h
 /* EL MERCADO SÍ VA POR PREFIJO, al revés que el panel: sus vistas de adentro
    (`#mercado/nueva`, `#mercado/p/12`) las maneja `Market.jsx`, que a cualquier cosa que no
    reconozca le muestra el feed — así que ahí no hay media pantalla en blanco que evitar. */
+/* EL HASH SE LEE CON `routeHash()` Y NO DE `location`: mirando una publicación la barra
+   dice `/p?n=12`, sin hash, y eso vale por `#mercado/p/12` (ver `routes.js`). */
 const panelViewFromHash = () => {
   if (typeof location === 'undefined') return null
-  if (location.hash.startsWith(`${PANEL_HASH.market}/`)) return 'market'
-  return VIEW_BY_HASH[location.hash] ?? null
+  const hash = routeHash()
+  if (hash.startsWith(`${PANEL_HASH.market}/`)) return 'market'
+  return VIEW_BY_HASH[hash] ?? null
 }
 
 import InstallPrompt from './InstallPrompt'
 import Reinstall from './Reinstall'
-import { pathFor, syncPath } from './routes'
+import { pathFor, syncPath, settleUrl, routeHash, hrefFor } from './routes'
 import { whatIsStale, staleText } from './health'
 import { ErrorBoundary } from './ErrorBoundary'
 import { whatsappTo, suggestionText } from './contact'
@@ -1025,7 +1028,9 @@ export default function App() {
      de saltar a `#cartas`, que cierra el panel. Es idempotente, así que que disparen los
      dos no molesta. */
   useEffect(() => {
-    const syncDashboardFromHash = () => setPanelView(panelViewFromHash())
+    /* `settleUrl` primero: si el hash cambió por afuera de la app (el enlace de saltar, una
+       dirección escrita a mano), deja la barra diciendo la verdad. Lo normal es que no haga nada. */
+    const syncDashboardFromHash = () => { settleUrl(); setPanelView(panelViewFromHash()) }
     window.addEventListener('popstate', syncDashboardFromHash)
     window.addEventListener('hashchange', syncDashboardFromHash)
     return () => {
@@ -1034,20 +1039,23 @@ export default function App() {
     }
   }, [])
 
-  /* `pushState` y no `location.hash = ...` porque hay que dejar la marca en el estado.
-     Ojo: `pushState` NO dispara `hashchange`, así que el estado se prende acá a mano. */
+  /* `pushState` y no asignarle el hash a `location`, porque hay que dejar la marca en el
+     estado. Ojo: `pushState` NO dispara `hashchange`, así que el estado se prende acá a mano. */
+  /* LA DIRECCIÓN SIEMPRE SALE DE `hrefFor`, nunca un `#algo` suelto: suelto se resuelve
+     contra la dirección de ahora, y desde una publicación (`/p?n=12`) abrir el panel dejaba
+     `/p?n=12#panel` — al recargar volvía la publicación. Lo ata `routes.test.js`. */
   const openDashboard = () => {
-    history.pushState({ dbzPanel: true }, '', PANEL_HASH.numbers)
+    history.pushState({ dbzPanel: true }, '', hrefFor(PANEL_HASH.numbers))
     setPanelView('numbers')
   }
   const closeDashboard = () => {
     if (isOwnHistoryEntry()) { history.back(); return }
-    history.replaceState(null, '', location.pathname + location.search)
+    history.replaceState(null, '', hrefFor(''))
     setPanelView(null)
   }
   /* El Mercado se abre y se cierra igual que el panel: cerrar es `closeDashboard`. */
   const openMarket = () => {
-    history.pushState({ dbzPanel: true }, '', PANEL_HASH.market)
+    history.pushState({ dbzPanel: true }, '', hrefFor(PANEL_HASH.market))
     setPanelView('market')
   }
   /* Entrar a una vista de adentro EMPUJA, igual que abrir el panel: así Atrás vuelve a
@@ -1056,7 +1064,7 @@ export default function App() {
   const openPanelView = (view) => {
     const hash = PANEL_HASH[view]
     if (!hash) return
-    history.pushState({ dbzPanel: true }, '', hash)
+    history.pushState({ dbzPanel: true }, '', hrefFor(hash))
     setPanelView(view)
   }
   /* Y VOLVER ES `back()`, NO OTRO PUSH, por lo mismo que cerrar el panel: empujando
@@ -1067,7 +1075,7 @@ export default function App() {
      ahí se reemplaza. */
   const backToPanelNumbers = () => {
     if (isOwnHistoryEntry()) { history.back(); return }
-    history.replaceState(null, '', location.pathname + location.search + PANEL_HASH.numbers)
+    history.replaceState(null, '', hrefFor(PANEL_HASH.numbers))
     setPanelView('numbers')
   }
 

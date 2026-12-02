@@ -29,8 +29,29 @@ const stripHtmlComments = {
   },
 }
 
+/* EN DESARROLLO NO HAY FUNCIONES DE PAGES, y la dirección de una publicación del Mercado
+   (`/p?n=12`, y la primera forma, `/p/12`) la atiende una (`functions/p/`). Sin esto, un F5
+   mirando una publicación caía en la landing, que es lo que el servidor de desarrollo contesta
+   para cualquier ruta que no conoce. Hace lo mismo que la función le hace a una persona —la
+   manda a `#mercado/p/12` adentro de la app—, sin la tarjeta para WhatsApp, que acá no la
+   pide nadie. Sólo corre con `npm run dev`. */
+const shareLinkInDev = {
+  name: 'enlace-de-publicacion-en-desarrollo',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const url = new URL(req.url, 'http://localhost')
+      const fromPath = /^\/p\/([^/]+)$/.exec(url.pathname)
+      if (url.pathname !== '/p' && !fromPath) return next()
+      const id = fromPath ? fromPath[1] : url.searchParams.get('n')
+      res.statusCode = 302
+      res.setHeader('location', `/collection.html#mercado${/^[1-9]\d{0,9}$/.test(id ?? '') ? `/p/${id}` : ''}`)
+      res.end()
+    })
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), stripHtmlComments],
+  plugins: [react(), stripHtmlComments, shareLinkInDev],
   base: './',
   build: {
     rollupOptions: {

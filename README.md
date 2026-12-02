@@ -51,11 +51,14 @@ etiqueta «Beta». Quién entra lo decide la API (`market` en `/api/yo`), no el 
   provincia, y el formulario avisa que en la publicación se van a ver.
 - Las publicaciones de una cuenta común esperan a que el administrador las apruebe. A él, el
   botón del Mercado le muestra cuántas esperan.
-- **Compartir** una publicación da un enlace corto, `/p/<número>`. Lo atiende una función de
-  Cloudflare Pages (`functions/p/[id].js`, lo único del sitio que no es un archivo estático):
+- **Cada publicación tiene su dirección, `/p?n=<número>`**: es la que queda en la barra del
+  navegador mientras se la mira y la que da el botón **Compartir**. La atiende una función de
+  Cloudflare Pages (`functions/p/`, lo único del sitio que no es un archivo estático):
   contesta una página mínima con la foto de portada, el título y el precio en sus etiquetas
   `og:` —es lo que WhatsApp muestra en la vista previa— y a la persona la manda a la
-  publicación adentro de la app. Sólo `/p/*` pasa por funciones (`public/_routes.json`).
+  publicación adentro de la app. La primera forma del enlace, `/p/<número>`, sigue andando.
+  Sólo `/p` y `/p/*` pasan por funciones (`public/_routes.json`). Adentro de la app el ruteo
+  sigue siendo por el hash: las dos traducciones están en `src/routes.js`.
 
 Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/PhotoCropper.jsx`, `src/listing.js`, `src/photo.js`)
 y viaja aparte del bundle principal.

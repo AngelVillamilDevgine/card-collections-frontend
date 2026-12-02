@@ -30,6 +30,59 @@ export const LOGIN = '/login'
 export const COLLECTION = '/collection'
 export const LANDING = '/'
 
+/* Y UNA CUARTA DIRECCIÓN, que no es un archivo: `/p?n=12`, UNA PUBLICACIÓN DEL MERCADO
+ * (2026-12-02). Angel compartió lo que tenía en la barra mirando una publicación
+ * —`/collection#mercado/p/1`— y la vista previa de WhatsApp salió genérica. No tiene arreglo
+ * con esa forma: lo que va después del `#` nunca viaja al servidor, así que el robot que arma
+ * la vista previa pide `/collection` y no puede saber de qué publicación se trata. Y copiar la
+ * dirección de la barra es lo que hace cualquiera.
+ *
+ * Así que mientras se mira una publicación la barra dice `/p?n=12`, que el servidor SÍ lee: la
+ * atiende una función de Pages (`functions/p/index.js`) que contesta la tarjeta con la foto, y
+ * a quien la abre lo manda a `/collection#mercado/p/12`. O sea que esa dirección nunca CARGA
+ * la app: sólo la app, ya andando, la pone en la barra con `replaceState`.
+ *
+ * SIGUE SIENDO «LA URL SIGUE AL ESTADO». Todo el ruteo de adentro —el panel, el Mercado y sus
+ * vistas— se sigue decidiendo por el hash; lo único nuevo son dos traducciones, y las dos
+ * pasan por acá:
+ *
+ *   · `routeHash()` — LEER: `/p?n=12` vale por `#mercado/p/12`. Nadie más lee `location.hash`.
+ *   · `hrefFor(hash)` — ESCRIBIR: `#mercado/p/12` se escribe `/p?n=12`, y cualquier otro hash
+ *     se escribe sobre `/collection`. Nadie más le pasa una dirección a `pushState`.
+ *
+ * VA CON `?n=` Y NO COMO `/p/12` (que fue la primera forma del enlace y la función sigue
+ * atendiendo): como la app no se recarga, esa dirección pasa a ser la del DOCUMENTO, y contra
+ * ella se resuelve todo lo relativo —`./logo.png`, las fotos de los catálogos, el manifest—.
+ * Desde `/p/12` eso sería `/p/logo.png`; desde `/p?n=12` sigue siendo la raíz, igual que desde
+ * `/collection`. Con un solo tramo de ruta no hay nada que auditar, ni hoy ni cuando alguien
+ * agregue una imagen. */
+export const LISTING = '/p'
+const LISTING_ID = /^[1-9]\d{0,9}$/
+const LISTING_HASH = /^#mercado\/p\/([1-9]\d{0,9})$/
+const withoutHtml = (pathname) => pathname.replace(/\.html$/, '')
+
+/* EL HASH QUE MANDA, venga escrito como venga. Un hash de verdad gana siempre: `/p?n=12#panel`
+   no debería existir, pero si aparece es el panel. */
+export function routeHash(loc = location) {
+  if (loc.hash) return loc.hash
+  if (loc.pathname !== LISTING) return ''
+  const n = new URLSearchParams(loc.search).get('n')
+  return LISTING_ID.test(n ?? '') ? `#mercado/p/${n}` : ''
+}
+
+/* LA DIRECCIÓN QUE LE CORRESPONDE A UN HASH, para dársela a `pushState` o `replaceState`.
+   Devuelve SIEMPRE una ruta entera, nunca un `#algo` suelto: suelto se resuelve contra la
+   dirección de ahora, y desde `/p?n=12` un `#panel` daría `/p?n=12#panel` — el panel en
+   pantalla y, al recargar, la publicación.
+
+   En la pantalla de entrada no se traduce: quien llegó por un enlace sin tener sesión queda en
+   `/login#mercado/p/12`, que es la verdad, y al entrar pasa a `/p?n=12`. */
+export function hrefFor(hash, loc = location) {
+  const listing = LISTING_HASH.exec(hash)
+  if (listing && withoutHtml(loc.pathname) !== LOGIN) return `${LISTING}?n=${listing[1]}`
+  return (loc.pathname === LISTING ? COLLECTION : loc.pathname + loc.search) + hash
+}
+
 /* La dirección que le corresponde a un estado. `undefined` es «todavía no sé si hay
    sesión» y ahí no se toca nada: mover la URL antes de saberlo haría parpadear `/login`
    en cada carga de alguien que sí tiene sesión. */
@@ -51,9 +104,33 @@ export function pathFor(account) {
  * entrar te dejaba en `/collection?new=1`, y sobre todo al SALIR te devolvía a
  * `/login?new=1`, o sea al formulario de crear una cuenta nueva a alguien que acaba de
  * cerrar la suya. Lo agarró la prueba con clicks, no el compilador. */
+/* Lo que hay que escribir en la barra para ese estado, o `null` si ya está bien. Es la cuenta
+   sola, sin tocar nada, para poder probarla. */
+export function pathToSync(path, loc = location) {
+  if (!path) return null
+  const hash = routeHash(loc)
+  const here = loc.pathname + loc.search + loc.hash
+  /* Con sesión y mirando una publicación, la dirección es la de la publicación — también
+     cuando se llegó con `/collection#mercado/p/12`, que es a donde manda el enlace compartido. */
+  if (path === COLLECTION && LISTING_HASH.test(hash)) {
+    const want = hrefFor(hash, { pathname: COLLECTION, search: '' })
+    return want === here ? null : want
+  }
+  if (withoutHtml(loc.pathname) === path) return null
+  /* `hash` y no `loc.hash`: al que se le vence la sesión mirando `/p?n=12` hay que dejarlo en
+     `/login#mercado/p/12`, para que al volver a entrar caiga en esa publicación. */
+  return path + hash
+}
+
 export function syncPath(path) {
-  if (!path) return
-  const currentPath = location.pathname.replace(/\.html$/, '')
-  if (currentPath === path) return
-  history.replaceState(history.state, '', path + location.hash)
+  const want = pathToSync(path)
+  if (want) history.replaceState(history.state, '', want)
+}
+
+/* Deja la barra diciendo la verdad sobre lo que se está mirando AHORA. Es la red para lo que
+   cambia el hash sin pasar por `hrefFor`: el enlace de saltar (`href="#cartas"`), una
+   dirección escrita a mano, una entrada vieja del historial. Lo normal es que no haga nada. */
+export function settleUrl(loc = location) {
+  const want = hrefFor(routeHash(loc), loc)
+  if (want !== loc.pathname + loc.search + loc.hash) history.replaceState(history.state, '', want)
 }

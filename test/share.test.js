@@ -129,7 +129,8 @@ test('lo que no tiene forma de número ni viaja a la API', async () => {
 
 /* --- los contratos entre las piezas --- */
 test('el enlace que arma la app lo atiende una función, y sólo `/p` y `/p/*` pasan por funciones', () => {
-  assert.equal(shareUrl({ id: 12 }), 'https://cromeros.com.ar/p/12')
+  assert.equal(shareUrl({ id: 12 }), 'https://cromeros.com.ar/p?n=12')
+  assert.equal(shareUrl({ id: 12 }), shareLink(12))
   assert.equal(SHARE_ORIGIN, SITE)
   /* `index.js` atiende `/p` (con su `?n=`) y `[id].js`, `/p/<id>`. Si `_routes.json` no nombra
      las dos, la que falte la contesta el sitio estático —o sea LA LANDING, con 200— y la vista

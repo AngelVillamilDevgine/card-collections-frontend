@@ -10,6 +10,7 @@ import {
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
+import { routeHash, hrefFor } from './routes'
 import './market.css'
 
 /* EL MERCADO. En construcción desde el 2026-12-02: hoy lo abre sólo el admin, para ir
@@ -34,8 +35,14 @@ import './market.css'
  * pegaría a la app (ya pasó tres veces con el panel; lo ata `styles.test.js`). */
 
 const MARKET_HASH = '#mercado'
-const readRoute = () =>
-  (location.hash.startsWith(`${MARKET_HASH}/`) ? location.hash.slice(MARKET_HASH.length + 1) : '')
+/* EL HASH SE LEE CON `routeHash()` Y SE ESCRIBE CON `hrefFor()`, los dos de `routes.js`:
+   mirando una publicación la barra dice `/p?n=12` —una dirección que el servidor puede leer,
+   para que el enlace copiado de la barra dé vista previa en WhatsApp— y eso vale por
+   `#mercado/p/12`. Acá adentro no cambia nada: la vista sigue siendo `p/12`. */
+const readRoute = () => {
+  const hash = routeHash()
+  return hash.startsWith(`${MARKET_HASH}/`) ? hash.slice(MARKET_HASH.length + 1) : ''
+}
 
 /* '' es el feed; 'nueva', el formulario; 'p/<id>', una publicación. Lo que no sea ninguna
    de las tres se trata como el feed: una dirección mal escrita no deja media pantalla en blanco. */
@@ -45,7 +52,7 @@ const readRoute = () =>
 function readInitialRoute() {
   const route = readRoute()
   if (route !== 'nueva/recorte') return route
-  history.replaceState(history.state, '', `${MARKET_HASH}/nueva`)
+  history.replaceState(history.state, '', hrefFor(`${MARKET_HASH}/nueva`))
   return 'nueva'
 }
 
@@ -62,7 +69,7 @@ function useMarketRoute() {
   }, [])
   /* `pushState` no dispara ningún evento: el estado se prende a mano, igual que al abrir el panel. */
   const go = (next) => {
-    history.pushState({ dbzPanel: true, dbzMarketView: true }, '', `${MARKET_HASH}/${next}`)
+    history.pushState({ dbzPanel: true, dbzMarketView: true }, '', hrefFor(`${MARKET_HASH}/${next}`))
     setRoute(next)
   }
   /* Volver al feed. Si a esta vista se llegó desde el feed, es deshacer esa entrada; si se
@@ -70,7 +77,7 @@ function useMarketRoute() {
      corrige la dirección en el lugar para no dejar una entrada de más. */
   const back = () => {
     if (history.state?.dbzMarketView) { history.back(); return }
-    history.replaceState(history.state, '', MARKET_HASH)
+    history.replaceState(history.state, '', hrefFor(MARKET_HASH))
     setRoute('')
   }
   return [route, go, back]

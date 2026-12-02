@@ -7,6 +7,7 @@
  * última palabra; esto existe para avisar al lado del campo, sin viaje. */
 import { cardLabel, numbersOf, slotKey, variantsFor } from './collections.js'
 import { CONDITIONS } from './conditions.js'
+import { SITE, shareLink } from './share-page.js'
 
 /* Los tres tipos de publicación. El id es lo que se guarda; el rótulo, lo que se lee. */
 export const LISTING_KINDS = [
@@ -153,13 +154,17 @@ export const contactUrl = (listing) =>
 /* EL ENLACE PARA COMPARTIR una publicación (2026-12-02). Angel: «quiero que cuando yo comparta la
    url me use la imagen de portada el preview, al menos en WhatsApp».
 
-   NO es la dirección que se ve en la app (`/collection#mercado/p/12`): lo que va después del
-   `#` nunca viaja al servidor, así que el robot que arma la vista previa pediría `/collection`
-   y mostraría la tarjeta genérica del sitio. Es `/p/12`, que atiende una función de Pages
-   (`functions/p/[id].js`): contesta una página mínima con la foto, el título y el precio para
-   el robot, y a la persona la manda a la publicación adentro de la app. */
-export const SHARE_ORIGIN = 'https://cromeros.com.ar'
-export const shareUrl = (listing) => `${SHARE_ORIGIN}/p/${listing.id}`
+   NO puede ser una dirección con `#` (`/collection#mercado/p/12`): lo que va después del `#`
+   nunca viaja al servidor, así que el robot que arma la vista previa pediría `/collection` y
+   mostraría la tarjeta genérica del sitio. Es `/p?n=12`, que atiende una función de Pages
+   (`functions/p/index.js`): contesta una página mínima con la foto, el título y el precio para
+   el robot, y a la persona la manda a la publicación adentro de la app.
+
+   ES LA MISMA DIRECCIÓN QUE QUEDA EN LA BARRA mientras se mira esa publicación (`routes.js`):
+   copiar la barra y tocar «Compartir» dan el mismo enlace. Sale de `shareLink`, en
+   `share-page.js`, que es la que usa la página para decir cuál es su dirección. */
+export const SHARE_ORIGIN = SITE
+export const shareUrl = (listing) => shareLink(listing.id)
 export const shareText = (listing) => `${listing.title} · ${formatPrice(listing.price)}`
 /* Sólo se comparte lo que cualquiera puede abrir: el enlace de una pausada no muestra nada. */
 export const canShare = (listing) => listing.status === 'approved' && !listing.expired
