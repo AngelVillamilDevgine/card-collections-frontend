@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useCloseOnEscape } from './dialog'
 import { MarketIcon } from './MarketIcon'
 import {
-  fetchListings, fetchPendingListings, setListingStatus, deleteListing, publishListing, moderateListing,
+  fetchListings, fetchListing, fetchPendingListings, setListingStatus, deleteListing, publishListing, moderateListing,
 } from './api'
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
+  shareUrl, shareText, canShare,
 } from './listing'
 import MarketForm from './MarketForm'
 import './market.css'
@@ -146,6 +147,26 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
   ]
   const canContact = !listing.mine && listing.status === 'approved' && !!listing.seller.whatsapp
 
+  /* COMPARTIR. Donde el sistema tiene su hoja de compartir —cualquier teléfono— se usa ésa:
+     la persona elige WhatsApp y el enlace llega con su vista previa. Donde no, se copia el
+     enlace y el botón lo dice; y si ni eso se puede, el enlace queda a la vista para copiarlo
+     a mano. Cancelar la hoja no es un error: no se dice nada. */
+  const [shared, setShared] = useState(null) // null | 'copied' | 'shown'
+  async function share() {
+    const url = shareUrl(listing)
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: listing.title, text: shareText(listing), url }); return } catch (e) {
+        if (e?.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setShared('copied')
+    } catch {
+      setShared('shown')
+    }
+  }
+
   const run = (action) => {
     if (CONFIRMATIONS[action]) setConfirming(action)
     else onAct(listing, action)
@@ -198,10 +219,29 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
           {listing.seller.account && <><br />Cuenta: {listing.seller.account}</>}
         </p>
 
-        {canContact && (
-          <a className="market-contact" href={contactUrl(listing)} target="_blank" rel="noopener noreferrer">
-            Escribirle por WhatsApp
-          </a>
+        {(canContact || canShare(listing)) && (
+          <div className="market-reach">
+            {canContact && (
+              <a className="market-contact" href={contactUrl(listing)} target="_blank" rel="noopener noreferrer">
+                Escribirle por WhatsApp
+              </a>
+            )}
+            {canShare(listing) && (
+              <button type="button" className="market-button market-share" onClick={share}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                  <path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4" />
+                </svg>
+                {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
+              </button>
+            )}
+            {/* Región viva siempre puesta, para que «se copió» se anuncie. */}
+            <p className="market-share-note" role="status">
+              {shared === 'copied' && 'Pegalo donde quieras: sale con la foto y el precio.'}
+              {shared === 'shown' && <>Copiá este enlace: <b>{shareUrl(listing)}</b></>}
+            </p>
+          </div>
         )}
 
         {actions.length > 0 && (confirming ? (
@@ -240,7 +280,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
-  onEditProfile, onSessionExpired,
+  onEditProfile, onSessionExpired, onPending,
 }) {
   const page = useRef(null)
   const title = useRef(null)
@@ -253,6 +293,7 @@ export default function Market({
   const [reload, setReload] = useState(0)
   const [pendingCount, setPendingCount] = useState(null)
   const [opened, setOpened] = useState(null)
+  const [missing, setMissing] = useState(false) // se la pidió por su número y no está
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState(null)
   const [flash, setFlash] = useState('')
@@ -326,13 +367,30 @@ export default function Market({
     fetchPendingListings().then(({ listings }) => setPendingCount(listings.length)).catch(() => {})
   }, [admin])
 
+  /* Y ese número sube a la app: es el que muestra el botón del Mercado, afuera de acá. */
+  useEffect(() => { if (pendingCount !== null) onPending?.(pendingCount) }, [pendingCount])
+
   /* LA PUBLICACIÓN ABIERTA se guarda aparte de la lista: pausar la propia la saca del feed
      al releer, y la pantalla que la está mostrando no puede quedarse sin nada que mostrar. */
   useEffect(() => {
-    if (openId === null) { setOpened(null); return }
-    if (opened?.id === openId) return
+    if (openId === null) { setOpened(null); setMissing(false); return undefined }
+    if (opened?.id === openId) return undefined
     const found = list?.find((l) => l.id === openId)
-    if (found) setOpened(found)
+    if (found) { setOpened(found); setMissing(false); return undefined }
+    /* NO ESTÁ EN LA LISTA QUE SE ESTÁ MIRANDO: se la pide por su número. Es lo normal para
+       quien llega por un enlace compartido —el feed trae las 60 más nuevas, y la compartida
+       puede ser más vieja— y para una propia mirada desde otra pestaña. Sin esto, un enlace
+       bueno contestaba «ya no está a la vista». */
+    let alive = true
+    setMissing(false)
+    fetchListing(openId)
+      .then(({ listing }) => { if (alive) setOpened(listing) })
+      .catch((e) => {
+        if (!alive) return
+        if (e?.sessionExpired) return onSessionExpired()
+        setMissing(true)
+      })
+    return () => { alive = false }
   }, [openId, list])
 
   async function act(listing, action) {
@@ -412,6 +470,10 @@ export default function Market({
         <h1 tabIndex={-1} ref={title}>
           {/* Títulos de una palabra: «Nueva publicación» se partía en dos renglones a 320 px. */}
           {view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
+          {/* EL CARTELITO DE BETA (Angel, al lanzarlo: «ponele el cartelito de Beta al mercado»).
+              Va pegado al nombre; si no entra al lado —a 320 px, entre los dos botones—, baja
+              debajo del título en vez de empujar nada. */}
+          {view === 'feed' && <em className="market-beta">Beta</em>}
         </h1>
         {view === 'feed' && (
           <button className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
@@ -438,7 +500,7 @@ export default function Market({
           opened?.id === openId
             ? <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
                              busy={busy} problem={problem} onAct={act} onEditProfile={onEditProfile} />
-            : list === null && !error
+            : !missing
               ? <p className="market-loading" role="status">Cargando…</p>
               : (
                 <div className="market-empty">

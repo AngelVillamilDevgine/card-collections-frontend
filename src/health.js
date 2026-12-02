@@ -40,7 +40,7 @@ export const STALE_LABEL = {
   respaldo: 'la copia de la base',
   respaldo_afuera: 'la copia fuera del server',
   restauracion: 'la prueba de restauración',
-  fotos: 'el espacio para las fotos del Mercado',
+  fotos: 'las fotos del Mercado',
 }
 
 /* LAS FOTOS DEL MERCADO NO ENVEJECEN: SE LLENAN (2026-12-02). El servidor corta las subidas
@@ -56,7 +56,15 @@ export function storageUse(entry) {
   const { bytes, tope } = entry?.valor ?? {}
   return typeof bytes === 'number' && tope > 0 ? bytes / tope : null
 }
-export const isStorageLow = (entry) => (storageUse(entry) ?? 0) >= STORAGE_WARN
+/* EL OTRO TECHO: cuántas fotos se subieron HOY, de las que el servidor deja por día (3000). Lo
+   que cuida no es el espacio sino las operaciones del bucket, y un día normal son un puñado:
+   si se acerca al tope, alguien está subiendo en loop. Avisa igual, al 80%. */
+export function uploadsUse(entry) {
+  const { subidas, topeSubidas } = entry?.valor ?? {}
+  return typeof subidas === 'number' && topeSubidas > 0 ? subidas / topeSubidas : null
+}
+export const isStorageLow = (entry) =>
+  (storageUse(entry) ?? 0) >= STORAGE_WARN || (uploadsUse(entry) ?? 0) >= STORAGE_WARN
 
 /* Lo que el encabezado necesita saber: ¿hay algo que mirar? Devuelve las claves en falta,
    para que el aviso pueda decir cuál. */

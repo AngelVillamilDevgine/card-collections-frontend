@@ -705,3 +705,34 @@
 .market-crop-status:empty { display: none; }
 .market-crop-actions { flex-wrap: nowrap; }
 .market-crop-actions .market-button-primary { flex: 1 1 auto; min-height: 48px; font-size: 15.5px; }
+/* ====================== EL LANZAMIENTO: «BETA» Y COMPARTIR (2026-12-02) ====================== */
+
+/* El título puede partirse en dos: el nombre y, si no entra al lado, el cartelito debajo. */
+.market-head h1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 1px; line-height: 1.1; }
+.market-beta {
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--accent);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.25;
+}
+
+/* Cómo llegar a quien publica y cómo pasarle la publicación a otro: una fila en escritorio,
+   y en el teléfono uno por renglón, al ancho entero, como el resto de los botones. */
+.market-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.market-share { gap: 8px; min-height: 48px; }
+.market-share-note { flex: 1 1 100%; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.market-share-note:empty { display: none; }
+.market-share-note b { color: var(--ink); font-weight: 600; }
+/* En columna SIN `wrap`: con el `wrap` de la fila de escritorio, la nota —que pide el ancho
+   entero— se iba a una segunda COLUMNA y desbordaba la página 129 px. Lo agarró la prueba. */
+@media (max-width: 560px) {
+  .market-reach { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .market-share-note { flex: none; }
+}

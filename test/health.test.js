@@ -4,7 +4,7 @@
    (2026-12-02). */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STALE_DAYS, isStale, whatIsStale, staleText, STORAGE_WARN, storageUse, isStorageLow } from '../src/health.js'
+import { STALE_DAYS, isStale, whatIsStale, staleText, STORAGE_WARN, storageUse, uploadsUse, isStorageLow } from '../src/health.js'
 
 const minutes = (days) => days * 24 * 60
 const fresh = { hace: 30, valor: {} }
@@ -77,5 +77,17 @@ test('el punto del botón «Panel» también se prende por el espacio, y lo dice
   assert.deepEqual(whatIsStale({ ...ok, fotos: photos(1 * GB) }), [])
   assert.deepEqual(whatIsStale({ ...ok, fotos: photos(7 * GB) }), ['fotos'])
   assert.deepEqual(whatIsStale({ ...ok, respaldo: { hace: minutes(5) }, fotos: photos(7 * GB) }), ['respaldo', 'fotos'])
-  assert.equal(staleText(['fotos']), 'el espacio para las fotos del Mercado')
+  assert.equal(staleText(['fotos']), 'las fotos del Mercado')
+})
+
+test('las subidas de hoy también avisan al 80% de su tope, aunque sobre espacio', () => {
+  const day = (subidas) => ({ valor: { bytes: 1 * GB, tope: 8 * GB, subidas, topeSubidas: 3000 }, hace: 0 })
+  assert.equal(uploadsUse(day(1500)), 0.5)
+  assert.equal(isStorageLow(day(12)), false, 'un día normal')
+  assert.equal(isStorageLow(day(2399)), false)
+  assert.equal(isStorageLow(day(2400)), true, 'alguien está subiendo en loop')
+  assert.deepEqual(whatIsStale({ respaldo: fresh, respaldo_afuera: fresh, restauracion: fresh, fotos: day(3000) }), ['fotos'])
+  /* Un servidor que todavía no manda las subidas no rompe nada: decide sólo el espacio. */
+  assert.equal(uploadsUse(photos(1 * GB)), null)
+  assert.equal(isStorageLow(photos(1 * GB)), false)
 })

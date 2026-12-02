@@ -2650,6 +2650,19 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
   letter-spacing: .06em;
   text-transform: uppercase;
 }
+/* «BETA» (2026-12-02, al abrir el Mercado): la misma etiqueta, en el naranja de la app para
+   que se lea como una novedad y no como algo apagado. Y al admin, cuando hay publicaciones
+   esperando su revisión, la etiqueta es ese número, lleno: es un aviso, no un adorno. */
+.sidebar-beta { border-color: var(--accent); background: var(--white); color: var(--accent); }
+.sidebar-count {
+  min-width: 22px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-align: center;
+}
 
 /* EL ATAJO AL MERCADO EN LA BARRA DE ABAJO. Sólo existe en el teléfono: de ahí para arriba
    el atajo está en la barra lateral o en su cajón, y en la barra de filtros de arriba no
@@ -2695,6 +2708,10 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
   }
   /* «Pronto» va donde los filtros llevan su contador, con su mismo tamaño. */
   .to-market b { font-size: 10px; font-weight: 700; line-height: 1.1; }
+  /* «Beta», o el número de las que esperan revisión, en el naranja de la app. Apagado
+     («Pronto») sigue en el gris del botón. */
+  .toolbar .to-market:not(:disabled) b { color: var(--accent); }
+  .to-market b.count { font-weight: 800; }
   .toolbar .to-market:disabled { color: var(--ink3); cursor: default; }
   .toolbar .to-market.active { background: rgba(32, 29, 26, 0.045); color: var(--accent); font-weight: 700; }
 }

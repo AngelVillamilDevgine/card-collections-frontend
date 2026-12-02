@@ -34,13 +34,11 @@ Además: «Agregar por número» (en Cromeros), «Carga masiva» para marcar una
 tramo de una vez, y «Exportar», que arma el texto de faltantes o repetidas para pegar en un
 grupo y, en Leyenda, la planilla de variantes como imagen.
 
-## El Mercado (en construcción)
+## El Mercado (beta)
 
 Un feed de publicaciones —una **carta**, un **lote** o algo **sellado**— con filtros por
-colección y por tipo, y un botón para crear. Hoy lo abre sólo el administrador: el resto ve
-el botón apagado con la etiqueta «Pronto». Quién entra lo decide la API (`market` en
-`/api/yo`), no el front.
-
+colección y por tipo, y un botón para crear. Está abierto a todas las cuentas, con la
+etiqueta «Beta». Quién entra lo decide la API (`market` en `/api/yo`), no el front.
 - Si es una carta se elige del catálogo y el título se arma solo; en un lote o algo sellado
   se escribe.
 - Lleva de una a cuatro fotos. Se achican en el teléfono antes de subirlas (1280 px de lado,
@@ -51,7 +49,13 @@ el botón apagado con la etiqueta «Pronto». Quién entra lo decide la API (`ma
   se gira. La que nadie recorta se sube entera.
 - El contacto es el WhatsApp del perfil: para publicar hacen falta el WhatsApp y la
   provincia, y el formulario avisa que en la publicación se van a ver.
-- Las publicaciones de una cuenta común esperan a que el administrador las apruebe.
+- Las publicaciones de una cuenta común esperan a que el administrador las apruebe. A él, el
+  botón del Mercado le muestra cuántas esperan.
+- **Compartir** una publicación da un enlace corto, `/p/<número>`. Lo atiende una función de
+  Cloudflare Pages (`functions/p/[id].js`, lo único del sitio que no es un archivo estático):
+  contesta una página mínima con la foto de portada, el título y el precio en sus etiquetas
+  `og:` —es lo que WhatsApp muestra en la vista previa— y a la persona la manda a la
+  publicación adentro de la app. Sólo `/p/*` pasa por funciones (`public/_routes.json`).
 
 Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/PhotoCropper.jsx`, `src/listing.js`, `src/photo.js`)
 y viaja aparte del bundle principal.

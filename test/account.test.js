@@ -52,6 +52,18 @@ test('el Mercado se le enciende sólo a quien el servidor se lo dice', async () 
   assert.equal((await fetchAccount()).market, false)
 })
 
+/* Cuántas publicaciones esperan revisión: el número que le muestra al admin el botón del
+   Mercado. Si no pasa por acá, el aviso no se prende nunca y nadie lo nota — lo mismo que le
+   pasó a `salud`. */
+test('al admin le llega cuántas publicaciones esperan su revisión, y a nadie más', async () => {
+  reply = { usuario: 'angel', admin: true, market: true, marketPending: 3 }
+  assert.equal((await fetchAccount()).marketPending, 3)
+  reply = { usuario: 'angel', admin: true, market: true, marketPending: 0 }
+  assert.equal((await fetchAccount()).marketPending, 0)
+  reply = { usuario: 'lucas', admin: false, market: true }
+  assert.equal('marketPending' in await fetchAccount(), false)
+})
+
 test('un 200 que NO es JSON no le muestra a la persona el error del parser', async () => {
   /* Lo que contesta un portal cautivo —el wifi del bar que primero te pide entrar— y lo
      que contestaba la API durante el blip de cada deploy: la página HTML de Cloudflare.

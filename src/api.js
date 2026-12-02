@@ -178,6 +178,9 @@ export const fetchListings = ({ collection, kind, mine } = {}) => {
   const text = query.toString()
   return request(`/market/listings${text ? `?${text}` : ''}`)
 }
+/* Una sola, por su número: a donde llega quien abrió un enlace compartido, cuando esa
+   publicación no está en la lista que se está mirando. */
+export const fetchListing = (id) => request(`/market/listings/${id}`)
 export const createListing = (listing) => request('/market/listings', { method: 'POST', json: listing })
 /* La foto viaja PELADA, como el archivo que es, con su tipo en la cabecera: una por pedido.
    Un minuto y no los quince segundos de siempre: son unos 200 KB subiendo por datos móviles. */
@@ -209,9 +212,12 @@ export async function fetchAccount() {
       username: d.usuario,
       admin: !!d.admin,
       mustChange: !!d.mustChange,
-      /* El Mercado está en construcción: el botón lo ven todos, y se le enciende sólo a
-         quien el servidor le manda esto. */
+      /* Si esta cuenta puede usar el Mercado. Desde el 2026-12-02 el servidor se lo manda a
+         todas (está en beta); mientras estuvo en construcción, sólo al admin. */
       market: !!d.market,
+      /* Sólo al admin: cuántas publicaciones esperan que las revise. Es el número que le
+         muestra el botón del Mercado, para que se entere sin entrar a mirar. */
+      ...(typeof d.marketPending === 'number' ? { marketPending: d.marketPending } : {}),
       ...(d.salud ? { health: d.salud } : {}),
       /* El aviso que a esta cuenta le falta ver, si hay alguno. */
       ...(d.notice ? { notice: d.notice } : {}),

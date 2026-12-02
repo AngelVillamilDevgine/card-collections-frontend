@@ -46,7 +46,14 @@ function Icon({ name }) {
   )
 }
 
-export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut, marketEnabled, marketActive, onMarket }) {
+/* Cómo se dice el botón del Mercado en voz alta. Lo comparten la barra lateral y el atajo de
+   la barra de abajo del teléfono, para que no digan cosas distintas. */
+export const marketLabel = (enabled, pending = 0) =>
+  !enabled ? 'Mercado, todavía no está disponible'
+    : pending > 0 ? `Mercado, en beta. ${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión`
+      : 'Mercado, en beta'
+
+export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut, marketEnabled, marketActive, marketPending = 0, onMarket }) {
   const box = useRef(null)
   useCloseOnEscape(() => { if (open) onClose() })
   // En el cajón (teléfono) el foco queda adentro mientras está abierto; en escritorio `open` nunca se prende.
@@ -66,18 +73,22 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
           </button>
         </div>
 
-        {/* EL MERCADO (2026-12-02). Mientras está en construcción lo ven todos, apagado y
-            con la etiqueta «Pronto», y se le enciende sólo a quien el servidor le manda
-            `market` — hoy, el admin. Va arriba y aparte de «Cuenta»: no es de la cuenta. */}
+        {/* EL MERCADO. Abierto a todos desde el 2026-12-02, con la etiqueta «Beta». Al admin, si
+            hay publicaciones esperando su revisión, la etiqueta pasa a ser ese NÚMERO: es lo
+            que le avisa sin tener que entrar a mirar. Si el servidor no manda `market` —así
+            estuvo mientras se construía— el botón queda apagado con «Pronto». Va arriba y
+            aparte de «Cuenta»: no es de la cuenta. */}
         <ul className="sidebar-list">
           <li>
             <button type="button"
                     className={`sidebar-item${marketActive ? ' active' : ''}`}
                     aria-current={marketActive ? 'page' : undefined}
-                    aria-label={marketEnabled ? 'Mercado' : 'Mercado, todavía no está disponible'}
+                    aria-label={marketLabel(marketEnabled, marketPending)}
                     disabled={!marketEnabled} onClick={onMarket}>
               <MarketIcon /><span>Mercado</span>
-              {!marketEnabled && <em className="sidebar-soon">Pronto</em>}
+              {!marketEnabled ? <em className="sidebar-soon">Pronto</em>
+                : marketPending > 0 ? <em className="sidebar-soon sidebar-count">{marketPending}</em>
+                  : <em className="sidebar-soon sidebar-beta">Beta</em>}
             </button>
           </li>
         </ul>

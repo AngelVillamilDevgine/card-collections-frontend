@@ -5,7 +5,7 @@ import { textColorOn, tintOf, inkOn } from './color'
 import Login from './Login'
 import ExportDialog from './ExportDialog'
 import Celebration from './Celebration'
-import Sidebar from './Sidebar'
+import Sidebar, { marketLabel } from './Sidebar'
 import BulkLoad from './BulkLoad'
 import FinishGuide, { FinishThumb } from './FinishGuide'
 /* El panel del administrador se baja aparte y recién cuando se abre.
@@ -2323,6 +2323,7 @@ export default function App() {
         }}
         marketEnabled={!!account.market}
         marketActive={marketOpen}
+        marketPending={account.marketPending ?? 0}
         onMarket={() => {
           /* Ya abierto no se empuja otra entrada: en escritorio la barra queda a la vista
              con el Mercado adelante, y un segundo `#mercado` dejaría un Atrás que no hace nada. */
@@ -2610,11 +2611,16 @@ export default function App() {
               className={`to-market${marketOpen ? ' active' : ''}`}
               onClick={openMarket}
               disabled={!account.market}
-              aria-label={account.market ? 'Mercado' : 'Mercado, todavía no está disponible'}
+              aria-label={marketLabel(!!account.market, account.marketPending)}
             >
               <MarketIcon className="icon" size={21} />
               <span className="short">Mercado</span>
-              {!account.market && <b>Pronto</b>}
+              {/* El tercer renglón, donde los filtros llevan su contador: «Beta» desde que
+                  está abierto; al admin, cuántas publicaciones esperan su revisión; y
+                  «Pronto» si el servidor todavía no se lo habilita a esta cuenta. */}
+              {!account.market ? <b>Pronto</b>
+                : account.marketPending > 0 ? <b className="count">{account.marketPending}</b>
+                  : <b>Beta</b>}
             </button>
         </div>
       </div>
@@ -3074,7 +3080,8 @@ export default function App() {
                 completan en «Mi perfil» SIN salir del formulario. */}
             <Market onClose={closeDashboard} collections={loadedCollections} catalogs={catalogs}
                     admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
-                    onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired} />
+                    onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
+                    onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))} />
           </Suspense>
         </ErrorBoundary>
       )}

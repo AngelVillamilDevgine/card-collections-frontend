@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnEscape, useCloseOnBack, trapFocus } from './dialog'
 import { fetchAdminSummary, resetUserPassword } from './api'
 import { albumPercent } from './collections'
-import { isStale, isStorageLow, storageUse } from './health'
+import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './health'
 import NoticesAdmin from './NoticesAdmin'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
@@ -47,6 +47,7 @@ function HealthStatus({ health }) {
   const p = health.restauracion
   const f = health.fotos
   const use = storageUse(f)
+  const uploads = uploadsUse(f)
 
   const checks = [
     {
@@ -106,7 +107,10 @@ function HealthStatus({ health }) {
       label: 'Fotos del Mercado',
       isBad: isStorageLow(f),
       detail: `${sizeText(f.valor.bytes)} de ${sizeText(f.valor.tope)} · ${Math.round(use * 100)}%`
-        + (use >= 1 ? ' · LLENO: no se pueden subir más fotos' : isStorageLow(f) ? ' · falta poco para el techo' : ''),
+        + (use >= 1 ? ' · LLENO: no se pueden subir más fotos' : use >= STORAGE_WARN ? ' · falta poco para el techo' : '')
+        /* Y las subidas de hoy contra su tope diario, que es lo que delata a un bot. */
+        + (uploads == null ? '' : ` · hoy ${f.valor.subidas.toLocaleString('es-AR')} de ${f.valor.topeSubidas.toLocaleString('es-AR')} subidas`
+          + (uploads >= 1 ? ' · TOPE DEL DÍA: hoy no se suben más' : uploads >= STORAGE_WARN ? ' · son muchas para un día' : '')),
     }]),
   ]
 
