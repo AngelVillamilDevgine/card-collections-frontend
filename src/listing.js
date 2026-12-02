@@ -1,0 +1,157 @@
+/* LAS PUBLICACIONES DEL MERCADO, la parte que no necesita pantalla: cómo se llama una, cuánto
+ * sale, en qué estado está y qué se puede hacer con ella. Vive aparte de `Market.jsx` para
+ * poder probarla con `node --test`, que es como se prueba toda la lógica de esta app.
+ *
+ * Los límites de acá son los MISMOS que valida el servidor (`backend/src/market.js`). No se
+ * pueden importar de un repo al otro: si se toca uno, se toca el otro. El servidor dice la
+ * última palabra; esto existe para avisar al lado del campo, sin viaje. */
+import { cardLabel, numbersOf, slotKey, variantsFor } from './collections.js'
+import { CONDITIONS } from './conditions.js'
+
+/* Los tres tipos de publicación. El id es lo que se guarda; el rótulo, lo que se lee. */
+export const LISTING_KINDS = [
+  { id: 'card', label: 'Carta' },
+  { id: 'lot', label: 'Lote' },
+  { id: 'sealed', label: 'Sellado' },
+]
+export const kindLabel = (id) => LISTING_KINDS.find((k) => k.id === id)?.label ?? ''
+
+export const TITLE_MAX = 80
+export const DESCRIPTION_MAX = 1000
+export const PRICE_MAX = 99_999_999
+export const MAX_PHOTOS = 4
+
+const PESOS = new Intl.NumberFormat('es-AR')
+export const formatPrice = (price) => `$ ${PESOS.format(price)}`
+
+/* EL PRECIO SE TIPEA COMO SALGA —«12.000», «$ 12000», «12 000»— y vale lo que dicen sus
+   dígitos, en pesos enteros. Lo único que se mira antes es una cola de centavos («,50» o
+   «.5»): sin sacarla, «12.000,50» serían un millón doscientos mil. Un punto seguido de TRES
+   dígitos no es eso: es el separador de miles de acá. */
+export function parsePrice(text) {
+  const digits = String(text ?? '').trim().replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '')
+  if (!digits) return null
+  const price = Number(digits)
+  return price >= 1 && price <= PRICE_MAX ? price : null
+}
+
+/* EL TÍTULO DE UNA CARTA LO ARMA LA APP, no la persona (decisión de Angel: «se elige del
+   catálogo»). Así todas las publicaciones de la misma carta se llaman igual y se pueden
+   cruzar con lo que le falta a cada uno.
+
+   El número sale de `cardLabel`, que es la única respuesta a «cómo se llama esta carta»
+   (504E, F504, Manual 1). Adelante va «Carta» salvo que el rótulo ya sea una palabra:
+   «Carta Manual 1» o «Carta Leyenda 3» no lo dice nadie. Si con la colección no entra en el
+   ancho que acepta el servidor, la colección se cae: la expansión ya la identifica. */
+export function cardTitle(collectionName, exp, n, variant = null) {
+  const label = cardLabel(exp, n)
+  const card = /^\p{L}{2,}/u.test(label) ? label : `Carta ${label}`
+  const named = variant ? `${card} ${variant.nombre}` : card
+  const full = `${named} · ${exp.nombre} · ${collectionName}`
+  if (full.length <= TITLE_MAX) return full
+  const short = `${named} · ${exp.nombre}`
+  return short.length <= TITLE_MAX ? short : `${short.slice(0, TITLE_MAX - 1)}…`
+}
+
+/* DE LO QUE SE ELIGIÓ EN EL FORMULARIO A LO QUE VIAJA. Devuelve `{ payload }` o
+   `{ error, field }` — el campo, para poder decirlo al lado y llevar el foco ahí.
+
+   `form`: { kind, collection, expansionId, number, variantId, condition, title,
+             description, price, negotiable }, todo como sale de los controles (texto).
+   `catalogs` es el mapa de álbumes cargados y `collections` la lista con sus nombres. */
+export function buildListing(form, catalogs, collections) {
+  if (!LISTING_KINDS.some((k) => k.id === form.kind)) return { error: 'Elegí qué estás publicando.', field: 'kind' }
+
+  let title
+  let collection = null
+  let cardKey = null
+  let condition = null
+
+  if (form.kind === 'card') {
+    const album = catalogs?.[form.collection]
+    const name = collections.find((c) => c.id === form.collection)?.name
+    if (!album || !name) return { error: 'Elegí de qué colección es.', field: 'collection' }
+    const exp = album.expansiones.find((e) => e.id === form.expansionId)
+    if (!exp) return { error: 'Elegí de qué expansión es.', field: 'expansion' }
+    const digits = String(form.number ?? '').replace(/\D/g, '')
+    const n = digits ? Number(digits) : NaN
+    if (!(exp.cardNumbers ?? numbersOf(exp)).includes(n))
+      return { error: 'Ese número no es de esa expansión.', field: 'number' }
+    /* Con variantes hay más de una respuesta posible, así que se pregunta — la regla de
+       siempre de la app. Y sólo vale una de las que esa carta ofrece. */
+    const offered = variantsFor(exp, n)
+    const variant = offered.find((v) => v.id === form.variantId) ?? null
+    if (offered.length && !variant) return { error: 'Elegí en qué variante es.', field: 'variant' }
+    /* El estado sólo existe en los álbumes que lo usan (Leyenda marca por variante). */
+    if (album.condicion) {
+      if (!CONDITIONS.some((c) => c.id === form.condition)) return { error: 'Elegí en qué estado está.', field: 'condition' }
+      condition = form.condition
+    }
+    collection = form.collection
+    cardKey = slotKey(exp.id, n, variant?.id)
+    title = cardTitle(name, exp, n, variant)
+  } else {
+    title = String(form.title ?? '').trim().replace(/\s+/g, ' ')
+    if (!title) return { error: 'Ponele un título.', field: 'title' }
+    if (title.length > TITLE_MAX) return { error: `El título no puede pasar de ${TITLE_MAX} letras.`, field: 'title' }
+    /* «Varias» es no decir ninguna: un lote puede mezclar colecciones. */
+    if (form.collection) {
+      if (!collections.some((c) => c.id === form.collection)) return { error: 'Esa colección no existe.', field: 'collection' }
+      collection = form.collection
+    }
+  }
+
+  const description = String(form.description ?? '').replace(/\r\n/g, '\n').trim()
+  if (description.length > DESCRIPTION_MAX)
+    return { error: `La descripción no puede pasar de ${DESCRIPTION_MAX} letras.`, field: 'description' }
+
+  const price = parsePrice(form.price)
+  if (price === null) return { error: 'Poné el precio en pesos, sin centavos.', field: 'price' }
+
+  return { payload: { kind: form.kind, title, description, price, negotiable: form.negotiable === true, collection, cardKey, condition } }
+}
+
+/* --- En qué anda una publicación ------------------------------------------------------ */
+
+const STATUS_LABELS = {
+  draft: 'Borrador',
+  pending: 'En revisión',
+  approved: 'Publicada',
+  paused: 'Pausada',
+  sold: 'Vendida',
+  rejected: 'No aprobada',
+}
+
+/* «Vencida» no es un estado guardado: es una publicada a la que se le pasó el plazo. El
+   servidor ya no la muestra en el feed; a su dueño hay que decírselo, porque para él sigue
+   figurando como publicada. */
+export function statusOf(listing) {
+  if (listing.status === 'approved' && listing.expired) return { id: 'expired', label: 'Vencida' }
+  return { id: listing.status, label: STATUS_LABELS[listing.status] ?? listing.status }
+}
+
+/* Lo que su dueño puede hacer, en el orden en que se ofrece. Son los movimientos que el
+   servidor acepta (OWNER_MOVES en market.js); lo que no está acá, el servidor lo rechaza. */
+export function ownerActions(listing) {
+  const status = statusOf(listing).id
+  if (status === 'draft') return listing.photos.length ? ['publish', 'delete'] : ['delete']
+  if (status === 'approved') return ['pause', 'sold', 'delete']
+  if (status === 'expired') return ['renew', 'sold', 'delete']
+  if (status === 'paused') return ['resume', 'sold', 'delete']
+  return ['delete']
+}
+
+export const conditionName = (id) => CONDITIONS.find((c) => c.id === id)?.label ?? null
+
+/* El WhatsApp al vendedor, con el mensaje ya escrito y diciendo de dónde viene: quien lo
+   recibe puede tener diez publicaciones y no sabe por cuál le escriben. */
+export const contactUrl = (listing) =>
+  `https://wa.me/${listing.seller.whatsapp}?text=${encodeURIComponent(
+    `¡Hola! Vi tu publicación «${listing.title}» en www.cromeros.com.ar. ¿Sigue disponible?`
+  )}`
+
+/* «2 dic»: el día en que salió. Sin año: una publicación dura treinta días. */
+export function publishedOn(listing) {
+  const date = new Date(listing.published ?? listing.created)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+}

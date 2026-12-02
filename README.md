@@ -34,6 +34,25 @@ Además: «Agregar por número» (en Cromeros), «Carga masiva» para marcar una
 tramo de una vez, y «Exportar», que arma el texto de faltantes o repetidas para pegar en un
 grupo y, en Leyenda, la planilla de variantes como imagen.
 
+## El Mercado (en construcción)
+
+Un feed de publicaciones —una **carta**, un **lote** o algo **sellado**— con filtros por
+colección y por tipo, y un botón para crear. Hoy lo abre sólo el administrador: el resto ve
+el botón apagado con la etiqueta «Pronto». Quién entra lo decide la API (`market` en
+`/api/yo`), no el front.
+
+- Si es una carta se elige del catálogo y el título se arma solo; en un lote o algo sellado
+  se escribe.
+- Lleva de una a cuatro fotos. Se achican en el teléfono antes de subirlas (1280 px de lado,
+  unos 200 KB cada una) y viven en un bucket aparte, que hay que nombrar en la política de
+  seguridad de `public/_headers`.
+- El contacto es el WhatsApp del perfil: para publicar hacen falta el WhatsApp y la
+  provincia, y el formulario avisa que en la publicación se van a ver.
+- Las publicaciones de una cuenta común esperan a que el administrador las apruebe.
+
+Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/listing.js`, `src/photo.js`)
+y viaja aparte del bundle principal.
+
 ## Correrlo
 
 ```sh

@@ -80,14 +80,6 @@
   background: var(--accent);
   color: #fff;
 }
-/* Apagado se dice con los COLORES, no con `opacity`: bajarle la opacidad a un botón con
-   texto deshace el contraste (la regla de siempre). #6f6963 sobre #e2ded6 da 4.6:1. */
-.market-create:disabled {
-  border-color: var(--line2);
-  background: var(--line);
-  color: var(--ink2);
-  cursor: default;
-}
 .market-back:focus-visible,
 .market-create:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -156,9 +148,440 @@
 }
 .market-empty p { margin: 0; font-size: 15px; color: var(--ink2); }
 
-/* En angosto «Crear publicación» no entra al lado del título: se queda con el «+» y el
-   texto corto. El rótulo entero lo sigue diciendo el botón a los lectores de pantalla. */
+/* En angosto «Crear publicación» no entra al lado del título: queda «Crear». El rótulo
+   entero lo sigue diciendo el aria-label. El corte sale de barrer anchos, no de medir uno. */
 @media (max-width: 420px) {
-  .market-head { gap: 8px; padding-inline: 12px; }
-  .market-back, .market-create { padding-inline: 10px; font-size: 13px; }
+  .market-head { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .market-back, .market-create { padding-left: 10px; padding-right: 12px; font-size: 13px; }
+}
+@media (max-width: 399px) {
+  .market-create-rest { display: none; }
+}
+.market-head h1 { white-space: nowrap; }
+
+/* ============================ LAS PUBLICACIONES (2026-12-02) ============================ */
+
+/* Los botones de adentro del Mercado: contorno por omisión, lleno el principal. Apagados se
+   dicen con los colores y no con `opacity` (la regla de contraste de siempre). */
+.market-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .market-button:hover { border-color: var(--accent); color: var(--accent); }
+}
+.market-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.market-button-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.market-button-danger { border-color: var(--replace-ink); background: var(--replace-ink); color: #fff; }
+@media (hover: hover) {
+  .market-button-primary:hover,
+  .market-button-danger:hover { color: #fff; filter: brightness(1.07); }
+}
+/* Papel y --ink3: el mismo par de `.primary:disabled` en la hoja principal. Con --ink2
+   sobre --line —lo primero que se puso— el contraste medido era 4,04. */
+.market-button:disabled {
+  border-color: var(--line2);
+  background: var(--paper);
+  color: var(--ink3);
+  filter: none;
+  cursor: default;
+}
+.market-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* El aviso de lo que acaba de pasar. Está siempre en el DOM (es una región viva) y sólo
+   ocupa lugar cuando tiene algo que decir. */
+.market-flash { margin: 0; color: var(--perfect-ink); font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+.market-flash:not(:empty) {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--perfect-line);
+  border-radius: 10px;
+  background: var(--perfect-bg);
+}
+.market-loading { margin: 0; padding: 40px 0; text-align: center; color: var(--ink2); font-size: 15px; }
+.market-empty .market-button { margin-top: 4px; }
+
+/* LAS PESTAÑAS: qué publicaciones se miran. Un riel con la elegida levantada en blanco, el
+   mismo idioma del selector de álbum (acá sin pastilla que viaja: son dos o tres rótulos de
+   anchos distintos, y no vale la pena medirlos). */
+.market-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 2px;
+  margin-bottom: 16px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--line);
+}
+.market-tab {
+  min-height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  /* Tinta entera también en las no elegidas: --ink2 sobre el riel medía 4,04. La elegida
+     se distingue por la pastilla blanca, no por apagar a las otras. */
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-tab[aria-pressed="true"] { background: var(--white); color: var(--ink); }
+.market-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* EL FEED: dos columnas en el teléfono, tres y cuatro a medida que hay lugar. Cortes a mano
+   y no `auto-fill`: con un mínimo por columna, a 320 px quedaba una sola. */
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+@media (min-width: 900px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.market-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) { .market-card:hover { border-color: var(--accent); } }
+.market-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* La foto es un cuadrado. Con `padding-top` y no `aspect-ratio`, que los Android viejos que
+   esta app se toma en serio no tienen. */
+.market-card-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding-top: 100%;
+  background: var(--paper);
+  color: var(--ink3);
+}
+.market-card-photo img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.market-card-photo svg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.market-card-photo .market-status { position: absolute; top: 8px; left: 8px; }
+.market-card-text { display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 12px; min-width: 0; }
+.market-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.market-card-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 16px; font-weight: 800; }
+.market-card-price small,
+.market-detail-price small { font-size: 11.5px; font-weight: 600; color: var(--ink2); }
+.market-card-meta { font-size: 12px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* EN QUÉ ANDA una publicación. Los pares de fondo y tinta son los de los estados de las
+   cartas, que ya están medidos por contraste. */
+.market-status {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink2);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.market-status-pending { border-color: var(--good-line); background: var(--good-bg); color: var(--good-ink); }
+.market-status-approved { border-color: var(--perfect-line); background: var(--perfect-bg); color: var(--perfect-ink); }
+.market-status-paused { border-color: var(--owned-line); background: var(--owned-bg); color: var(--owned-ink); }
+.market-status-expired,
+.market-status-rejected { border-color: var(--replace-line); background: var(--replace-bg); color: var(--replace-ink); }
+
+/* UNA PUBLICACIÓN: la foto y, al lado o debajo, todo lo demás. */
+.market-detail { display: grid; gap: 20px; }
+@media (min-width: 760px) {
+  .market-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+}
+.market-detail-media { min-width: 0; }
+.market-detail-photo {
+  position: relative;
+  padding-top: calc(100% - 2px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--ink3);
+}
+.market-detail-photo img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.market-detail-photo svg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.market-thumbs { display: flex; gap: 8px; margin-top: 10px; }
+.market-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--line2);
+  border-radius: 9px;
+  background: var(--white);
+  cursor: pointer;
+}
+.market-thumb[aria-pressed="true"] { border-color: var(--accent); }
+.market-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.market-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.market-detail-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.market-detail-info h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.market-detail-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13.5px; color: var(--ink2); line-height: 1.4; }
+.market-detail-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 26px; font-weight: 800; }
+.market-detail-price small { font-size: 13px; }
+.market-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.market-facts li {
+  padding: 4px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.market-description p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.market-description p:last-child { margin-bottom: 0; }
+.market-seller { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
+.market-seller b { color: var(--ink); }
+/* El verde es el de WhatsApp oscurecido hasta que el texto blanco pasa 4.5:1 (#1f7a4d da 5.3). */
+.market-contact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #1f7a4d;
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.market-contact:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.market-confirm p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.4; }
+.market-problem { color: var(--replace-ink); font-size: 14px; line-height: 1.4; }
+.market-problem p { margin: 0 0 8px; }
+
+/* EL FORMULARIO de crear. Una columna angosta: es para llenar con el pulgar. */
+.market-form { display: flex; flex-direction: column; gap: 18px; max-width: 560px; margin: 0 auto; }
+.market-fieldset { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 0; border: none; }
+.market-label {
+  padding: 0;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.market-label small { font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink2); }
+.market-fieldset > legend { margin-bottom: 8px; }
+.market-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* 16 px en los campos: con menos, iOS hace zoom al enfocar y hay que deshacerlo a mano. */
+.market-field input,
+.market-field select,
+.market-field textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.market-field textarea { min-height: 112px; padding: 10px 12px; line-height: 1.4; resize: vertical; }
+.market-field input:focus-visible,
+.market-field select:focus-visible,
+.market-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.market-field [aria-invalid="true"] { border-color: var(--replace-ink); }
+.market-field input:disabled,
+.market-field select:disabled,
+.market-field textarea:disabled { background: var(--paper); color: var(--ink2); }
+.market-field input::placeholder,
+.market-field textarea::placeholder { color: var(--ink3); }
+.market-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.market-field-error { margin: -6px 0 0; color: var(--replace-ink); font-size: 13.5px; line-height: 1.35; }
+.market-count { margin: -8px 0 0; text-align: right; font-size: 12px; color: var(--ink2); }
+.market-title-preview { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.market-title-preview b { color: var(--ink); }
+
+/* Los tres tipos: botones de radio dibujados como tres casilleros parejos. El `input` sigue
+   ahí —invisible, encima— para que el teclado y el lector lo traten como lo que es. */
+.market-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.market-kind { position: relative; display: block; }
+.market-kind input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.market-kind span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.market-kind input:checked + span { border: 2px solid var(--accent); background: #fbf3e8; }
+.market-kind input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.market-kind input:disabled { cursor: default; }
+.market-kind input:disabled + span { background: var(--paper); color: var(--ink2); }
+
+/* LAS FOTOS: cuatro lugares en fila. La primera es la portada del feed. */
+.market-photos-block { display: flex; flex-direction: column; gap: 8px; }
+.market-photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.market-photo {
+  position: relative;
+  /* 100% menos el borde de arriba y el de abajo: si no, el lugar sale 2 px más alto que ancho. */
+  padding-top: calc(100% - 2px);
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--white);
+}
+.market-photo img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.market-photo-empty { border-style: dashed; }
+.market-photo-add {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.market-photo-add:disabled { color: var(--ink2); cursor: default; }
+.market-photo-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.market-photo-cover {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(32, 29, 26, .82);
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+.market-photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(32, 29, 26, .82);
+  color: #fff;
+  cursor: pointer;
+}
+/* 28 px se ven; lo que se toca son 44: el `::after` estira el blanco sin mover nada. */
+.market-photo-remove::after { content: ""; position: absolute; top: -4px; right: -4px; width: 44px; height: 44px; }
+.market-photo-remove:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+.market-row-price { align-items: end; }
+.market-price-input { position: relative; display: block; }
+.market-price-input i { position: absolute; top: 0; left: 12px; line-height: 46px; font-style: normal; font-weight: 700; color: var(--ink2); }
+.market-price-input input { padding-left: 28px; }
+.market-check { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 15px; cursor: pointer; }
+.market-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+
+.market-form-profile,
+.market-visibility {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--white);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.market-visibility b,
+.market-form-profile b { color: var(--ink); }
+.market-form-profile { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; border-color: var(--replace-line); background: var(--replace-bg); color: var(--ink); }
+.market-form-profile p { margin: 0; }
+.market-form-profile .market-field-error { margin: 0; }
+.market-progress { margin: 0; font-size: 14px; color: var(--ink2); }
+.market-progress:empty { display: none; }
+.market-form-actions { align-items: center; }
+.market-form-actions .market-button-primary { flex: 1 1 200px; min-height: 48px; font-size: 15.5px; }
+
+/* CON EL MERCADO ABIERTO, UN DIÁLOGO DE LA APP TIENE QUE QUEDAR ENCIMA. En el teléfono esta
+   página tapa todo (z 70) y el telón de los diálogos vive en 20: «Mi perfil», que se abre
+   desde el formulario, quedaba debajo. La regla sólo le pega a un telón que venga DESPUÉS
+   de esta página en el documento, que es exactamente ese caso. */
+.market-page ~ .overlay { z-index: 80; }
+
+@media (max-width: 420px) {
+  .market-tab { padding: 0 11px; font-size: 13.5px; }
+  .market-detail-price { font-size: 23px; }
 }

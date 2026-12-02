@@ -264,3 +264,14 @@ test('el WhatsApp del pie de la landing es el mismo que el de la app', () => {
   assert.ok(links.length > 0, 'la landing no tiene ningún enlace a WhatsApp')
   for (const n of links) assert.equal(n, WHATSAPP)
 })
+
+/* LAS FOTOS DEL MERCADO viven en otro dominio (un bucket de R2) y la API las devuelve como
+   direcciones completas. La política de seguridad de `_headers` tiene que dejarlas cargar, y
+   eso NO se ve en desarrollo: con `npm run dev` ese archivo no se lee. El dominio es el de
+   `DBZ_FOTOS_URL` en `backend/infra/dbz-api.stack.yml`, que no se puede importar desde acá:
+   si cambia allá, cambia en `_headers` y en este literal. */
+test('la política de seguridad deja cargar las fotos del Mercado, y sólo de su dominio', () => {
+  const csp = read('public/_headers').split('\n').find((line) => line.trim().startsWith('Content-Security-Policy:'))
+  const imgSrc = csp.split(';').map((part) => part.trim()).find((part) => part.startsWith('img-src '))
+  assert.deepEqual(imgSrc.split(/\s+/).slice(1), ["'self'", 'data:', 'https://fotos.cromeros.com.ar'])
+})

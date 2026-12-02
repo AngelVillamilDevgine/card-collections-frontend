@@ -36,8 +36,14 @@ const Market = lazy(() => import('./Market'))
    motivo que el panel —Atrás tiene que cerrarla— y por eso comparte su mecanismo. */
 const PANEL_HASH = { numbers: '#panel', users: '#panel/users', market: '#mercado' }
 const VIEW_BY_HASH = Object.fromEntries(Object.entries(PANEL_HASH).map(([view, hash]) => [hash, view]))
-const panelViewFromHash = () =>
-  (typeof location === 'undefined' ? null : VIEW_BY_HASH[location.hash] ?? null)
+/* EL MERCADO SÍ VA POR PREFIJO, al revés que el panel: sus vistas de adentro
+   (`#mercado/nueva`, `#mercado/p/12`) las maneja `Market.jsx`, que a cualquier cosa que no
+   reconozca le muestra el feed — así que ahí no hay media pantalla en blanco que evitar. */
+const panelViewFromHash = () => {
+  if (typeof location === 'undefined') return null
+  if (location.hash.startsWith(`${PANEL_HASH.market}/`)) return 'market'
+  return VIEW_BY_HASH[location.hash] ?? null
+}
 
 import InstallPrompt from './InstallPrompt'
 import Reinstall from './Reinstall'
@@ -2318,6 +2324,9 @@ export default function App() {
         marketEnabled={!!account.market}
         marketActive={marketOpen}
         onMarket={() => {
+          /* Ya abierto no se empuja otra entrada: en escritorio la barra queda a la vista
+             con el Mercado adelante, y un segundo `#mercado` dejaría un Atrás que no hace nada. */
+          if (marketOpen) return
           /* Lo mismo que el panel: desde el cajón hay que esperar a que su entrada del
              historial se vaya antes de empujar la del Mercado. */
           if (menuOpen) {
@@ -3060,7 +3069,12 @@ export default function App() {
               todavía no llegó, así que mientras se espera no hay con qué dibujarlas. Va con
               el telón de los diálogos, que ya está en la hoja principal. */}
           <Suspense fallback={<div className="overlay"><p className="loading" role="status">Abriendo el Mercado…</p></div>}>
-            <Market onClose={closeDashboard} collections={loadedCollections} />
+            {/* `covered`: con un diálogo de la app encima, el Escape no es para el Mercado.
+                `profileOpen` y `onEditProfile`: publicar pide WhatsApp y provincia, y se
+                completan en «Mi perfil» SIN salir del formulario. */}
+            <Market onClose={closeDashboard} collections={loadedCollections} catalogs={catalogs}
+                    admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
+                    onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -3071,7 +3085,8 @@ export default function App() {
             <p className="dialog-note" role="status">Cargando…</p>
           </ProfileShell>
         }>
-          <ProfileDialog onClose={() => setProfileOpen(false)} onSessionExpired={handleSessionExpired} />
+          <ProfileDialog onClose={() => setProfileOpen(false)} onSessionExpired={handleSessionExpired}
+                         market={!!account?.market} />
         </Suspense>
       )}
       {/* LA CLAVE PROVISORIA: obligatorio y sin salida hasta elegir una propia. Al

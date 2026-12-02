@@ -64,7 +64,8 @@ async function request(path, options = {}) {
   const t = token()
   let r
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  /* `timeout` es para lo único que tarda más a propósito: subir una foto. */
+  const timer = setTimeout(() => controller.abort(), options.timeout ?? REQUEST_TIMEOUT_MS)
   try {
     r = await fetch(API_BASE + path, {
       signal: controller.signal,
@@ -111,6 +112,9 @@ async function request(path, options = {}) {
        va adentro del WhatsApp de la pantalla de «no hay conexión». */
     const failed = new ApiError(data?.error ?? 'No se pudo completar la operación.')
     failed.status = r.status
+    /* Algunos rechazos dicen además QUÉ falta, para que la pantalla lo pida ahí mismo en vez
+       de mostrar un error: publicar sin WhatsApp ni provincia contesta `code: 'profile'`. */
+    if (data?.code) failed.code = data.code
     throw failed
   }
   /* UN 200 QUE NO ES JSON TAMPOCO PUEDE MOSTRAR EL ERROR CRUDO. El `!r.ok` de arriba ya
@@ -162,6 +166,30 @@ export const fetchNotices = () => request('/admin/notices')
 export const publishNotice = (notice) => request('/admin/notices', { method: 'POST', json: notice })
 export const repeatNotice = (id) => request(`/admin/notices/${id}/repeat`, { method: 'POST', json: {} })
 export const turnOffNotice = (id) => request(`/admin/notices/${id}/off`, { method: 'POST', json: {} })
+
+/* EL MERCADO. Una publicación nace como borrador, se le suben las fotos de a una y recién
+   ahí se publica (el porqué, en `backend/src/market.js`). A quien todavía no lo tiene
+   habilitado, el servidor le contesta 404 en todas. */
+export const fetchListings = ({ collection, kind, mine } = {}) => {
+  const query = new URLSearchParams()
+  if (collection) query.set('collection', collection)
+  if (kind) query.set('kind', kind)
+  if (mine) query.set('mine', '1')
+  const text = query.toString()
+  return request(`/market/listings${text ? `?${text}` : ''}`)
+}
+export const createListing = (listing) => request('/market/listings', { method: 'POST', json: listing })
+/* La foto viaja PELADA, como el archivo que es, con su tipo en la cabecera: una por pedido.
+   Un minuto y no los quince segundos de siempre: son unos 200 KB subiendo por datos móviles. */
+export const uploadListingPhoto = (id, blob) =>
+  request(`/market/listings/${id}/photos`, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type }, timeout: 60000 })
+export const publishListing = (id) => request(`/market/listings/${id}/publish`, { method: 'POST', json: {} })
+export const setListingStatus = (id, status) => request(`/market/listings/${id}/status`, { method: 'POST', json: { status } })
+export const deleteListing = (id) => request(`/market/listings/${id}`, { method: 'DELETE' })
+/* La revisión a mano, que es del admin. Las dos devuelven lo que sigue esperando. */
+export const fetchPendingListings = () => request('/admin/market/pending')
+export const moderateListing = (id, approve) =>
+  request(`/admin/market/listings/${id}/${approve ? 'approve' : 'reject'}`, { method: 'POST', json: {} })
 
 export async function logout() {
   await request('/sesion', { method: 'DELETE' }).catch(() => {})

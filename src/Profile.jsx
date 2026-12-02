@@ -362,7 +362,7 @@ function ProvinceField({ value, onChange, disabled, invalid, describedBy, inputR
    que se cierre es la confirmación. Lo que no sale bien —un dato que no va, el servidor que
    no contesta, una provincia que el servidor todavía no conoce— lo deja abierto diciendo
    qué pasó, con lo tipeado intacto para corregirlo. */
-export default function ProfileDialog({ onClose, onSessionExpired }) {
+export default function ProfileDialog({ onClose, onSessionExpired, market = false }) {
   const [form, setForm] = useState(null) // null mientras llega
   const [phone, setPhone] = useState(() => fromStored(''))
   const [account, setAccount] = useState('')
@@ -455,6 +455,10 @@ export default function ProfileDialog({ onClose, onSessionExpired }) {
           {form === null && !error
             ? 'Cargando…'
             : 'Nada es obligatorio. Lo que completes lo ve sólo el administrador de la app, para poder contactarte.'}
+          {/* LA PROMESA DE ARRIBA TIENE UNA EXCEPCIÓN, y se dice acá mismo: quien publica en el
+              Mercado muestra su contacto. Sale sólo a quien puede publicar (`market` lo manda
+              el servidor), así que el día que el Mercado se abra a todos aparece solo. */}
+          {market && form !== null && ' Salvo en el Mercado: en tus publicaciones se ven tu nombre, tu provincia y tu WhatsApp.'}
         </p>
         {account && <p className="profile-account">Tu cuenta: <b>{account}</b></p>}
         <form className="login-form profile-form" onSubmit={submit} noValidate>

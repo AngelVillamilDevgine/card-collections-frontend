@@ -19,9 +19,13 @@
   #    que la de script.
   #  connect-src tiene que nombrar la API: vive en api.cromeros.com.ar, que es otro
   #    origen, así que 'self' no la cubre.
+  #  img-src nombra fotos.cromeros.com.ar: ahí viven las fotos de las publicaciones del
+  #    Mercado (un bucket de R2), que la API devuelve como direcciones completas. Si ese
+  #    dominio cambia en el backend (DBZ_FOTOS_URL) y no acá, las fotos dejan de verse en
+  #    producción y siguen andando en desarrollo. Lo ata test/pages.test.js.
   #  frame-ancestors 'none' es lo que impide que alguien la meta en un iframe y te
   #    robe los clicks.
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.cromeros.com.ar; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://fotos.cromeros.com.ar; font-src 'self'; connect-src 'self' https://api.cromeros.com.ar; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
 
   # Para los navegadores que no miran frame-ancestors. Las dos conviven a propósito.
   X-Frame-Options: DENY
