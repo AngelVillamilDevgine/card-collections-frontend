@@ -1,0 +1,81 @@
+# EL VIGÍA: mira DESDE AFUERA que la API y el front contesten, cada diez minutos.
+#
+# Existe por el 2026-10-24: la API estuvo caída casi cinco horas y nadie se enteró hasta
+# que Angel abrió la app. Adentro estaba todo sano —la API, la base, Traefik—: lo roto era
+# el camino desde afuera, y la alarma del panel no podía verlo, porque vive adentro. Lo que
+# faltaba era algo que mirara desde otro lado. Esto corre en GitHub, que no comparte nada
+# con el server.
+#
+# CÓMO AVISA: cuando un chequeo falla, GitHub le manda un mail a quien tocó por última vez
+# el `cron` de este archivo (o a quien hizo el push, si corrió por un push). No hay nada
+# que configurar ni ningún secreto. Mientras siga caída, llega un mail cada diez minutos.
+#
+# TRES COSAS QUE HAY QUE SABER:
+#
+#   · Vive en el repo del FRONT a propósito, aunque lo que más mira es la API. El
+#     despliegue del backend lee los checks del último commit de SU repo para decidir si
+#     despliega, y este chequeo le sumaría uno cada diez minutos. Acá no molesta a nadie:
+#     Pages no consulta ningún check.
+#   · Los horarios de GitHub son aproximados: «cada diez minutos» puede ser cada veinte.
+#     Sirve para enterarse en un rato, no al segundo.
+#   · GitHub APAGA los chequeos programados de un repo público que pasa 60 días sin
+#     actividad. Este repo recibe commits seguido; si algún día deja de recibirlos, el
+#     vigía se apaga solo y sin avisar.
+#
+# Cada chequeo prueba tres veces con veinte segundos entre medio: un pedido suelto que
+# falla no es una caída, y un aviso que suena por nada se deja de mirar.
+name: Vigía
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  # También al tocar este archivo, para ver al instante si el cambio anda.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vigia.yml']
+
+jobs:
+  mirar:
+    name: La API y el front contestan
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      # /api/salud toca la base a propósito: un proceso vivo que no llega al MySQL no
+      # cuenta como sano. Así que esto cubre de una el camino entero: Cloudflare, el
+      # server, Traefik, la API y la base.
+      - name: La API (que además toca la base)
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -m 15 -o /tmp/salud -w '%{http_code}' https://api.cromeros.com.ar/api/salud || true)
+            if [ "$code" = 200 ] && grep -q '"bien":true' /tmp/salud; then
+              echo "la API contesta: $(cat /tmp/salud)"
+              exit 0
+            fi
+            echo "intento $i: http $code"
+            [ "$i" = 3 ] || sleep 20
+          done
+          echo "::error::La API de cromeros.com.ar no contesta (ultimo intento: http $code)"
+          exit 1
+
+      - name: El front
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -m 15 -o /dev/null -w '%{http_code}' https://cromeros.com.ar/collection || true)
+            if [ "$code" = 200 ]; then
+              echo "el front contesta"
+              exit 0
+            fi
+            echo "intento $i: http $code"
+            [ "$i" = 3 ] || sleep 20
+          done
+          echo "::error::El front de cromeros.com.ar no contesta (ultimo intento: http $code)"
+          exit 1
+
+      # SE SACA EN EL COMMIT SIGUIENTE. Un aviso que nunca se vio llegar no es un aviso:
+      # esta única corrida falla a propósito para comprobar que el mail sale.
+      - name: PRUEBA DEL AVISO (falla a proposito, una sola vez)
+        if: github.event_name == 'push'
+        run: |
+          echo "::error::Esto es una PRUEBA del aviso. La API y el front contestaron bien."
+          exit 1
