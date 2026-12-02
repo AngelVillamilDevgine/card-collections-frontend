@@ -1,5 +1,5 @@
 /* COMPARTIR UNA PUBLICACIÓN: la página que lee el robot de WhatsApp (`src/share-page.js`), la
- * función de Pages que la contesta (`functions/p/[id].js`) y el enlace que arma la app.
+ * función de Pages que la contesta (`functions/p/`) y el enlace que arma la app.
  *
  * Son tres piezas que no se pueden importar entre sí en producción —la función corre en el
  * borde de Cloudflare, la app en el navegador— y que fallan en silencio si se desincronizan:
@@ -8,9 +8,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { sharePage, pesos, escapeHtml, SHARE_HEADERS, SITE } from '../src/share-page.js'
+import { sharePage, shareLink, pesos, escapeHtml, SHARE_HEADERS, SITE } from '../src/share-page.js'
 import { shareUrl, shareText, canShare, SHARE_ORIGIN } from '../src/listing.js'
-import { onRequestGet } from '../functions/p/[id].js'
+import { onRequestGet as byPath } from '../functions/p/[id].js'
+import { onRequestGet as byQuery } from '../functions/p/index.js'
+
+/* Las dos formas del enlace: `/p?n=12`, la de hoy, y `/p/12`, la primera, que sigue andando
+   para los que ya se compartieron. Tienen que contestar LO MISMO. */
+const ROUTES = [
+  ['/p?n=<id>', (id) => byQuery({ request: new Request(`https://cromeros.com.ar/p${id === undefined ? '' : `?n=${encodeURIComponent(id)}`}`) })],
+  ['/p/<id>', (id) => byPath({ params: { id } })],
+]
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const LISTING = { id: 12, kind: 'card', title: 'Carta 1088 Verde Matrix · Guerreros Legendarios 1 · Leyenda', price: 15000, negotiable: true, cover: 'https://fotos.cromeros.com.ar/p/12/0123456789abcdef.jpg' }
@@ -20,7 +28,8 @@ test('la tarjeta lleva la foto de portada, el título y el precio', () => {
   const html = sharePage(LISTING)
   assert.equal(meta(html, 'og:image'), LISTING.cover)
   assert.equal(meta(html, 'og:title'), 'Carta 1088 Verde Matrix · Guerreros Legendarios 1 · Leyenda · $ 15.000 (negociable)')
-  assert.equal(meta(html, 'og:url'), 'https://cromeros.com.ar/p/12')
+  assert.equal(meta(html, 'og:url'), 'https://cromeros.com.ar/p?n=12')
+  assert.equal(shareLink(12), 'https://cromeros.com.ar/p?n=12')
   assert.equal(meta(html, 'twitter:card'), 'summary_large_image')
   assert.ok(meta(html, 'og:description').length > 20)
   assert.equal(meta(html, 'og:title'), sharePage({ ...LISTING, negotiable: false }).match(/og:title" content="([^"]*)"/)[1] + ' (negociable)')
@@ -76,15 +85,20 @@ async function withFetch(fake, run) {
   try { return await run() } finally { globalThis.fetch = real }
 }
 
-test('la función le pregunta a la API por ESA publicación y contesta su tarjeta', async () => {
-  const asked = []
-  const response = await withFetch(async (url) => { asked.push(String(url)); return new Response(JSON.stringify(LISTING), { status: 200 }) },
-    () => onRequestGet({ params: { id: '12' } }))
-  assert.deepEqual(asked, ['https://api.cromeros.com.ar/api/market/share/12'])
-  assert.equal(response.status, 200)
-  assert.match(response.headers.get('content-type'), /text\/html/)
-  assert.match(response.headers.get('cache-control'), /max-age=300/)
-  assert.equal(meta(await response.text(), 'og:image'), LISTING.cover)
+test('las dos funciones le preguntan a la API por ESA publicación y contestan su tarjeta', async () => {
+  for (const [name, call] of ROUTES) {
+    const asked = []
+    const response = await withFetch(async (url) => { asked.push(String(url)); return new Response(JSON.stringify(LISTING), { status: 200 }) },
+      () => call('12'))
+    assert.deepEqual(asked, ['https://api.cromeros.com.ar/api/market/share/12'], name)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-type'), /text\/html/)
+    assert.match(response.headers.get('cache-control'), /max-age=300/)
+    const html = await response.text()
+    assert.equal(meta(html, 'og:image'), LISTING.cover, name)
+    /* Las dos dicen que la dirección de esa publicación es la de hoy. */
+    assert.equal(meta(html, 'og:url'), 'https://cromeros.com.ar/p?n=12', name)
+  }
 })
 
 test('si no existe, no está publicada o la API no contesta, sale la tarjeta genérica y nunca un error', async () => {
@@ -94,27 +108,35 @@ test('si no existe, no está publicada o la API no contesta, sale la tarjeta gen
     async () => { throw new Error('sin red') },
     async () => new Response('esto no es json', { status: 200 }),
   ]) {
-    const response = await withFetch(fake, () => onRequestGet({ params: { id: '12' } }))
-    assert.equal(response.status, 200)
-    assert.equal(meta(await response.text(), 'og:title'), 'Mercado de Cromeros')
+    for (const [name, call] of ROUTES) {
+      const response = await withFetch(fake, () => call('12'))
+      assert.equal(response.status, 200, name)
+      assert.equal(meta(await response.text(), 'og:title'), 'Mercado de Cromeros', name)
+    }
   }
 })
 
 test('lo que no tiene forma de número ni viaja a la API', async () => {
   let calls = 0
-  for (const id of ['abc', '', '12abc', '0', '-1', '1.5', '../yo', '12345678901', undefined]) {
-    const response = await withFetch(async () => { calls++; return new Response('{}') }, () => onRequestGet({ params: { id } }))
-    assert.equal(meta(await response.text(), 'og:title'), 'Mercado de Cromeros', String(id))
+  for (const [name, call] of ROUTES) {
+    for (const id of ['abc', '', '12abc', '0', '-1', '1.5', '../yo', '12345678901', '12&n=13', ' 12', undefined]) {
+      const response = await withFetch(async () => { calls++; return new Response('{}') }, () => call(id))
+      assert.equal(meta(await response.text(), 'og:title'), 'Mercado de Cromeros', `${name} con ${String(id)}`)
+    }
   }
   assert.equal(calls, 0)
 })
 
 /* --- los contratos entre las piezas --- */
-test('el enlace que arma la app es el que atiende la función, y sólo `/p/*` pasa por funciones', () => {
+test('el enlace que arma la app lo atiende una función, y sólo `/p` y `/p/*` pasan por funciones', () => {
   assert.equal(shareUrl({ id: 12 }), 'https://cromeros.com.ar/p/12')
   assert.equal(SHARE_ORIGIN, SITE)
+  /* `index.js` atiende `/p` (con su `?n=`) y `[id].js`, `/p/<id>`. Si `_routes.json` no nombra
+     las dos, la que falte la contesta el sitio estático —o sea LA LANDING, con 200— y la vista
+     previa sale genérica sin que nada falle. */
+  assert.ok(fs.existsSync(new URL('../functions/p/index.js', import.meta.url)))
   assert.ok(fs.existsSync(new URL('../functions/p/[id].js', import.meta.url)))
-  assert.deepEqual(JSON.parse(read('public/_routes.json')), { version: 1, include: ['/p/*'], exclude: [] })
+  assert.deepEqual(JSON.parse(read('public/_routes.json')), { version: 1, include: ['/p', '/p/*'], exclude: [] })
 })
 
 test('a dónde manda la página es una dirección que el Mercado sabe abrir', () => {

@@ -5,19 +5,34 @@
  * WhatsApp —y cualquier otro que arme una vista previa— pide la dirección y lee las etiquetas
  * `og:` del HTML que le llega. No ejecuta JavaScript y nunca ve lo que va después de un `#`,
  * así que la dirección de la app (`/collection#mercado/p/12`) le muestra la tarjeta genérica
- * del sitio. Por eso lo que se comparte es `/p/12`, y esa dirección contesta ESTO: una página
+ * del sitio. Por eso lo que se comparte es `/p?n=12`, y esa dirección contesta ESTO: una página
  * mínima con la foto de portada, el título y el precio en sus etiquetas, que a la persona la
  * manda derecho a la publicación adentro de la app.
  *
- * La arma `functions/p/[id].js` (una función de Cloudflare Pages) con lo que le da la API. Vive
- * acá, y sin importar nada, para poder probarla con `node --test`: es HTML armado con texto
- * que escribió un usuario, y que quede bien escapado es lo que hay que poder demostrar.
+ * La contestan dos funciones de Cloudflare Pages (`functions/p/`) con lo que les da la API.
+ * Vive acá, y sin importar nada, para poder probarla con `node --test`: es HTML armado con
+ * texto que escribió un usuario, y que quede bien escapado es lo que hay que poder demostrar.
  *
  * La redirección es un `<meta http-equiv="refresh">` y no un script: la página va sin una
- * línea de JavaScript, así que su política de seguridad puede prohibirlo todo. */
+ * línea de JavaScript, así que su política de seguridad puede prohibirlo todo.
+ *
+ * LA DIRECCIÓN ES `/p?n=12`, Y ES LA QUE MUESTRA LA BARRA DEL NAVEGADOR mientras se mira una
+ * publicación (2026-12-02). Angel compartió lo que tenía en la barra —`/collection#mercado/p/1`—
+ * y la vista previa salió genérica: es lo que hace cualquiera, y con un `#` no tiene arreglo.
+ * Así que la app deja en la barra una dirección que el servidor SÍ puede leer (ver `routes.js`).
+ *
+ * Va con `?n=` y no como `/p/12`, que fue la primera forma y sigue andando para los enlaces
+ * que ya salieron: la app nunca se recarga, así que esa dirección pasa a ser la del documento,
+ * y contra ella se resuelve todo lo relativo —`./logo.png`, las fotos de los catálogos, el
+ * manifest—. Desde `/p/12` eso sería `/p/logo.png`; desde `/p?n=12` sigue siendo la raíz,
+ * igual que desde `/collection`. Con un solo tramo de ruta no hay nada que auditar. */
 
 export const SITE = 'https://cromeros.com.ar'
+const API = 'https://api.cromeros.com.ar'
 const FALLBACK_IMAGE = `${SITE}/icono-512.png`
+
+/* El enlace de una publicación, entero. */
+export const shareLink = (id) => `${SITE}/p?n=${id}`
 
 /* Todo lo que viene de afuera pasa por acá antes de tocar el HTML. */
 export const escapeHtml = (text) =>
@@ -44,7 +59,7 @@ export function sharePage(listing) {
     ? 'Mirá esta publicación en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.'
     : 'Cartas, lotes y sobres de Dragon Ball Z, publicados por coleccionistas.'
   const image = id ? safeImage(listing.cover) : FALLBACK_IMAGE
-  const url = id ? `${SITE}/p/${id}` : `${SITE}/collection`
+  const url = id ? shareLink(id) : `${SITE}/collection`
   const e = escapeHtml
   return `<!doctype html>
 <html lang="es">
@@ -80,4 +95,22 @@ export const SHARE_HEADERS = {
   'x-content-type-options': 'nosniff',
   'x-robots-tag': 'noindex',
   'referrer-policy': 'strict-origin-when-cross-origin',
+}
+
+/* LO QUE CONTESTAN LAS DOS FUNCIONES (`functions/p/index.js` para `/p?n=12` y
+   `functions/p/[id].js` para `/p/12`): le preguntan a la API por esa publicación —una ruta
+   pública que devuelve sólo lo que ya está a la vista— y arman la página. Si no existe, no
+   está publicada o la API no contesta, sale la tarjeta genérica del Mercado: nunca un error,
+   que en una vista previa se ve como un enlace roto. Lo que no tiene forma de número ni viaja
+   a la API. Vive acá y no en las funciones para que las dos no puedan contestar distinto. */
+export async function shareResponse(rawId) {
+  const id = String(rawId ?? '')
+  let listing = null
+  if (/^[1-9]\d{0,9}$/.test(id)) {
+    try {
+      const response = await fetch(`${API}/api/market/share/${id}`, { headers: { accept: 'application/json' } })
+      if (response.ok) listing = await response.json()
+    } catch { /* sin API, la tarjeta genérica */ }
+  }
+  return new Response(sharePage(listing), { headers: SHARE_HEADERS })
 }
