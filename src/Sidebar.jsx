@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { trapFocus, useCloseOnEscape } from './dialog'
+import { MarketIcon } from './MarketIcon'
 
 /* LA BARRA LATERAL de la cuenta: «Mi perfil», «Panel» (sólo el admin) y «Colecciones».
  *
@@ -45,7 +46,7 @@ function Icon({ name }) {
   )
 }
 
-export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut }) {
+export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut, marketEnabled, marketActive, onMarket }) {
   const box = useRef(null)
   useCloseOnEscape(() => { if (open) onClose() })
   // En el cajón (teléfono) el foco queda adentro mientras está abierto; en escritorio `open` nunca se prende.
@@ -64,6 +65,22 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
             </svg>
           </button>
         </div>
+
+        {/* EL MERCADO (2026-12-02). Mientras está en construcción lo ven todos, apagado y
+            con la etiqueta «Pronto», y se le enciende sólo a quien el servidor le manda
+            `market` — hoy, el admin. Va arriba y aparte de «Cuenta»: no es de la cuenta. */}
+        <ul className="sidebar-list">
+          <li>
+            <button type="button"
+                    className={`sidebar-item${marketActive ? ' active' : ''}`}
+                    aria-current={marketActive ? 'page' : undefined}
+                    aria-label={marketEnabled ? 'Mercado' : 'Mercado, todavía no está disponible'}
+                    disabled={!marketEnabled} onClick={onMarket}>
+              <MarketIcon /><span>Mercado</span>
+              {!marketEnabled && <em className="sidebar-soon">Pronto</em>}
+            </button>
+          </li>
+        </ul>
 
         <p className="sidebar-label">Cuenta</p>
         <ul className="sidebar-list">

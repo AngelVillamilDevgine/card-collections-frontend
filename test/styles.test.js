@@ -69,6 +69,21 @@ test('ninguna regla suelta de styles.css pisa una clase del panel', () => {
     `estas reglas de la app pisan clases del panel: ${clashes.map(([s]) => s).join(' | ')}`)
 })
 
+/* LA HOJA DEL MERCADO (2026-12-02) tiene el mismo problema que la del panel —viaja con su
+   pedazo y queda cargada después de cerrarlo— y una regla más simple, que cierra las dos
+   direcciones de una: en `market.css` TODO selector empieza con `.market-`, y nadie más usa
+   ese prefijo. Así no hay forma de que le pegue a la app ni de que la app le pegue a ella. */
+test('en market.css todo empieza con .market-, y ese prefijo no lo usa ninguna otra hoja', () => {
+  const market = selectors(read('market.css'))
+  assert.ok(market.length > 10, 'no leyó las reglas de market.css')
+  const loose = market.filter((s) => !s.startsWith('.market-'))
+  assert.deepEqual(loose, [], `estas reglas del Mercado no cuelgan de su prefijo: ${loose.join(' | ')}`)
+  for (const sheet of ['styles.css', 'dashboard.css']) {
+    const taken = [...withoutComments(read(sheet)).matchAll(/\.(market-[\w-]*)/g)].map((m) => m[1])
+    assert.deepEqual(taken, [], `${sheet} usa clases del Mercado: ${taken.join(', ')}`)
+  }
+})
+
 test('y el lector de selectores ve las reglas de verdad (si no, el test de arriba no mira nada)', () => {
   const found = selectors(read('dashboard.css'))
   assert.ok(found.includes('.devices-pie'), 'no encontró .devices-pie')

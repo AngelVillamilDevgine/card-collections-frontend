@@ -32,6 +32,26 @@ test('una cuenta común no inventa salud ni marca', async () => {
   assert.equal('health' in account, false)
 })
 
+/* LOS DOS CAMPOS DEL 2026-12-02. Sin `notice` el cartel de Angel no le sale a nadie, y sin
+   `market` el botón del Mercado queda apagado también para él: los dos fallarían callados,
+   igual que `salud`. */
+test('la cuenta trae el aviso pendiente, y sin aviso no inventa uno', async () => {
+  reply = { usuario: 'ana', admin: false, notice: { id: 7, title: 'Se viene el Mercado', body: 'Falta poco.' } }
+  assert.deepEqual((await fetchAccount()).notice, reply.notice)
+  reply = { usuario: 'ana', admin: false }
+  assert.equal('notice' in await fetchAccount(), false)
+})
+
+test('el Mercado se le enciende sólo a quien el servidor se lo dice', async () => {
+  reply = { usuario: 'angel', admin: true, market: true }
+  assert.equal((await fetchAccount()).market, true)
+  reply = { usuario: 'lucas', admin: false, market: false }
+  assert.equal((await fetchAccount()).market, false)
+  /* Un servidor viejo que todavía no manda el campo: apagado, que es el lado inofensivo. */
+  reply = { usuario: 'lucas', admin: false }
+  assert.equal((await fetchAccount()).market, false)
+})
+
 test('un 200 que NO es JSON no le muestra a la persona el error del parser', async () => {
   /* Lo que contesta un portal cautivo —el wifi del bar que primero te pide entrar— y lo
      que contestaba la API durante el blip de cada deploy: la página HTML de Cloudflare.

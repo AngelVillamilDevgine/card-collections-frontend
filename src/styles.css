@@ -2611,3 +2611,93 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
 
 /* El rótulo del encabezado sobre una foto: blanco con contorno oscuro y SIN caja (la chapita blanca se sacó, Angel 2026-11-24); igual que en la imagen que se comparte. */
 .print-table th span.on-photo { color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.7); }
+
+/* ============================ EL AVISO Y EL MERCADO (2026-12-02) ============================
+   Van AL FINAL del archivo a propósito: varias de estas reglas tienen la misma
+   especificidad que otras de más arriba (`.sidebar-item:hover`, las de la barra de abajo del
+   teléfono) y gana la última. Es la trampa que ya pasó dos veces con esta hoja. */
+
+/* EL AVISO de Angel para todos (Notice.jsx): el diálogo de siempre, un poco más ancho y con
+   el texto en tinta plena, porque acá el texto ES el contenido y no una aclaración. */
+.dialog.notice { width: 340px; max-width: calc(100vw - 32px); }
+.dialog.notice h3 { margin-bottom: 12px; font-size: 18px; }
+.dialog.notice p { margin: 0 0 12px; color: var(--ink); font-size: 15px; line-height: 1.45; }
+.dialog.notice .exits { margin: 18px 0 0; }
+.dialog.notice .exits .primary { width: 100%; }
+
+/* «PRONTO»: la etiqueta del Mercado mientras está en construcción, en la barra lateral.
+   Apagado se dice con COLORES y no con `opacity`, que deshace el contraste: `--ink3` sobre
+   blanco pasa 4.5:1, que es para lo que ese token está medido. */
+.sidebar-item:disabled { color: var(--ink3); cursor: default; }
+@media (hover: hover) {
+  .sidebar-item:disabled:hover { background: none; color: var(--ink3); }
+}
+.sidebar-soon {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink2);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+/* EL ATAJO AL MERCADO EN LA BARRA DE ABAJO. Sólo existe en el teléfono: de ahí para arriba
+   el atajo está en la barra lateral o en su cajón, y en la barra de filtros de arriba no
+   hay lugar para un sexto botón (medido cuando se quiso poner ahí el del panel). */
+.to-market { display: none; }
+@media (max-width: 560px) {
+  /* Un lugar más, del mismo tamaño que cada filtro y que exportar. La raya de la izquierda
+     lo separa: los otros cinco son «qué estoy mirando de mis cartas»; éste es otra sección. */
+  .toolbar .to-market {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 56px;
+    padding: 7px 2px 8px;
+    border: none;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    color: var(--ink2);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .to-market .icon { display: block; flex: none; }
+  .to-market .short {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* «Pronto» va donde los filtros llevan su contador, con su mismo tamaño. */
+  .to-market b { font-size: 10px; font-weight: 700; line-height: 1.1; }
+  .toolbar .to-market:disabled { color: var(--ink3); cursor: default; }
+  .toolbar .to-market.active { background: rgba(32, 29, 26, 0.045); color: var(--accent); font-weight: 700; }
+}
+/* CON SEIS LUGARES, «REEMPLAZAR» NO ENTRABA EN LOS TELÉFONOS ANGOSTOS. Medido el
+   2026-12-02, barriendo de 320 a 560: el rótulo pide 56 px y cada lugar da 48 a 320 y 55 a
+   360 —o sea que a 360 se cortaba POR UN PÍXEL, que es lo que no se ve midiendo un solo
+   ancho—; recién a 390 sobran cuatro. Con cinco lugares (antes del Mercado) no pasaba.
+   De 389 para abajo los rótulos bajan un punto y pierden el relleno de los costados: así
+   pide 50 y entra desde 320 con lugar de sobra. */
+@media (max-width: 389px) {
+  .filter,
+  .toolbar .share,
+  .toolbar .to-market { padding-inline: 0; font-size: 9.5px; }
+  .filter b,
+  .to-market b { font-size: 9.5px; }
+}

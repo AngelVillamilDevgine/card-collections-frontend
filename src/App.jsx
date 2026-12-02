@@ -16,6 +16,7 @@ import FinishGuide, { FinishThumb } from './FinishGuide'
    panel va a crecer, y con el corte puesto puede crecer sin que nadie tenga que discutir
    cuántos kilobytes le cuesta al que sólo marca cartas. */
 const Dashboard = lazy(() => import('./Dashboard'))
+const Market = lazy(() => import('./Market'))
 
 /* LAS VISTAS DEL PANEL VIVEN EN EL HASH, cada una con el suyo, por el mismo motivo por el
    que el panel entero vive ahí: Atrás tiene que volver a la anterior y no sacarte de la
@@ -31,7 +32,9 @@ const Dashboard = lazy(() => import('./Dashboard'))
  * te sacaba de la pantalla. Tenerlas de verdad pide un HTML anidado nuevo, arreglar el
  * `base: './'` de Vite —desde dos niveles `./assets/…` resuelve a `/panel/assets/…` y la
  * app no arranca— y sumar los contratos a `pages.test.js`. */
-const PANEL_HASH = { numbers: '#panel', users: '#panel/users' }
+/* `market` es el Mercado: otra página a pantalla completa que vive en el hash por el mismo
+   motivo que el panel —Atrás tiene que cerrarla— y por eso comparte su mecanismo. */
+const PANEL_HASH = { numbers: '#panel', users: '#panel/users', market: '#mercado' }
 const VIEW_BY_HASH = Object.fromEntries(Object.entries(PANEL_HASH).map(([view, hash]) => [hash, view]))
 const panelViewFromHash = () =>
   (typeof location === 'undefined' ? null : VIEW_BY_HASH[location.hash] ?? null)
@@ -49,8 +52,10 @@ import {
   ApiError,
   downloadJson, readBackupFile, fetchAccount, logout,
   fetchCollection, saveCard, replaceCollection,
-  changePassword, token, TOKEN_STORAGE_KEY,
+  changePassword, token, TOKEN_STORAGE_KEY, markNoticeSeen,
 } from './api'
+import NoticeDialog from './Notice'
+import { MarketIcon } from './MarketIcon'
 
 /* Los tres listados que un coleccionista realmente necesita: qué buscar,
    qué puede cambiar y qué le conviene reemplazar. */
@@ -908,7 +913,7 @@ export default function App() {
      números y `#panel/users` es la lista de cuentas con sus filtros. Un mapa y no un
      `startsWith`, para que un hash inventado no abra media pantalla. */
   const [panelView, setPanelView] = useState(panelViewFromHash)
-  const dashboardOpen = panelView !== null
+  const dashboardOpen = panelView === 'numbers' || panelView === 'users'
   /* Si la entrada la empujamos nosotros, cerrar es `history.back()`. Si en cambio llegó
      con `#panel` en la dirección, no hay a dónde volver y un `back()` se va del sitio.
 
@@ -955,10 +960,35 @@ export default function App() {
   /* Los diálogos, con un solo mecanismo: en esta app no hay dos abiertos a la vez
      —el telón se come los clicks de atrás— así que alcanza con «hay alguno» y «cerrá el
      que sea». Si algún día se pueden apilar, esto pasa a ser uno por diálogo. */
-  const isDialogOpen =
+  const otherDialogOpen =
     menuOpen || collectionsOpen || bulkOpen || finishGuideOpen || exportOpen || passwordDialogOpen || profileOpen || orphansDialogOpen || !!addByNumberPrompt ||
     !!conditionPrompt || !!variantPrompt || !!pendingRestore || !!celebration
+
+  /* EL MERCADO, EN CONSTRUCCIÓN (2026-12-02). `account.market` lo decide el servidor: hoy es
+     verdadero sólo para el admin. Sin eso, `#mercado` en la dirección no abre nada. */
+  const marketOpen = panelView === 'market' && !!account?.market
+
+  /* EL AVISO de Angel para todos (ver notices.js en el backend). Sale cuando ya se ve la
+     app y NO hay otra cosa encima: dos carteles a la vez rompen la mecánica de todos los
+     diálogos, y un aviso arriba del cambio de clave obligatorio taparía lo único que esa
+     persona tiene que hacer. Cerrarlo —con el botón, Escape, Atrás o tocando afuera— es
+     haberlo visto, y queda anotado en la cuenta. */
+  const noticeVisible = !!account?.notice && collectionLoaded && !account.mustChange && !otherDialogOpen && panelView === null
+  /* Por ref y no por dependencia: `closeDialogs` es UNA función estable (Atrás la llama
+     para cerrar cualquier diálogo) y no puede dar por visto un aviso que no estaba a la vista. */
+  const visibleNoticeId = useRef(null)
+  visibleNoticeId.current = noticeVisible ? account.notice.id : null
+  const dismissNotice = useCallback(() => {
+    const id = visibleNoticeId.current
+    if (!id) return
+    setAccount((c) => { if (!c) return c; const { notice: _seen, ...rest } = c; return rest })
+    /* Si no llega a anotarse, vuelve a salir la próxima vez: es el lado inofensivo. */
+    markNoticeSeen(id).catch(() => {})
+  }, [])
+
+  const isDialogOpen = otherDialogOpen || noticeVisible
   const closeDialogs = useCallback(() => {
+    dismissNotice()
     setExportOpen(false)
     setPasswordDialogOpen(false)
     setProfileOpen(false)
@@ -972,14 +1002,14 @@ export default function App() {
     setVariantPrompt(null)
     setPendingRestore(null)
     setCelebration(null)
-  }, [])
+  }, [dismissNotice])
   useCloseOnBack(isDialogOpen, closeDialogs)
 
   /* QUE NO SE SCROLLEE LO DE ATRÁS mientras hay algo encima. Va en un solo lugar para
      todo lo que tapa la pantalla —los diálogos, el panel y el cambio de clave
      obligatorio, que a propósito no cuenta como diálogo porque no se puede cerrar— y
      por eso incluye los tres. Lo medido y el porqué del mecanismo, en `dialog.js`. */
-  useLockScroll(isDialogOpen || dashboardOpen || !!account?.mustChange)
+  useLockScroll(isDialogOpen || dashboardOpen || marketOpen || !!account?.mustChange)
 
   /* Atrás y adelante del navegador mueven el hash, y de ahí sale si el panel está
      abierto. Un solo oyente para los dos sentidos. */
@@ -1007,6 +1037,11 @@ export default function App() {
     if (isOwnHistoryEntry()) { history.back(); return }
     history.replaceState(null, '', location.pathname + location.search)
     setPanelView(null)
+  }
+  /* El Mercado se abre y se cierra igual que el panel: cerrar es `closeDashboard`. */
+  const openMarket = () => {
+    history.pushState({ dbzPanel: true }, '', PANEL_HASH.market)
+    setPanelView('market')
   }
   /* Entrar a una vista de adentro EMPUJA, igual que abrir el panel: así Atrás vuelve a
      los números y recién el siguiente cierra el panel, que es lo que espera cualquiera
@@ -2280,6 +2315,16 @@ export default function App() {
             setMenuOpen(false)
           } else openDashboard()
         }}
+        marketEnabled={!!account.market}
+        marketActive={marketOpen}
+        onMarket={() => {
+          /* Lo mismo que el panel: desde el cajón hay que esperar a que su entrada del
+             historial se vaya antes de empujar la del Mercado. */
+          if (menuOpen) {
+            window.addEventListener('popstate', openMarket, { once: true })
+            setMenuOpen(false)
+          } else openMarket()
+        }}
       />
 
       {/* Header, barra y footer van fuera de la columna de las cartas: así el fondo
@@ -2545,6 +2590,22 @@ export default function App() {
                 </g>
               </svg>
               <span className="short">Exportar</span>
+            </button>
+
+            {/* EL MERCADO, en la barra de abajo del teléfono (pedido de Angel, 2026-12-02).
+                Sólo existe ahí: de 560 px para arriba el CSS lo esconde, porque el atajo está
+                en la barra lateral o en su cajón. Mientras el Mercado está en construcción lo
+                ven todos y se le enciende sólo a quien el servidor le manda `market`; al
+                resto le dice «Pronto» donde los filtros llevan su contador. */}
+            <button
+              className={`to-market${marketOpen ? ' active' : ''}`}
+              onClick={openMarket}
+              disabled={!account.market}
+              aria-label={account.market ? 'Mercado' : 'Mercado, todavía no está disponible'}
+            >
+              <MarketIcon className="icon" size={21} />
+              <span className="short">Mercado</span>
+              {!account.market && <b>Pronto</b>}
             </button>
         </div>
       </div>
@@ -2986,6 +3047,22 @@ export default function App() {
           onToggle={toggleCollection}
           onClose={() => setCollectionsOpen(false)}
         />
+      )}
+
+      {noticeVisible && <NoticeDialog notice={account.notice} onClose={dismissNotice} />}
+
+      {/* EL MERCADO: una página a pantalla completa, como el panel, y con su mismo cuidado:
+          el límite de error y el respaldo tienen la forma de la página, para que un pedazo
+          que no baja no se lleve puesta la colección ni haga saltar la pantalla. */}
+      {marketOpen && (
+        <ErrorBoundary message="No se pudo abrir el Mercado." onReset={closeDashboard}>
+          {/* El respaldo NO usa las clases de `market.css`: esa hoja viaja con el pedazo que
+              todavía no llegó, así que mientras se espera no hay con qué dibujarlas. Va con
+              el telón de los diálogos, que ya está en la hoja principal. */}
+          <Suspense fallback={<div className="overlay"><p className="loading" role="status">Abriendo el Mercado…</p></div>}>
+            <Market onClose={closeDashboard} collections={loadedCollections} />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {profileOpen && !account?.mustChange && (

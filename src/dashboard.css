@@ -820,3 +820,93 @@ body:has(.panel-page) {
   font-variant-numeric: tabular-nums;
 }
 .panel-modal .user-facts dd a { color: var(--p-gold); text-underline-offset: 3px; }
+
+/* LOS AVISOS (NoticesAdmin.jsx): el formulario con el que Angel le manda un cartel a todos.
+   Todo cuelga de `.stats`, como el resto del panel, para no pegarle a la app. Los botones
+   siguen el código del panel: dorado macizo con tinta oscura para LA acción, contorno para
+   las demás. */
+.stats .notices { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+.stats .notices p { margin: 0; }
+.stats .notices-state { color: var(--p-text2); font-size: 14px; }
+.stats .notices-state b { color: var(--p-gold); font-weight: 700; }
+.stats .notices-now {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--p-line);
+  border-radius: 10px;
+  background: var(--p-card);
+}
+.stats .notices-title { color: var(--p-text); font-size: 16px; font-weight: 700; }
+.stats .notices-text { color: var(--p-text2); font-size: 14px; line-height: 1.45; white-space: pre-line; }
+.stats .notices-actions,
+.stats .notices-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.stats .notices-confirm p { flex: 1 1 100%; color: var(--p-text); font-size: 14px; line-height: 1.4; }
+
+.stats .notices-form { display: flex; flex-direction: column; gap: 10px; }
+.stats .notices-form label { display: flex; flex-direction: column; gap: 5px; }
+.stats .notices-form label span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--p-text3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.stats .notices-form label span i { font-style: normal; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.stats .notices-form input,
+.stats .notices-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--p-line);
+  border-radius: 10px;
+  background: var(--p-rail);
+  color: var(--p-text);
+  font: inherit;
+  font-size: 15px;
+}
+.stats .notices-form textarea { resize: vertical; min-height: 96px; line-height: 1.4; }
+.stats .notices-form input::placeholder { color: var(--p-text3); }
+.stats .notices-form input:focus-visible,
+.stats .notices-form textarea:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 1px; }
+
+.stats .notices-go,
+.stats .notices-other {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stats .notices-go { align-self: flex-start; border: 1px solid var(--p-gold); background: var(--p-gold); color: #1b1404; }
+.stats .notices-other { border: 1px solid var(--p-line); background: var(--p-card); color: var(--p-text); }
+.stats .notices-other:hover { border-color: var(--p-gold); color: var(--p-gold); }
+/* Apagado con colores, no con opacity: el texto tiene que seguir leyéndose. */
+.stats .notices-go:disabled { border-color: var(--p-line); background: var(--p-card); color: var(--p-text3); cursor: default; }
+.stats .notices-other:disabled { color: var(--p-text3); cursor: default; }
+.stats .notices-go:focus-visible,
+.stats .notices-other:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+
+.stats .notices-result { min-height: 0; color: var(--p-gold); font-size: 14px; font-weight: 600; }
+.stats .notices-result:empty { display: none; }
+.stats .notices-error { color: var(--p-bad); font-size: 14px; font-weight: 600; }
+
+.stats .notices-earlier { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.stats .notices-earlier li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--p-line);
+  color: var(--p-text2);
+  font-size: 14px;
+}
+.stats .notices-earlier li span { min-width: 0; }
+.stats .notices-earlier li i { font-style: normal; color: var(--p-text3); }
+.stats .notices-earlier .notices-other { flex: none; min-height: 36px; padding: 0 12px; font-size: 13px; }

@@ -1,0 +1,164 @@
+/* EL MERCADO. Viaja con `Market.jsx`, aparte del bundle principal.
+ *
+ * TODAS LAS CLASES EMPIEZAN CON `market-`, y no es prolijidad: esta hoja queda cargada
+ * después de cerrar el Mercado, así que una regla con un nombre que la app o el panel ya
+ * usan les seguiría pegando. Con el panel pasó tres veces. Lo ata `styles.test.js`.
+ *
+ * Va en el papel de la app y no en la noche del panel: el panel lo ve una sola cuenta, y
+ * esto lo va a ver todo el mundo. Usa los tokens de `styles.css` (`--paper`, `--ink`…),
+ * que ya están medidos por contraste contra el papel. */
+
+/* Una página, no un diálogo: ocupa la pantalla y scrollea ella. `overscroll-behavior` para
+   que al llegar al fondo el gesto no se lo lleve la grilla de atrás (ver dialog.js). */
+.market-page {
+  position: fixed;
+  inset: 0;
+  /* Por encima de las barras fijas del teléfono (20) y del cajón del menú (30). */
+  z-index: 70;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+}
+/* De escritorio para arriba la barra lateral queda a la vista: el Mercado es una sección
+   más de la app, no algo que la tapa. Va DEBAJO de la barra (10) y encima de todo lo demás. */
+@media (min-width: 1024px) {
+  .market-page { left: 248px; z-index: 9; }
+}
+
+.market-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+.market-head h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: "Arial Black", "Arial Bold", Impact, sans-serif;
+  font-style: italic;
+  font-size: 19px;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.market-head h1:focus { outline: none; }
+.market-head h1:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.market-back,
+.market-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-back {
+  border: 1px solid var(--line2);
+  background: var(--white);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .market-back:hover { border-color: var(--accent); color: var(--accent); }
+}
+.market-create {
+  padding-left: 12px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+/* Apagado se dice con los COLORES, no con `opacity`: bajarle la opacidad a un botón con
+   texto deshace el contraste (la regla de siempre). #6f6963 sobre #e2ded6 da 4.6:1. */
+.market-create:disabled {
+  border-color: var(--line2);
+  background: var(--line);
+  color: var(--ink2);
+  cursor: default;
+}
+.market-back:focus-visible,
+.market-create:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.market-body {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+.market-wip {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line2);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink2);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+/* LOS FILTROS: un desplegable por criterio, con el rótulo arriba — lo que Angel pidió para
+   la lista de cuentas del panel («generalmente en los filtros de tablas…»). En el teléfono
+   los dos comparten renglón y miden lo mismo. */
+.market-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+@media (min-width: 640px) {
+  .market-filters { grid-template-columns: repeat(2, minmax(0, 220px)); }
+}
+.market-filter { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.market-filter span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+.market-filter select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.market-filter select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.market-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--ink3);
+  text-align: center;
+}
+.market-empty p { margin: 0; font-size: 15px; color: var(--ink2); }
+
+/* En angosto «Crear publicación» no entra al lado del título: se queda con el «+» y el
+   texto corto. El rótulo entero lo sigue diciendo el botón a los lectores de pantalla. */
+@media (max-width: 420px) {
+  .market-head { gap: 8px; padding-inline: 12px; }
+  .market-back, .market-create { padding-inline: 10px; font-size: 13px; }
+}

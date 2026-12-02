@@ -155,6 +155,14 @@ export const saveProfile = (profile) => request('/profile', { method: 'PUT', jso
 export const resetUserPassword = (username) =>
   request('/admin/reset-password', { method: 'POST', json: { usuario: username } })
 
+/* LOS AVISOS. Cerrar uno lo deja anotado en la cuenta; publicarlos es sólo del admin (a otro
+   el servidor le contesta 404). Las tres acciones del admin devuelven la lista actualizada. */
+export const markNoticeSeen = (id) => request('/notice/seen', { method: 'POST', json: { id } })
+export const fetchNotices = () => request('/admin/notices')
+export const publishNotice = (notice) => request('/admin/notices', { method: 'POST', json: notice })
+export const repeatNotice = (id) => request(`/admin/notices/${id}/repeat`, { method: 'POST', json: {} })
+export const turnOffNotice = (id) => request(`/admin/notices/${id}/off`, { method: 'POST', json: {} })
+
 export async function logout() {
   await request('/sesion', { method: 'DELETE' }).catch(() => {})
   storeToken(null)
@@ -173,7 +181,12 @@ export async function fetchAccount() {
       username: d.usuario,
       admin: !!d.admin,
       mustChange: !!d.mustChange,
+      /* El Mercado está en construcción: el botón lo ven todos, y se le enciende sólo a
+         quien el servidor le manda esto. */
+      market: !!d.market,
       ...(d.salud ? { health: d.salud } : {}),
+      /* El aviso que a esta cuenta le falta ver, si hay alguno. */
+      ...(d.notice ? { notice: d.notice } : {}),
     }))
     /* `null` quiere decir UNA sola cosa: no hay sesión, andá al formulario. Antes se
        tragaba cualquier error y devolvía null igual, así que el servidor caído, un

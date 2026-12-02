@@ -8,6 +8,7 @@ import { useCloseOnEscape, useCloseOnBack, trapFocus } from './dialog'
 import { fetchAdminSummary, resetUserPassword } from './api'
 import { albumPercent } from './collections'
 import { isStale } from './health'
+import NoticesAdmin from './NoticesAdmin'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
 
@@ -678,7 +679,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
         {summary && (isUsers
           ? <UsersPage d={summary} collections={collections ?? []} onSessionExpired={onSessionExpired} />
           : <DashboardBody d={summary} collections={collections ?? []} period={period}
-                           onOpenUsers={() => onOpenView?.('users')} />)}
+                           onOpenUsers={() => onOpenView?.('users')} onSessionExpired={onSessionExpired} />)}
       </div>
     </div>
   )
@@ -1025,7 +1026,7 @@ function UsersPage({ d, collections, onSessionExpired }) {
   )
 }
 
-function DashboardBody({ d, collections, period, onOpenUsers }) {
+function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }) {
   const { usuarios: u, cartas: cardTotals } = d
 
   /* EL PERÍODO ELEGIDO, si el back ya lo manda. Sin `periodos` (back viejo) el panel cae
@@ -1153,6 +1154,11 @@ function DashboardBody({ d, collections, period, onOpenUsers }) {
           vez de abrirlo. La ALARMA no depende de este lugar: cuando algo está vencido, el
           botón «Panel» de la app ya lleva el punto rojo, y acá abajo el bloque se pinta
           entero — no hace falta verlo primero para verlo. */}
+      {/* LOS AVISOS (2026-12-02): el cartel que le sale a todos una vez, al abrir la app.
+          Va acá abajo, con lo que es de operación y no del producto. */}
+      <h4>Avisos</h4>
+      <NoticesAdmin accounts={u.total} onSessionExpired={onSessionExpired} />
+
       <h4>Infra</h4>
       <HealthStatus health={d.salud} />
 
