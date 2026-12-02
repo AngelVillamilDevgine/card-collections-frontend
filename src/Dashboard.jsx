@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnEscape, useCloseOnBack, trapFocus } from './dialog'
 import { fetchAdminSummary, resetUserPassword } from './api'
 import { albumPercent } from './collections'
-import { isStale } from './health'
+import { isStale, isStorageLow, storageUse } from './health'
 import NoticesAdmin from './NoticesAdmin'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
@@ -31,12 +31,22 @@ function timeAgo(minutes) {
    base es el único canal que ven los dos lados, así que ellos anotan ahí y esto lo lee.
 
    Si algo deja de correr, la fecha se pone vieja sola. Esa fecha vieja ES el aviso. */
+/* «1,2 GB», «340 MB»: el tamaño como se dice, con la coma de acá. */
+function sizeText(bytes) {
+  const decimals = (n, digits) => n.toLocaleString('es-AR', { maximumFractionDigits: digits })
+  if (bytes >= 1024 ** 3) return `${decimals(bytes / 1024 ** 3, 2)} GB`
+  if (bytes >= 1024 ** 2) return `${decimals(bytes / 1024 ** 2, 1)} MB`
+  return `${Math.round(bytes / 1024)} KB`
+}
+
 function HealthStatus({ health }) {
   if (!health) return null
   const r = health.respaldo
   const a = health.respaldo_afuera
   const d = health.despliegue
   const p = health.restauracion
+  const f = health.fotos
+  const use = storageUse(f)
 
   const checks = [
     {
@@ -87,6 +97,17 @@ function HealthStatus({ health }) {
         ? `${timeAgo(d.hace)} · ${d.valor?.estado && d.valor.estado !== 'ok' ? `${d.valor.estado.toUpperCase()} ${d.valor?.commit ?? ''}`.trim() : d.valor?.commit ?? 'ok'}`
         : 'todavía no se anotó ninguno',
     },
+    /* LAS FOTOS DEL MERCADO: cuánto llevan ocupado del techo que les pone el servidor (8 GB,
+       para no pasarse de los 10 que entran gratis en el bucket). Al llegar al techo el
+       servidor deja de aceptar fotos; esto se pone rojo antes, al 80%. El renglón no se
+       dibuja si el servidor todavía no manda el dato. El porcentaje va sin capar, como todos
+       los de este panel. */
+    ...(use == null ? [] : [{
+      label: 'Fotos del Mercado',
+      isBad: isStorageLow(f),
+      detail: `${sizeText(f.valor.bytes)} de ${sizeText(f.valor.tope)} · ${Math.round(use * 100)}%`
+        + (use >= 1 ? ' · LLENO: no se pueden subir más fotos' : isStorageLow(f) ? ' · falta poco para el techo' : ''),
+    }]),
   ]
 
   return (

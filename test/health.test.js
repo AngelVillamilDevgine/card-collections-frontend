@@ -4,7 +4,7 @@
    (2026-12-02). */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { STALE_DAYS, isStale, whatIsStale, staleText } from '../src/health.js'
+import { STALE_DAYS, isStale, whatIsStale, staleText, STORAGE_WARN, storageUse, isStorageLow } from '../src/health.js'
 
 const minutes = (days) => days * 24 * 60
 const fresh = { hace: 30, valor: {} }
@@ -47,4 +47,35 @@ test('whatIsStale nombra sólo lo que falla, y sin salud no inventa nada', () =>
 test('el botón lo dice con palabras, no con la clave de la tabla', () => {
   assert.equal(staleText(['respaldo_afuera']), 'la copia fuera del server')
   assert.equal(staleText(['respaldo', 'respaldo_afuera']), 'la copia de la base y la copia fuera del server')
+})
+
+/* LAS FOTOS DEL MERCADO: el servidor corta las subidas al llegar a su techo, y el aviso tiene
+   que salir antes. `{ bytes, tope }` viaja en la salud. */
+const GB = 1024 ** 3
+const photos = (bytes, tope = 8 * GB) => ({ valor: { bytes, tope }, hace: 0 })
+
+test('el espacio de las fotos avisa al 80%, antes de que el servidor corte las subidas', () => {
+  assert.equal(STORAGE_WARN, 0.8)
+  assert.equal(isStorageLow(photos(6.3 * GB)), false)
+  assert.equal(isStorageLow(photos(6.4 * GB)), true)
+  assert.equal(isStorageLow(photos(8 * GB)), true)
+  assert.equal(storageUse(photos(2 * GB)), 0.25)
+  /* Pasado del techo no se recorta: el panel muestra el número de verdad. */
+  assert.equal(storageUse(photos(9 * GB)), 1.125)
+})
+
+test('sin el dato de las fotos NO hay alarma: es un servidor que todavía no lo manda', () => {
+  for (const entry of [undefined, null, {}, { valor: {} }, { valor: { bytes: 5 } }, { valor: { bytes: 5, tope: 0 } }]) {
+    assert.equal(storageUse(entry), null)
+    assert.equal(isStorageLow(entry), false)
+  }
+  assert.deepEqual(whatIsStale({ respaldo: fresh, respaldo_afuera: fresh, restauracion: fresh }), [])
+})
+
+test('el punto del botón «Panel» también se prende por el espacio, y lo dice con palabras', () => {
+  const ok = { respaldo: fresh, respaldo_afuera: fresh, restauracion: fresh }
+  assert.deepEqual(whatIsStale({ ...ok, fotos: photos(1 * GB) }), [])
+  assert.deepEqual(whatIsStale({ ...ok, fotos: photos(7 * GB) }), ['fotos'])
+  assert.deepEqual(whatIsStale({ ...ok, respaldo: { hace: minutes(5) }, fotos: photos(7 * GB) }), ['respaldo', 'fotos'])
+  assert.equal(staleText(['fotos']), 'el espacio para las fotos del Mercado')
 })

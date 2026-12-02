@@ -40,13 +40,32 @@ export const STALE_LABEL = {
   respaldo: 'la copia de la base',
   respaldo_afuera: 'la copia fuera del server',
   restauracion: 'la prueba de restauración',
+  fotos: 'el espacio para las fotos del Mercado',
 }
+
+/* LAS FOTOS DEL MERCADO NO ENVEJECEN: SE LLENAN (2026-12-02). El servidor corta las subidas
+   cuando lo guardado llega a su techo —8 GB, por debajo de los 10 que entran gratis en el
+   bucket— y manda en la salud cuánto va: `{ bytes, tope }`. El aviso tiene que salir ANTES
+   del corte, o Angel se entera por un usuario que no pudo subir una foto: por eso avisa al
+   80%, con tiempo para decidir si se limpia o se paga.
+
+   Acá es al revés que con las copias: SIN entrada no es una falla. Es un servidor que todavía
+   no manda el dato (el rato de un deploy), y no hay nada que revisar. */
+export const STORAGE_WARN = 0.8
+export function storageUse(entry) {
+  const { bytes, tope } = entry?.valor ?? {}
+  return typeof bytes === 'number' && tope > 0 ? bytes / tope : null
+}
+export const isStorageLow = (entry) => (storageUse(entry) ?? 0) >= STORAGE_WARN
 
 /* Lo que el encabezado necesita saber: ¿hay algo que mirar? Devuelve las claves en falta,
    para que el aviso pueda decir cuál. */
 export function whatIsStale(health) {
   if (!health) return []
-  return Object.keys(STALE_DAYS).filter((k) => STALE_DAYS[k] != null && isStale(health[k], k))
+  return [
+    ...Object.keys(STALE_DAYS).filter((k) => STALE_DAYS[k] != null && isStale(health[k], k)),
+    ...(isStorageLow(health.fotos) ? ['fotos'] : []),
+  ]
 }
 
 /* La frase del aviso, ya armada: «la copia de la base» o «la copia de la base y la prueba de
