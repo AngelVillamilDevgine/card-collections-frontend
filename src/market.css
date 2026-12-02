@@ -90,17 +90,6 @@
   padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
 }
 
-.market-wip {
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border: 1px dashed var(--line2);
-  border-radius: 10px;
-  background: var(--white);
-  color: var(--ink2);
-  font-size: 13.5px;
-  line-height: 1.4;
-}
-
 /* LOS FILTROS: un desplegable por criterio, con el rótulo arriba — lo que Angel pidió para
    la lista de cuentas del panel («generalmente en los filtros de tablas…»). En el teléfono
    los dos comparten renglón y miden lo mismo. */
@@ -581,7 +570,24 @@
    de esta página en el documento, que es exactamente ese caso. */
 .market-page ~ .overlay { z-index: 80; }
 
+/* EN EL TELÉFONO LOS BOTONES OCUPAN EL ANCHO, no quedan sueltos a la izquierda. Lo pidió Angel
+   al verlo en el suyo («están súper descentrados»), y es lo mismo que ya había pedido para el
+   selector de álbum: estirado queda alineado con todo lo demás de la pantalla.
+     · las pestañas llenan el riel, cada una creciendo desde lo que mide su texto (repartidas
+       en partes iguales, «Por aprobar (12)» no entra a 320 px);
+     · en una publicación, una acción por renglón; las dos de una pregunta, mitad y mitad. */
+@media (max-width: 560px) {
+  .market-tabs { display: flex; }
+  .market-tab { flex: 1 1 auto; padding: 0 8px; }
+  .market-contact { align-self: stretch; }
+  .market-detail .market-actions { flex-direction: column; flex-wrap: nowrap; }
+  .market-detail .market-confirm .market-actions { flex-direction: row; }
+  .market-detail .market-confirm .market-button { flex: 1 1 0; min-width: 0; }
+  .market-form-profile .market-button,
+  .market-problem .market-button,
+  .market-empty .market-button { align-self: stretch; width: 100%; }
+}
 @media (max-width: 420px) {
-  .market-tab { padding: 0 11px; font-size: 13.5px; }
+  .market-tab { font-size: 13.5px; }
   .market-detail-price { font-size: 23px; }
 }

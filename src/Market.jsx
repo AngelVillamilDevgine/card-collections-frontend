@@ -438,11 +438,6 @@ export default function Market({
 
         {view === 'feed' && (
           <>
-            <p className="market-wip" role="note">
-              Estás viendo el Mercado en construcción. Sólo vos lo podés abrir; el resto ve el
-              botón apagado, con la etiqueta «Pronto».
-            </p>
-
             {/* Siempre en el DOM y vacía hasta que hay algo que decir: así el cambio se anuncia. */}
             <p className="market-flash" role="status">{flash}</p>
 

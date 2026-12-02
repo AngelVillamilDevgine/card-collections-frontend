@@ -1905,7 +1905,12 @@ button { cursor: pointer; }
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* ARRIBA, NO AL CENTRO. Los filtros tienen tres renglones (ícono, rótulo, contador) y
+       exportar dos: centrado, exportar quedaba 7 px más abajo que los cuatro de al lado.
+       Con uno solo se notaba poco; cuando se sumó el Mercado fueron dos de seis, y Angel
+       lo vio en el teléfono: «los botones están súper descentrados». Arrancando todos
+       desde arriba, los seis íconos y los seis rótulos caen en la misma línea. */
+    justify-content: flex-start;
     gap: 3px;
     /* 56 más el pico; con el ícono y el rótulo da de sobra los 44 de blanco de toque. */
     min-height: 56px;
@@ -2659,10 +2664,14 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* Desde arriba, como los otros cinco: ver el porqué en `.filter, .toolbar .share`. */
+    justify-content: flex-start;
     gap: 3px;
     min-height: 56px;
-    padding: 7px 2px 8px;
+    /* Sin relleno a los costados (y exportar tampoco, abajo): estos dos son hermanos del
+       contenedor de los filtros, así que su relleno se SUMABA al reparto y quedaban 4 px
+       más anchos que cada filtro. */
+    padding: 7px 0 8px;
     border: none;
     border-left: 1px solid var(--line);
     border-radius: 0;
@@ -2675,6 +2684,7 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  .toolbar .share { padding-left: 0; padding-right: 0; }
   .to-market .icon { display: block; flex: none; }
   .to-market .short {
     display: block;
