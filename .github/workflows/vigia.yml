@@ -72,6 +72,14 @@ jobs:
           echo "::error::El front de cromeros.com.ar no contesta (ultimo intento: http $code)"
           exit 1
 
+      # SE SACA EN EL COMMIT SIGUIENTE: segunda prueba del aviso, después de que Angel
+      # corrigió en GitHub a qué mail llegan las notificaciones.
+      - name: PRUEBA DEL AVISO (falla a proposito, una sola vez)
+        if: github.event_name == 'push'
+        run: |
+          echo "::error::Esto es una PRUEBA del aviso. La API y el front contestaron bien."
+          exit 1
+
 # CÓMO SE PROBÓ EL AVISO (2026-12-02): la primera versión de este archivo tenía un paso más
 # que fallaba a propósito, una sola vez, para ver salir el mail (commit 9d13d48). Si alguna
 # vez hay que comprobarlo de nuevo, es agregar un paso con `exit 1` y sacarlo en el commit
