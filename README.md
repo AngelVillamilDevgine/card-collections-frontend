@@ -66,6 +66,12 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   publicación adentro de la app. La primera forma del enlace, `/p/<número>`, sigue andando.
   Sólo `/p` y `/p/*` pasan por funciones (`public/_routes.json`). Adentro de la app el ruteo
   sigue siendo por el hash: las dos traducciones están en `src/routes.js`.
+- **Cada vendedor tiene su catálogo, `/p?v=<número>`**: todo lo suyo que está a la vista, en
+  una dirección. Es el feed con un filtro que no está en los desplegables, con una cabecera
+  que dice de quién es. Se comparte con un botón —en «Las mías», y en la cabecera del
+  catálogo—, la tarjeta de WhatsApp lleva su nombre y la foto de la publicación más nueva, y
+  desde una publicación se llega con «Ver todo lo que publica». La atiende la misma función
+  que `/p?n=`.
 
 Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/PhotoCropper.jsx`, `src/listing.js`, `src/photo.js`)
 y viaja aparte del bundle principal.

@@ -42,9 +42,12 @@ const shareLinkInDev = {
       const url = new URL(req.url, 'http://localhost')
       const fromPath = /^\/p\/([^/]+)$/.exec(url.pathname)
       if (url.pathname !== '/p' && !fromPath) return next()
+      const isId = (value) => /^[1-9]\d{0,9}$/.test(value ?? '')
       const id = fromPath ? fromPath[1] : url.searchParams.get('n')
+      /* `/p?v=7`: el catálogo de un vendedor, la otra dirección que atiende la misma función. */
+      const seller = fromPath ? null : url.searchParams.get('v')
       res.statusCode = 302
-      res.setHeader('location', `/collection.html#mercado${/^[1-9]\d{0,9}$/.test(id ?? '') ? `/p/${id}` : ''}`)
+      res.setHeader('location', `/collection.html#mercado${isId(id) ? `/p/${id}` : isId(seller) ? `/v/${seller}` : ''}`)
       res.end()
     })
   },

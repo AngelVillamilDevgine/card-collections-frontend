@@ -7,7 +7,7 @@ import {
 } from './api'
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
-  shareUrl, shareText, canShare,
+  shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText,
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -126,12 +126,102 @@ const CONFIRMATIONS = {
    no tener cuenta o tenerla y no haber entrado en ese navegador: a cada uno, su formulario. */
 function JoinCall({ children, onLogin }) {
   return (
-    <div className="market-join">
-      <p>{children} Crearla es gratis.</p>
-      <div className="market-join-actions">
+    <div className="market-callout market-join">
+      <p className="market-callout-text">{children} Crearla es gratis.</p>
+      <div className="market-callout-actions">
         <button type="button" className="market-button market-button-primary" onClick={() => onLogin(false)}>Entrar</button>
         <button type="button" className="market-button" onClick={() => onLogin(true)}>Crear cuenta</button>
       </div>
+    </div>
+  )
+}
+
+/* COMPARTIR. Donde el sistema tiene su hoja de compartir —cualquier teléfono— se usa ésa:
+   la persona elige WhatsApp y el enlace llega con su vista previa. Donde no, se copia el
+   enlace y el botón lo dice; y si ni eso se puede, el enlace queda a la vista para copiarlo
+   a mano. Cancelar la hoja no es un error: no se dice nada. Lo usan una publicación y el
+   catálogo de un vendedor: el mismo gesto con otro enlace. */
+function useShare() {
+  const [shared, setShared] = useState(null) // null | 'copied' | 'shown'
+  async function share({ url, title, text }) {
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title, text, url }); return } catch (e) {
+        if (e?.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setShared('copied')
+    } catch {
+      setShared('shown')
+    }
+  }
+  return [shared, share]
+}
+
+const ShareIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+    <path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4" />
+  </svg>
+)
+
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03). Angel: «me gustaría que cada vendedor tenga su propio
+   compartir catálogo (…) un listado de /collection#mercado invisible en los selectores». Es el
+   feed de siempre con un filtro que no está en los desplegables: todo lo que ESA cuenta tiene a
+   la vista. Su dirección es `/p?v=<número>`, que da vista previa en WhatsApp con su nombre y la
+   foto de la publicación más nueva (ver `routes.js` y `share-page.js`).
+
+   Ésta es su cabecera: de quién es lo de abajo, y el botón que comparte esa misma dirección.
+   A su dueño se le dice que así lo ve cualquiera — de sus borradores y las que esperan
+   revisión acá no hay nada: ésas siguen en «Las mías». */
+function SellerHead({ seller, mine }) {
+  const [shared, share] = useShare()
+  const url = sellerUrl(seller.id)
+  return (
+    <div className="market-callout market-seller-head">
+      <div className="market-callout-text market-seller-who">
+        <h2>{mine ? 'Tus publicaciones' : <>Publicaciones de <b>{seller.name || 'un coleccionista'}</b></>}</h2>
+        {(mine || seller.province) && <p>{mine ? 'Así las ve quien abre tu enlace.' : seller.province}</p>}
+      </div>
+      <div className="market-callout-actions">
+        <button type="button" className="market-button market-catalog-share"
+                onClick={() => share({ url, title: sellerTitle(seller, mine), text: sellerShareText(seller, mine) })}>
+          <ShareIcon />
+          {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
+        </button>
+      </div>
+      {/* Región viva siempre puesta, para que «se copió» se anuncie. */}
+      <p className="market-share-note" role="status">
+        {shared === 'copied' && 'Pegalo donde quieras: sale con el nombre y una foto.'}
+        {shared === 'shown' && <>Copiá este enlace: <b>{url}</b></>}
+      </p>
+    </div>
+  )
+}
+
+/* Y EN «LAS MÍAS», EL PROPIO: el mismo enlace, a mano donde el vendedor maneja lo suyo, y
+   «Verlo» para mirar lo que va a encontrar quien lo abra. Sólo aparece si tiene algo a la
+   vista: el enlace de un catálogo vacío no muestra nada. */
+function CatalogCall({ seller, onView }) {
+  const [shared, share] = useShare()
+  const url = sellerUrl(seller.id)
+  return (
+    <div className="market-callout market-catalog">
+      <p className="market-callout-text"><b>Tu catálogo.</b> Todo lo que tenés a la vista, en un solo enlace para pasar.</p>
+      <div className="market-callout-actions">
+        <button type="button" className="market-button market-button-primary market-catalog-share"
+                onClick={() => share({ url, title: sellerTitle(seller, true), text: sellerShareText(seller, true) })}>
+          <ShareIcon />
+          {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
+        </button>
+        <button type="button" className="market-button market-catalog-view" onClick={onView}>Verlo</button>
+      </div>
+      <p className="market-share-note" role="status">
+        {shared === 'copied' && 'Pegalo donde quieras: se ven todas tus publicaciones a la vista.'}
+        {shared === 'shown' && <>Copiá este enlace: <b>{url}</b></>}
+      </p>
     </div>
   )
 }
@@ -159,7 +249,7 @@ function ListingCard({ listing, showStatus, onOpen }) {
   )
 }
 
-function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile, guest, onLogin }) {
+function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile, guest, onLogin, onSeller }) {
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
   const status = statusOf(listing)
@@ -179,25 +269,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
   ]
   const canContact = !listing.mine && listing.status === 'approved' && !!listing.seller.whatsapp
 
-  /* COMPARTIR. Donde el sistema tiene su hoja de compartir —cualquier teléfono— se usa ésa:
-     la persona elige WhatsApp y el enlace llega con su vista previa. Donde no, se copia el
-     enlace y el botón lo dice; y si ni eso se puede, el enlace queda a la vista para copiarlo
-     a mano. Cancelar la hoja no es un error: no se dice nada. */
-  const [shared, setShared] = useState(null) // null | 'copied' | 'shown'
-  async function share() {
-    const url = shareUrl(listing)
-    if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: listing.title, text: shareText(listing), url }); return } catch (e) {
-        if (e?.name === 'AbortError') return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      setShared('copied')
-    } catch {
-      setShared('shown')
-    }
-  }
+  const [shared, share] = useShare()
 
   const run = (action) => {
     if (CONFIRMATIONS[action]) setConfirming(action)
@@ -250,6 +322,14 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
           {publishedOn(listing) && <> · {publishedOn(listing)}</>}
           {listing.seller.account && <><br />Cuenta: {listing.seller.account}</>}
         </p>
+        {/* A todo lo que ese vendedor tiene a la vista: su catálogo. En una publicada y ajena;
+            la propia se maneja desde «Las mías», y de una que espera revisión no hay catálogo
+            que mostrar todavía. */}
+        {onSeller && !listing.mine && canShare(listing) && (
+          <button type="button" className="market-link" onClick={() => onSeller(listing.seller)}>
+            Ver todo lo que publica
+          </button>
+        )}
 
         {guest && (
           <JoinCall onLogin={onLogin}><b>¿Te interesa?</b> Entrá a tu cuenta para escribirle al vendedor.</JoinCall>
@@ -263,12 +343,9 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
               </a>
             )}
             {canShare(listing) && (
-              <button type="button" className="market-button market-share" onClick={share}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
-                     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-                  <path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4" />
-                </svg>
+              <button type="button" className="market-button market-share"
+                      onClick={() => share({ url: shareUrl(listing), title: listing.title, text: shareText(listing) })}>
+                <ShareIcon />
                 {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
               </button>
             )}
@@ -329,7 +406,7 @@ export default function Market({
   const [reload, setReload] = useState(0)
   const [pendingCount, setPendingCount] = useState(null)
   const [opened, setOpened] = useState(null)
-  const [missing, setMissing] = useState(false) // se la pidió por su número y no está
+  const [missing, setMissing] = useState(null) // el número de la que se pidió y no está
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState(null)
   const [flash, setFlash] = useState('')
@@ -342,52 +419,82 @@ export default function Market({
   const view = wantsForm && !guest ? 'form' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
   const openId = view === 'detail' ? Number(route.slice(2)) : null
 
+  /* EL CATÁLOGO DE UN VENDEDOR: `v/<número>` es el feed con un filtro que no está en los
+     desplegables. Es la MISMA vista —la grilla y los dos filtros—, con la cabecera del vendedor
+     (`SellerHead`) en el lugar de las pestañas.
+     `listSeller` es el vendedor de la lista que está cargada, y NO cambia mientras se mira una
+     publicación: así, al volver de ella la lista no se pide de nuevo ni se pierde el lugar. */
+  const routeSeller = /^v\/[1-9]\d{0,9}$/.test(route) ? Number(route.slice(2)) : null
+  const sellerMode = view === 'feed' && routeSeller !== null
+  const lastSeller = useRef(null)
+  if (view === 'feed') lastSeller.current = routeSeller
+  const listSeller = lastSeller.current
+  /* Mirando un catálogo no hay pestañas: lo que se lista es lo publicado, como en «Todas». */
+  const shownTab = listSeller !== null ? 'feed' : tab
+
   /* Escape: con un diálogo de la app encima no es para acá (los dos escuchan en `window` y
      un Escape cerraría ambos). En el formulario no hace nada: tirar por una tecla lo que
      alguien venía escribiendo es peor que no tener atajo. */
   useCloseOnEscape(() => {
     if (covered || view === 'form') return
-    if (view === 'detail') back()
+    if (view === 'detail' || sellerMode) back()
     else onClose?.() // sin sesión el feed no tiene a dónde volver: no hay app debajo
   })
 
   /* Al cambiar de vista el foco va al título —lo que anuncia el cambio— y el scroll, arriba.
-     Al volver al feed se repone donde estaba: es una lista, y perder el lugar obliga a
-     buscar de nuevo. Se guarda al SALIR del feed (en `openView`), antes de que cambie nada. */
-  const feedScroll = useRef(0)
+     Al volver a una lista se repone donde estaba: perder el lugar obliga a buscar de nuevo.
+     Se guarda al SALIR de ella (`leaveList`), antes de que cambie nada, y POR LISTA: el feed y
+     el catálogo de cada vendedor son listas distintas, y con un solo lugar guardado, pasar por
+     el catálogo de alguien le pisaba el suyo al feed. */
+  const feedScroll = useRef({})
+  const scrollKey = (seller) => String(seller ?? 'feed')
   const previousView = useRef(view)
+  const previousSeller = useRef(routeSeller)
   useLayoutEffect(() => {
-    if (previousView.current !== view && page.current)
-      page.current.scrollTop = view === 'feed' ? feedScroll.current : 0
+    const otherList = view === 'feed' && previousSeller.current !== routeSeller
+    if ((previousView.current !== view || otherList) && page.current)
+      page.current.scrollTop = view === 'feed' ? feedScroll.current[scrollKey(routeSeller)] ?? 0 : 0
     previousView.current = view
-  }, [view])
-  useEffect(() => { title.current?.focus({ preventScroll: true }) }, [view])
+    if (view === 'feed') previousSeller.current = routeSeller
+  }, [view, routeSeller])
+  useEffect(() => { title.current?.focus({ preventScroll: true }) }, [view, routeSeller])
 
+  const leaveList = () => {
+    if (view === 'feed') feedScroll.current[scrollKey(routeSeller)] = page.current?.scrollTop ?? 0
+  }
   const openView = (next) => {
-    feedScroll.current = page.current?.scrollTop ?? 0
+    leaveList()
     setProblem(null)
     go(next)
+  }
+  /* Al catálogo de un vendedor se llega desde una publicación suya («Ver todo lo que publica»)
+     o desde «Las mías» («Verlo»). Lo que ya se sabe de él se guarda: si la lista llega vacía
+     por un filtro, la cabecera igual puede decir de quién es. */
+  const knownSeller = useRef(null)
+  const openSeller = (seller, mine = false) => {
+    knownSeller.current = { ...seller, mine }
+    openView(`v/${seller.id}`)
   }
 
   /* LA LISTA de la pestaña activa. Al cambiar de pestaña o de filtro se vacía mientras llega
      la nueva; al releer la misma (después de pausar, borrar…) se deja la que está, para
      que la pantalla no parpadee a «Cargando…» por un cambio que ya se ve. */
-  const listKey = `${tab}|${collection}|${kind}`
+  const listKey = `${shownTab}|${collection}|${kind}|${listSeller ?? ''}`
   const loadedKey = useRef(null)
   useEffect(() => {
     let alive = true
     if (loadedKey.current !== listKey) setList(null)
     setError(null)
-    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind }
-    const request = tab === 'review'
+    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind, seller: listSeller }
+    const request = shownTab === 'review'
       ? fetchPendingListings()
-      : guest ? fetchPublicListings(filters) : fetchListings({ ...filters, mine: tab === 'mine' })
+      : guest ? fetchPublicListings(filters) : fetchListings({ ...filters, mine: shownTab === 'mine' })
     request
       .then(({ listings }) => {
         if (!alive) return
         loadedKey.current = listKey
         setList(listings)
-        if (tab === 'review') setPendingCount(listings.length)
+        if (shownTab === 'review') setPendingCount(listings.length)
       })
       .catch((e) => {
         if (!alive) return
@@ -409,22 +516,26 @@ export default function Market({
   /* LA PUBLICACIÓN ABIERTA se guarda aparte de la lista: pausar la propia la saca del feed
      al releer, y la pantalla que la está mostrando no puede quedarse sin nada que mostrar. */
   useEffect(() => {
-    if (openId === null) { setOpened(null); setMissing(false); return undefined }
+    if (openId === null) { setOpened(null); setMissing(null); return undefined }
     if (opened?.id === openId) return undefined
     const found = list?.find((l) => l.id === openId)
-    if (found) { setOpened(found); setMissing(false); return undefined }
+    if (found) { setOpened(found); setMissing(null); return undefined }
+    /* YA SE LA PIDIÓ Y NO ESTÁ: que llegue otra lista que tampoco la trae no cambia nada. Sin
+       esto, «ya no está a la vista» aparecía, volvía a «Cargando…» cuando llegaba el feed —se
+       la pedía de nuevo— y aparecía otra vez: el botón «Ir al Mercado» se iba de abajo del dedo.
+       Por eso `missing` guarda el NÚMERO y no un sí/no. */
+    if (missing === openId) return undefined
     /* NO ESTÁ EN LA LISTA QUE SE ESTÁ MIRANDO: se la pide por su número. Es lo normal para
        quien llega por un enlace compartido —el feed trae las 60 más nuevas, y la compartida
        puede ser más vieja— y para una propia mirada desde otra pestaña. Sin esto, un enlace
        bueno contestaba «ya no está a la vista». */
     let alive = true
-    setMissing(false)
     ;(guest ? fetchPublicListing : fetchListing)(openId)
       .then(({ listing }) => { if (alive) setOpened(listing) })
       .catch((e) => {
         if (!alive) return
         if (e?.sessionExpired) return onSessionExpired()
-        setMissing(true)
+        setMissing(openId)
       })
     return () => { alive = false }
   }, [openId, list])
@@ -477,7 +588,7 @@ export default function Market({
     if (status === 'pending') setPendingCount((n) => (n === null ? n : n + 1))
     setTab('mine')
     setReload((n) => n + 1)
-    feedScroll.current = 0
+    feedScroll.current = {}
     back()
   }
 
@@ -488,10 +599,21 @@ export default function Market({
     ...(admin ? [{ id: 'review', label: pendingCount ? `Por aprobar (${pendingCount})` : 'Por aprobar' }] : []),
   ]
   const filtered = collection !== 'all' || kind !== 'all'
-  const emptyText = tab === 'review'
+  const emptyText = shownTab === 'review'
     ? 'No hay nada esperando revisión.'
     : filtered ? 'No hay publicaciones con esos filtros.'
-      : tab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
+      : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.'
+        : shownTab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
+
+  /* DE QUIÉN ES EL CATÁLOGO que se está mirando. Sale de la lista —cada publicación trae a su
+     vendedor— y, si la lista vino vacía por un filtro, de lo que se sabía al llegar. De una
+     cuenta que no tiene nada a la vista no se sabe nada, y entonces no hay cabecera: el
+     servidor no tiene una ruta que cuente quién es. */
+  const sellerListing = sellerMode ? list?.find((l) => l.seller.id === routeSeller) : null
+  if (sellerListing) knownSeller.current = { ...sellerListing.seller, mine: sellerListing.mine }
+  const seller = sellerMode && knownSeller.current?.id === routeSeller ? knownSeller.current : null
+  /* En «Las mías», el enlace del catálogo propio: hace falta tener algo a la vista. */
+  const ownShared = !guest && !sellerMode && view === 'feed' && shownTab === 'mine' ? list?.find((l) => l.mine && canShare(l)) : null
 
   return (
     <div className={`market-page full-page${guest ? ' market-guest' : ''}`}>
@@ -500,8 +622,9 @@ export default function Market({
           320 px. El cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre y sólo en el
           feed; si no entra al lado, baja debajo del título en vez de empujar nada.
           SIN SESIÓN el feed no lleva «Volver» —no hay app debajo a la que volver— y a la
-          derecha, en las dos vistas, va «Entrar» en lugar de «Crear publicación». */}
-      <TopBar onBack={view !== 'feed' ? back : guest ? undefined : onClose} titleRef={title} width={920} gutter={16}
+          derecha, en las dos vistas, va «Entrar» en lugar de «Crear publicación».
+          EN EL CATÁLOGO DE UN VENDEDOR «Volver» lleva al Mercado entero, con o sin sesión. */}
+      <TopBar onBack={view !== 'feed' || sellerMode ? back : guest ? undefined : onClose} titleRef={title} width={920} gutter={16}
               title={view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
               tag={view === 'feed' ? 'Beta' : null}>
         {guest && (
@@ -535,8 +658,8 @@ export default function Market({
           opened?.id === openId
             ? <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
                              busy={busy} problem={problem} onAct={act} onEditProfile={onEditProfile}
-                             guest={guest} onLogin={onLogin} />
-            : !missing
+                             guest={guest} onLogin={onLogin} onSeller={openSeller} />
+            : missing !== openId
               ? <p className="market-loading" role="status">Cargando…</p>
               : (
                 <div className="market-empty">
@@ -553,8 +676,12 @@ export default function Market({
             <p className="market-flash" role="status">{flash}</p>
 
             {/* Sin sesión hay una sola lista —lo publicado—, así que no hay pestañas: en su
-                lugar va el llamador a entrar, que dice para qué sirve la cuenta. */}
-            {guest ? (
+                lugar va el llamador a entrar, que dice para qué sirve la cuenta.
+                En el catálogo de un vendedor tampoco: va su cabecera, y para entrar quedan el
+                «Entrar» de la barra y el llamador de cada publicación. */}
+            {sellerMode ? (
+              seller && <SellerHead key={seller.id} seller={seller} mine={!!seller.mine} />
+            ) : guest ? (
               <JoinCall onLogin={onLogin}>Para publicar o escribirle a un vendedor, entrá a tu cuenta.</JoinCall>
             ) : (
               <div className="market-tabs" role="group" aria-label="Qué publicaciones ver">
@@ -566,7 +693,11 @@ export default function Market({
               </div>
             )}
 
-            {tab !== 'review' && (
+            {ownShared && (
+              <CatalogCall key={ownShared.seller.id} seller={ownShared.seller} onView={() => openSeller(ownShared.seller, true)} />
+            )}
+
+            {shownTab !== 'review' && (
               <div className="market-filters">
                 <label className="market-filter">
                   <span>Colección</span>
@@ -596,12 +727,13 @@ export default function Market({
               <div className="market-empty">
                 <MarketIcon size={34} />
                 <p>{emptyText}</p>
+                {sellerMode && !filtered && <button className="market-button" onClick={back}>Ir al Mercado</button>}
               </div>
             ) : (
               <ul className="market-grid">
                 {list.map((listing) => (
                   <li key={listing.id}>
-                    <ListingCard listing={listing} showStatus={tab !== 'feed'}
+                    <ListingCard listing={listing} showStatus={shownTab !== 'feed'}
                                  onOpen={(l) => { setOpened(l); openView(`p/${l.id}`) }} />
                   </li>
                 ))}

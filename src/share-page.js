@@ -33,6 +33,10 @@ const FALLBACK_IMAGE = `${SITE}/icono-512.png`
 
 /* El enlace de una publicación, entero. */
 export const shareLink = (id) => `${SITE}/p?n=${id}`
+/* Y el del catálogo de un vendedor (2026-12-03): todo lo suyo que está a la vista, en una
+   dirección. Misma forma y misma función; cambia la letra. */
+export const sellerLink = (id) => `${SITE}/p?v=${id}`
+const ID = /^[1-9]\d{0,9}$/
 
 /* Todo lo que viene de afuera pasa por acá antes de tocar el HTML. */
 export const escapeHtml = (text) =>
@@ -46,20 +50,10 @@ export const pesos = (price) => `$ ${String(Math.trunc(Number(price) || 0)).repl
    la página, y va el ícono del sitio. */
 const safeImage = (url) => (typeof url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : FALLBACK_IMAGE)
 
-/* `listing` es lo que contesta `GET /api/market/share/:id` —{ id, title, price, negotiable,
-   cover }— o null si esa publicación no está a la vista. Sin publicación la tarjeta es la del
-   Mercado, y la persona cae en el feed. */
-export function sharePage(listing) {
-  const id = listing && Number.isInteger(listing.id) && listing.id > 0 ? listing.id : null
-  const target = id ? `/collection#mercado/p/${id}` : '/collection#mercado'
-  const title = id
-    ? `${listing.title} · ${pesos(listing.price)}${listing.negotiable ? ' (negociable)' : ''}`
-    : 'Mercado de Cromeros'
-  const description = id
-    ? 'Mirá esta publicación en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.'
-    : 'Cartas, lotes y sobres de Dragon Ball Z, publicados por coleccionistas.'
-  const image = id ? safeImage(listing.cover) : FALLBACK_IMAGE
-  const url = id ? shareLink(id) : `${SITE}/collection`
+/* LA PÁGINA, que es una sola para todo lo que se comparte: cambia qué dice la tarjeta y a
+   dónde manda. TODO lo que entra pasa por `escapeHtml` acá, en un solo lugar: quien arma una
+   tarjeta nueva no puede olvidarse de escapar. */
+function page({ title, description, image, url, target, alt, open }) {
   const e = escapeHtml
   return `<!doctype html>
 <html lang="es">
@@ -74,15 +68,70 @@ export function sharePage(listing) {
 <meta property="og:description" content="${e(description)}">
 <meta property="og:url" content="${e(url)}">
 <meta property="og:image" content="${e(image)}">
-<meta property="og:image:alt" content="${e(id ? listing.title : 'Cromeros')}">
-<meta name="twitter:card" content="${id && image !== FALLBACK_IMAGE ? 'summary_large_image' : 'summary'}">
+<meta property="og:image:alt" content="${e(alt)}">
+<meta name="twitter:card" content="${image !== FALLBACK_IMAGE ? 'summary_large_image' : 'summary'}">
 <meta http-equiv="refresh" content="0; url=${e(target)}">
 </head>
 <body>
-<p><a href="${e(target)}">Abrir ${id ? 'la publicación' : 'el Mercado'} en la app</a></p>
+<p><a href="${e(target)}">Abrir ${e(open)} en la app</a></p>
 </body>
 </html>
 `
+}
+
+/* Sin nada que mostrar —la publicación no está a la vista, el vendedor no tiene ninguna, la API
+   no contesta— la tarjeta es la del Mercado, y la persona cae en el feed. */
+const marketPage = () => page({
+  title: 'Mercado de Cromeros',
+  description: 'Cartas, lotes y sobres de Dragon Ball Z, publicados por coleccionistas.',
+  image: FALLBACK_IMAGE,
+  url: `${SITE}/collection`,
+  target: '/collection#mercado',
+  alt: 'Cromeros',
+  open: 'el Mercado',
+})
+
+/* `listing` es lo que contesta `GET /api/market/share/:id` —{ id, title, price, negotiable,
+   cover }— o null si esa publicación no está a la vista. */
+export function sharePage(listing) {
+  const id = listing && Number.isInteger(listing.id) && listing.id > 0 ? listing.id : null
+  if (!id) return marketPage()
+  return page({
+    title: `${listing.title} · ${pesos(listing.price)}${listing.negotiable ? ' (negociable)' : ''}`,
+    description: 'Mirá esta publicación en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.',
+    image: safeImage(listing.cover),
+    url: shareLink(id),
+    target: `/collection#mercado/p/${id}`,
+    alt: listing.title,
+    open: 'la publicación',
+  })
+}
+
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03). `listings` es lo que contesta
+   `GET /api/market/public/listings?seller=<id>`: lo que ese vendedor tiene a la vista, cada
+   una con `seller: { id, name, province }` y sus fotos. De ahí sale todo —cómo se llama, de
+   dónde es, cuántas tiene y la portada de la más nueva—: no hay una ruta de «perfil», así que de
+   quien no tiene nada publicado no se puede armar ninguna tarjeta.
+
+   Sólo cuentan las que dicen ser de ESE vendedor: si la API contestara el feed entero —una
+   versión vieja que no conoce el filtro—, la tarjeta sería la del Mercado y no «Publicaciones
+   de Fulano» con las cartas de todos. */
+export function sellerPage(sellerId, listings) {
+  const id = ID.test(String(sellerId ?? '')) ? Number(sellerId) : null
+  const own = id && Array.isArray(listings) ? listings.filter((l) => l?.seller?.id === id) : []
+  if (!own.length) return marketPage()
+  const text = (value) => (typeof value === 'string' ? value.trim() : '')
+  const who = text(own[0].seller.name) || 'un coleccionista'
+  const where = text(own[0].seller.province)
+  return page({
+    title: `Publicaciones de ${who}${where ? ` · ${where}` : ''}`,
+    description: `${own.length === 1 ? '1 publicación' : `${own.length} publicaciones`} en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.`,
+    image: safeImage(own[0].photos?.[0]?.url),
+    url: sellerLink(id),
+    target: `/collection#mercado/v/${id}`,
+    alt: `Publicaciones de ${who}`,
+    open: 'sus publicaciones',
+  })
 }
 
 /* Las cabeceras de esa página. `_headers` NO se aplica a lo que contesta una función, así que
@@ -106,7 +155,7 @@ export const SHARE_HEADERS = {
 export async function shareResponse(rawId) {
   const id = String(rawId ?? '')
   let listing = null
-  if (/^[1-9]\d{0,9}$/.test(id)) {
+  if (ID.test(id)) {
     try {
       const response = await fetch(`${API}/api/market/share/${id}`, { headers: { accept: 'application/json' } })
       if (response.ok) listing = await response.json()
@@ -114,3 +163,23 @@ export async function shareResponse(rawId) {
   }
   return new Response(sharePage(listing), { headers: SHARE_HEADERS })
 }
+
+/* Lo mismo para el catálogo de un vendedor: una sola pregunta a la API, por la ruta pública
+   del feed con su filtro. Lo que falle, la tarjeta del Mercado. */
+export async function sellerResponse(rawId) {
+  const id = String(rawId ?? '')
+  let listings = []
+  if (ID.test(id)) {
+    try {
+      const response = await fetch(`${API}/api/market/public/listings?seller=${id}`, { headers: { accept: 'application/json' } })
+      if (response.ok) listings = (await response.json())?.listings ?? []
+    } catch { /* sin API, la tarjeta genérica */ }
+  }
+  return new Response(sellerPage(id, listings), { headers: SHARE_HEADERS })
+}
+
+/* QUÉ CONTESTA `/p` SEGÚN LO QUE TRAE LA DIRECCIÓN: con `n`, una publicación; con `v` (y sin
+   `n`), el catálogo de un vendedor; sin ninguno, la tarjeta del Mercado. Es UNA sola pregunta a
+   la API por pedido, nunca dos: si vienen los dos manda la publicación, igual que en `routes.js`. */
+export const linkResponse = (query) =>
+  (!query.has('n') && query.has('v') ? sellerResponse(query.get('v')) : shareResponse(query.get('n')))

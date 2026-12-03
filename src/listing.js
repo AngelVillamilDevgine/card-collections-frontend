@@ -7,7 +7,7 @@
  * última palabra; esto existe para avisar al lado del campo, sin viaje. */
 import { cardLabel, numbersOf, slotKey, variantsFor } from './collections.js'
 import { CONDITIONS } from './conditions.js'
-import { SITE, shareLink } from './share-page.js'
+import { SITE, shareLink, sellerLink } from './share-page.js'
 
 /* Los tres tipos de publicación. El id es lo que se guarda; el rótulo, lo que se lee. */
 export const LISTING_KINDS = [
@@ -166,6 +166,13 @@ export const contactUrl = (listing) =>
 export const SHARE_ORIGIN = SITE
 export const shareUrl = (listing) => shareLink(listing.id)
 export const shareText = (listing) => `${listing.title} · ${formatPrice(listing.price)}`
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03): la dirección que muestra todo lo suyo que está a la
+   vista. Es la que queda en la barra mirando ese catálogo y la que dan los botones de compartir;
+   sale de `sellerLink`, igual que la de una publicación sale de `shareLink`. */
+export const sellerUrl = (sellerId) => sellerLink(sellerId)
+export const sellerTitle = (seller, mine = false) =>
+  (mine ? 'Mis publicaciones' : `Publicaciones de ${seller?.name?.trim() || 'un coleccionista'}`)
+export const sellerShareText = (seller, mine = false) => `${sellerTitle(seller, mine)} en el Mercado de Cromeros`
 /* Sólo se comparte lo que cualquiera puede abrir: el enlace de una pausada no muestra nada. */
 export const canShare = (listing) => listing.status === 'approved' && !listing.expired
 

@@ -183,10 +183,12 @@ export const turnOffNotice = (id) => request(`/admin/notices/${id}/off`, { metho
 /* EL MERCADO. Una publicación nace como borrador, se le suben las fotos de a una y recién
    ahí se publica (el porqué, en `backend/src/market.js`). A quien todavía no lo tiene
    habilitado, el servidor le contesta 404 en todas. */
-export const fetchListings = ({ collection, kind, mine } = {}) => {
+/* `seller`: el catálogo de un vendedor, que es el feed con un filtro más (su número de cuenta). */
+export const fetchListings = ({ collection, kind, mine, seller } = {}) => {
   const query = new URLSearchParams()
   if (collection) query.set('collection', collection)
   if (kind) query.set('kind', kind)
+  if (seller) query.set('seller', String(seller))
   if (mine) query.set('mine', '1')
   const text = query.toString()
   return request(`/market/listings${text ? `?${text}` : ''}`)
@@ -198,10 +200,11 @@ export const fetchListing = (id) => request(`/market/listings/${id}`)
    rutas propias. Traen lo publicado y vigente SIN el WhatsApp del vendedor —contactar pide
    entrar—; lo decide el servidor, no esta pantalla. Sin token no llevan `Authorization`, así
    que son pedidos simples: no hay consulta previa de permisos antes de cada uno. */
-export const fetchPublicListings = ({ collection, kind } = {}) => {
+export const fetchPublicListings = ({ collection, kind, seller } = {}) => {
   const query = new URLSearchParams()
   if (collection) query.set('collection', collection)
   if (kind) query.set('kind', kind)
+  if (seller) query.set('seller', String(seller))
   const text = query.toString()
   return request(`/market/public/listings${text ? `?${text}` : ''}`)
 }

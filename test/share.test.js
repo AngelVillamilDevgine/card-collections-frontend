@@ -8,8 +8,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { sharePage, shareLink, pesos, escapeHtml, SHARE_HEADERS, SITE } from '../src/share-page.js'
-import { shareUrl, shareText, canShare, SHARE_ORIGIN } from '../src/listing.js'
+import { sharePage, sellerPage, shareLink, sellerLink, pesos, escapeHtml, SHARE_HEADERS, SITE } from '../src/share-page.js'
+import { shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, SHARE_ORIGIN } from '../src/listing.js'
 import { onRequestGet as byPath } from '../functions/p/[id].js'
 import { onRequestGet as byQuery } from '../functions/p/index.js'
 
@@ -153,4 +153,119 @@ test('se comparte sólo lo que cualquiera puede abrir, con el título y el preci
   for (const listing of [{ status: 'approved', expired: true }, { status: 'pending' }, { status: 'paused' }, { status: 'draft' }, { status: 'sold' }, { status: 'rejected' }])
     assert.equal(canShare(listing), false, JSON.stringify(listing))
   assert.equal(shareText(LISTING), 'Carta 1088 Verde Matrix · Guerreros Legendarios 1 · Leyenda · $ 15.000')
+})
+
+/* ============ EL CATÁLOGO DE UN VENDEDOR: `/p?v=7` (2026-12-03) ============
+   Angel: «me gustaría que cada vendedor tenga su propio compartir catálogo». La tarjeta sale de
+   lo que contesta el feed público con su filtro: no hay una ruta de «perfil», así que de quien
+   no tiene nada a la vista no se arma ninguna. */
+const MIGUEL = { id: 7, name: 'Miguel', province: 'Córdoba' }
+const HIS = [
+  { id: 31, kind: 'lot', title: 'Lote de 40 repetidas', price: 12000, seller: MIGUEL, photos: [{ id: 5, url: 'https://fotos.cromeros.com.ar/p/31/aaaaaaaaaaaaaaaa.jpg' }, { id: 6, url: 'https://fotos.cromeros.com.ar/p/31/cccccccccccccccc.jpg' }] },
+  { id: 30, kind: 'card', title: 'Carta 1088 Azul', price: 500, seller: MIGUEL, photos: [{ id: 4, url: 'https://fotos.cromeros.com.ar/p/30/bbbbbbbbbbbbbbbb.jpg' }] },
+]
+const bySeller = (v) => byQuery({ request: new Request(`https://cromeros.com.ar/p?${v}`) })
+
+test('la tarjeta del catálogo dice de quién es, cuántas tiene y lleva la portada de la más nueva', () => {
+  const html = sellerPage(7, HIS)
+  assert.equal(meta(html, 'og:title'), 'Publicaciones de Miguel · Córdoba')
+  assert.equal(meta(html, 'og:image'), HIS[0].photos[0].url)
+  assert.equal(meta(html, 'og:url'), 'https://cromeros.com.ar/p?v=7')
+  assert.equal(sellerLink(7), 'https://cromeros.com.ar/p?v=7')
+  assert.match(meta(html, 'og:description'), /^2 publicaciones en el Mercado/)
+  assert.match(meta(sellerPage(7, HIS.slice(1)), 'og:description'), /^1 publicación en el Mercado/)
+  assert.equal(meta(html, 'twitter:card'), 'summary_large_image')
+  assert.match(html, /<meta http-equiv="refresh" content="0; url=\/collection#mercado\/v\/7">/)
+  assert.match(html, /<a href="\/collection#mercado\/v\/7">Abrir sus publicaciones en la app<\/a>/)
+  assert.ok(!/<script/i.test(html))
+  /* Con el número como texto —así llega de la dirección— es lo mismo. */
+  assert.equal(sellerPage('7', HIS), html)
+})
+
+test('sin nombre o sin provincia la tarjeta sigue teniendo sentido, y sin foto va el ícono', () => {
+  const anon = HIS.map((l) => ({ ...l, seller: { id: 7, name: null, province: null }, photos: [] }))
+  const html = sellerPage(7, anon)
+  assert.equal(meta(html, 'og:title'), 'Publicaciones de un coleccionista')
+  assert.equal(meta(html, 'og:image'), `${SITE}/icono-512.png`)
+  assert.equal(meta(html, 'twitter:card'), 'summary')
+  assert.equal(meta(sellerPage(7, HIS.map((l) => ({ ...l, seller: { id: 7, name: '  ', province: 'Salta' } }))), 'og:title'), 'Publicaciones de un coleccionista · Salta')
+  for (const url of ['javascript:alert(1)', 'http://fotos.cromeros.com.ar/x.jpg', 'https://x.com/a.jpg" onerror="x'])
+    assert.equal(meta(sellerPage(7, [{ ...HIS[0], photos: [{ id: 1, url }] }]), 'og:image'), `${SITE}/icono-512.png`, url)
+})
+
+test('sin nada de ESE vendedor a la vista, la tarjeta es la del Mercado: no se inventa un catálogo', () => {
+  const generic = sharePage(null)
+  for (const [id, listings] of [
+    [7, []], [7, null], [7, undefined], [7, 'x'], [7, [null, {}, { seller: null }]],
+    /* La API contestó el feed entero —una versión que no conoce el filtro—: no son suyas. */
+    [8, HIS], [7, HIS.map((l) => ({ ...l, seller: { ...MIGUEL, id: 9 } }))],
+    ['abc', HIS], ['0', HIS], [null, HIS], ['7 ', HIS], ['7abc', HIS],
+  ]) assert.equal(sellerPage(id, listings), generic, `${String(id)} con ${JSON.stringify(listings)?.slice(0, 40)}`)
+  /* Si vienen mezcladas, cuentan sólo las suyas. */
+  const mixed = sellerPage(7, [{ ...HIS[0], id: 99, seller: { id: 9, name: 'Otra', province: 'Salta' } }, ...HIS])
+  assert.equal(meta(mixed, 'og:title'), 'Publicaciones de Miguel · Córdoba')
+  assert.match(meta(mixed, 'og:description'), /^2 publicaciones/)
+})
+
+test('el nombre y la provincia los escribió un usuario: tampoco pueden salirse de su etiqueta', () => {
+  const evil = { id: 7, name: `"><script>alert(1)</script>`, province: `"><meta http-equiv="refresh" content="0;url=https://malo.example">` }
+  const html = sellerPage(7, HIS.map((l) => ({ ...l, seller: evil })))
+  assert.ok(!html.includes('<script>alert'), 'el nombre quedó sin escapar')
+  assert.equal((html.match(/http-equiv="refresh"/g) ?? []).length, 1, 'no puede aparecer una segunda redirección')
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
+})
+
+test('`/p?v=7` le pregunta a la API UNA vez, por lo de ese vendedor, y contesta su tarjeta', async () => {
+  const asked = []
+  const response = await withFetch(async (url) => { asked.push(String(url)); return new Response(JSON.stringify({ listings: HIS }), { status: 200 }) },
+    () => bySeller('v=7'))
+  assert.deepEqual(asked, ['https://api.cromeros.com.ar/api/market/public/listings?seller=7'])
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type'), /text\/html/)
+  assert.match(response.headers.get('content-security-policy'), /default-src 'none'/)
+  const html = await response.text()
+  assert.equal(meta(html, 'og:title'), 'Publicaciones de Miguel · Córdoba')
+  assert.equal(meta(html, 'og:url'), 'https://cromeros.com.ar/p?v=7')
+})
+
+test('con los dos en la dirección manda la publicación, y sigue siendo UNA sola pregunta a la API', async () => {
+  for (const query of ['n=12&v=7', 'v=7&n=12']) {
+    const asked = []
+    const response = await withFetch(async (url) => { asked.push(String(url)); return new Response(JSON.stringify(LISTING), { status: 200 }) },
+      () => bySeller(query))
+    assert.deepEqual(asked, ['https://api.cromeros.com.ar/api/market/share/12'], query)
+    assert.equal(meta(await response.text(), 'og:url'), 'https://cromeros.com.ar/p?n=12', query)
+  }
+})
+
+test('un vendedor que no es un número ni viaja a la API, y si la API falla sale la tarjeta genérica', async () => {
+  let calls = 0
+  for (const v of ['abc', '', '0', '-1', '1.5', '7abc', '12345678901', '../yo', '7%20OR%201=1']) {
+    const response = await withFetch(async () => { calls++; return new Response('{}') }, () => bySeller(`v=${v}`))
+    assert.equal(meta(await response.text(), 'og:title'), 'Mercado de Cromeros', v)
+  }
+  assert.equal(calls, 0)
+  for (const fake of [
+    async () => new Response('{"error":"Esa dirección no existe."}', { status: 404 }),
+    async () => new Response('<html>caído</html>', { status: 521 }),
+    async () => { throw new Error('sin red') },
+    async () => new Response('esto no es json', { status: 200 }),
+    async () => new Response('{"listings":"x"}', { status: 200 }),
+    async () => new Response('null', { status: 200 }),
+  ]) {
+    const response = await withFetch(fake, () => bySeller('v=7'))
+    assert.equal(response.status, 200)
+    assert.equal(meta(await response.text(), 'og:title'), 'Mercado de Cromeros')
+  }
+})
+
+test('el enlace del catálogo que arma la app es el de la tarjeta, y el Mercado lo sabe abrir', () => {
+  assert.equal(sellerUrl(7), 'https://cromeros.com.ar/p?v=7')
+  assert.equal(sellerUrl(7), sellerLink(7))
+  assert.equal(sellerTitle(MIGUEL), 'Publicaciones de Miguel')
+  assert.equal(sellerTitle({ id: 7, name: null }), 'Publicaciones de un coleccionista')
+  assert.equal(sellerTitle(MIGUEL, true), 'Mis publicaciones')
+  assert.equal(sellerShareText(MIGUEL), 'Publicaciones de Miguel en el Mercado de Cromeros')
+  /* La tarjeta manda a `#mercado/v/<id>`: la misma forma que lee Market.jsx. */
+  assert.ok(read('src/Market.jsx').includes(String.raw`/^v\/[1-9]\d{0,9}$/.test(route)`), 'Market.jsx ya no reconoce `v/<id>`')
 })

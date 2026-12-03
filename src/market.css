@@ -724,11 +724,13 @@
   .market-page.market-guest { left: 0; }
 }
 
-/* EL LLAMADOR A ENTRAR (`JoinCall`): una caja blanca con lo que se gana entrando y los dos
-   botones. Es una fila que envuelve sola: donde hay ancho, el texto a la izquierda y los botones
-   a la derecha; donde no —el teléfono, y la columna angosta de una publicación en escritorio—,
-   los botones bajan. En el teléfono miden mitad y mitad, como las dos respuestas de una pregunta. */
-.market-join {
+/* LAS CAJAS CON UN TEXTO Y SUS BOTONES (`.market-callout`): el llamador a entrar (`JoinCall`,
+   que además lleva `.market-join`), la cabecera del catálogo de un vendedor y, en «Las mías», el
+   catálogo propio. Una caja blanca que es una fila que envuelve sola: donde hay ancho, el texto
+   a la izquierda y los botones a la derecha; donde no —el teléfono, y la columna angosta de una
+   publicación en escritorio—, los botones bajan. En el teléfono se reparten el ancho, como las
+   dos respuestas de una pregunta. */
+.market-callout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -738,15 +740,50 @@
   border-radius: 14px;
   background: var(--white);
 }
-.market-join p { flex: 1 1 260px; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink2); }
-.market-join p b { color: var(--ink); }
-.market-join-actions { display: flex; flex: 0 0 auto; gap: 10px; }
-/* En el feed va arriba de los filtros, con el mismo aire que dejaban las pestañas. */
-.market-body > .market-join { margin-bottom: 20px; }
+.market-callout-text { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink2); }
+.market-callout-text b { color: var(--ink); }
+.market-callout-actions { display: flex; flex: 0 0 auto; gap: 10px; }
+/* En el feed van arriba de los filtros, con el mismo aire que dejan las pestañas. */
+.market-body > .market-callout { margin-bottom: 20px; }
+/* «Se copió»: siempre en su propio renglón. Va con dos clases para ganarle a la regla del
+   teléfono de `.market-share-note` (`flex: none`, pensada para la columna de una publicación):
+   acá, en una fila que envuelve, un texto que no se achica se saldría de la caja. */
+.market-callout .market-share-note { flex: 1 1 100%; }
 @media (max-width: 560px) {
-  .market-join-actions { flex: 1 1 100%; }
-  .market-join-actions .market-button { flex: 1 1 0; min-width: 0; }
+  .market-callout-actions { flex: 1 1 100%; }
+  .market-callout-actions .market-button { flex: 1 1 0; min-width: 0; }
 }
+
+/* ======================= EL CATÁLOGO DE UN VENDEDOR (2026-12-03) ======================= */
+/* Angel: «me gustaría que cada vendedor tenga su propio compartir catálogo». La cabecera dice de
+   quién es lo de abajo: el nombre es lo que pesa, la provincia lo acompaña. */
+.market-seller-who h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.market-seller-who h2 b { font-weight: 800; }
+.market-seller-who p { margin: 2px 0 0; font-size: 13.5px; }
+.market-catalog-share { gap: 8px; }
+/* «Ver todo lo que publica», debajo de quién publica: un enlace de texto, pegado a ese renglón.
+   El blanco de toque se agranda con un `::after` y no con relleno, como en el resto de la app:
+   así no mueve nada de alrededor. */
+.market-link {
+  position: relative;
+  align-self: flex-start;
+  margin: -6px 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Sólo a lo alto: de ancho ya alcanza, y estirado a los costados cuenta como contenido que se
+   sale (el barrido de anchos lo marcaba como texto cortado). */
+.market-link::after { content: ""; position: absolute; inset: -13px 0; }
+.market-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* En una publicación, debajo de 340 px «Volver», «Publicación» y «Entrar» no entran en la barra
    (medido: el título se cortaba a 320 y a 330). Ahí el de la barra se va: el llamador, con su
    «Entrar», está en la misma pantalla. En el feed entra en todos los anchos. */

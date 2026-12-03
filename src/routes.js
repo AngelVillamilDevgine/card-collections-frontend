@@ -58,7 +58,19 @@ export const LANDING = '/'
  * agregue una imagen. */
 export const LISTING = '/p'
 const LISTING_ID = /^[1-9]\d{0,9}$/
-const LISTING_HASH = /^#mercado\/p\/([1-9]\d{0,9})$/
+
+/* Y DESDE EL 2026-12-03 SON DOS LAS DIRECCIONES QUE SE COMPARTEN, con la misma forma y por la
+ * misma función: una publicación y EL CATÁLOGO DE UN VENDEDOR (Angel: «que cada vendedor tenga
+ * su propio compartir catálogo»).
+ *
+ *   una publicación        /p?n=12   ⇄   #mercado/p/12
+ *   lo de un vendedor      /p?v=7    ⇄   #mercado/v/7
+ *
+ * Es UN solo tramo de ruta para las dos, por lo mismo de arriba: lo relativo se sigue
+ * resolviendo contra la raíz. `SHARED` dice qué parámetro de la dirección le toca a cada vista
+ * del hash; el orden importa sólo si llegaran los dos juntos (`/p?n=12&v=7`): gana la publicación. */
+const SHARED = { p: 'n', v: 'v' }
+const SHARED_HASH = /^#mercado\/(p|v)\/([1-9]\d{0,9})$/
 const withoutHtml = (pathname) => pathname.replace(/\.html$/, '')
 
 /* EL HASH QUE MANDA, venga escrito como venga. Un hash de verdad gana siempre: `/p?n=12#panel`
@@ -66,8 +78,12 @@ const withoutHtml = (pathname) => pathname.replace(/\.html$/, '')
 export function routeHash(loc = location) {
   if (loc.hash) return loc.hash
   if (loc.pathname !== LISTING) return ''
-  const n = new URLSearchParams(loc.search).get('n')
-  return LISTING_ID.test(n ?? '') ? `#mercado/p/${n}` : ''
+  const query = new URLSearchParams(loc.search)
+  for (const [view, param] of Object.entries(SHARED)) {
+    const id = query.get(param)
+    if (LISTING_ID.test(id ?? '')) return `#mercado/${view}/${id}`
+  }
+  return ''
 }
 
 /* LA DIRECCIÓN QUE LE CORRESPONDE A UN HASH, para dársela a `pushState` o `replaceState`.
@@ -78,8 +94,8 @@ export function routeHash(loc = location) {
    En la pantalla de entrada no se traduce: quien llegó por un enlace sin tener sesión queda en
    `/login#mercado/p/12`, que es la verdad, y al entrar pasa a `/p?n=12`. */
 export function hrefFor(hash, loc = location) {
-  const listing = LISTING_HASH.exec(hash)
-  if (listing && withoutHtml(loc.pathname) !== LOGIN) return `${LISTING}?n=${listing[1]}`
+  const shared = SHARED_HASH.exec(hash)
+  if (shared && withoutHtml(loc.pathname) !== LOGIN) return `${LISTING}?${SHARED[shared[1]]}=${shared[2]}`
   return (loc.pathname === LISTING ? COLLECTION : loc.pathname + loc.search) + hash
 }
 
@@ -147,7 +163,7 @@ export function pathToSync(path, loc = location) {
   const here = loc.pathname + loc.search + loc.hash
   /* Con sesión y mirando una publicación, la dirección es la de la publicación — también
      cuando se llegó con `/collection#mercado/p/12`, que es a donde manda el enlace compartido. */
-  if (path === COLLECTION && LISTING_HASH.test(hash)) {
+  if (path === COLLECTION && SHARED_HASH.test(hash)) {
     const want = hrefFor(hash, { pathname: COLLECTION, search: '' })
     return want === here ? null : want
   }

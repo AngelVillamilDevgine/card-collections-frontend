@@ -12,8 +12,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { routeHash, hrefFor, pathToSync, pathFor, atLogin, loginHref, COLLECTION, LOGIN, LISTING } from '../src/routes.js'
-import { shareUrl } from '../src/listing.js'
-import { sharePage, SITE } from '../src/share-page.js'
+import { shareUrl, sellerUrl } from '../src/listing.js'
+import { sharePage, sellerPage, SITE } from '../src/share-page.js'
 
 /* Una dirección, como la ve `location`. */
 const at = (url) => {
@@ -144,6 +144,66 @@ test('«Entrar» desde el Mercado lleva al formulario SIN perder qué se estaba 
   assert.equal(pathToSync(COLLECTION, at(loginHref(false, at('/collection#mercado')))), '/collection#mercado')
   /* Sin sesión y en el formulario, la barra se queda como está: no se pierde el `?new=1`. */
   assert.equal(pathToSync(pathFor(null, false), at('/login?new=1#mercado/p/12')), null)
+})
+
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03): `/p?v=7` ⇄ `#mercado/v/7`. Misma forma, misma
+   función y las mismas dos traducciones que una publicación; cambia la letra. */
+test('el catálogo de un vendedor tiene su dirección, `/p?v=7`, y se lee y se escribe igual que una publicación', () => {
+  assert.equal(routeHash(at('/p?v=7')), '#mercado/v/7')
+  assert.equal(hrefFor('#mercado/v/7', at('/collection')), '/p?v=7')
+  assert.equal(hrefFor('#mercado/v/7', at('/collection.html')), '/p?v=7')
+  /* De una publicación al catálogo de quien la publica, y de vuelta: nunca queda una mezcla. */
+  assert.equal(hrefFor('#mercado/v/7', at('/p?n=12')), '/p?v=7')
+  assert.equal(hrefFor('#mercado/p/12', at('/p?v=7')), '/p?n=12')
+  assert.equal(hrefFor('#mercado', at('/p?v=7')), '/collection#mercado')
+  assert.equal(hrefFor('#panel', at('/p?v=7')), '/collection#panel')
+  assert.equal(hrefFor('', at('/p?v=7')), '/collection')
+  for (const id of ['1', '7', '4294967295'])
+    assert.equal(routeHash(at(hrefFor(`#mercado/v/${id}`, at('/collection')))), `#mercado/v/${id}`)
+  /* Un hash de verdad gana, y si llegan los dos manda la publicación, vengan en el orden que vengan. */
+  assert.equal(routeHash(at('/p?v=7#panel')), '#panel')
+  assert.equal(routeHash(at('/p?n=12&v=7')), '#mercado/p/12')
+  assert.equal(routeHash(at('/p?v=7&n=12')), '#mercado/p/12')
+})
+
+test('lo que no es el número de un vendedor no abre ningún catálogo', () => {
+  for (const url of ['/p?v=', '/p?v=abc', '/p?v=0', '/p?v=07', '/p?v=-1', '/p?v=1.5', '/p?v=7abc', '/p?v=12345678901',
+    '/collection?v=7', '/login?v=7', '/px?v=7', '/p/v/7'])
+    assert.equal(routeHash(at(url)), '', url)
+  for (const hash of ['#mercado/v/abc', '#mercado/v/0', '#mercado/v/7/x', '#mercado/v/', '#mercado/v/12345678901', '#panel/v/7', '#mercado/x/7'])
+    assert.equal(hrefFor(hash, at('/collection')), `/collection${hash}`, hash)
+})
+
+test('mirando el catálogo de un vendedor, la barra dice su dirección: con sesión, sin sesión y al entrar', () => {
+  const cases = [
+    /* [dónde estoy, cuenta, ¿mirando el Mercado sin sesión?, qué hay que escribir] */
+    ['/collection#mercado/v/7', { username: 'a' }, false, '/p?v=7'],
+    ['/collection.html#mercado/v/7', { username: 'a' }, false, '/p?v=7'],
+    ['/p?v=7', { username: 'a' }, false, null],
+    ['/collection#mercado/v/7', null, true, '/p?v=7'],
+    ['/p?v=7', null, true, null],
+    /* Se venció la sesión mirándolo: a la entrada, sin perder de quién era… */
+    ['/p?v=7', null, false, '/login#mercado/v/7'],
+    ['/login#mercado/v/7', null, false, null],
+    /* …y al entrar, de vuelta a ese catálogo. */
+    ['/login#mercado/v/7', { username: 'a' }, false, '/p?v=7'],
+    ['/login?new=1#mercado/v/7', { username: 'a' }, false, '/p?v=7'],
+  ]
+  for (const [where, account, guest, want] of cases)
+    assert.equal(pathToSync(pathFor(account, guest), at(where)), want, where)
+  assert.equal(hrefFor('#mercado/v/7', at('/login')), '/login#mercado/v/7', 'en la entrada no se traduce')
+  assert.equal(loginHref(false, at('/p?v=7')), '/login#mercado/v/7')
+  assert.equal(loginHref(true, at('/p?v=7')), '/login?new=1#mercado/v/7')
+})
+
+test('la barra, los botones de compartir y la tarjeta dicen LA MISMA dirección del catálogo', () => {
+  assert.equal(sellerUrl(7), SITE + hrefFor('#mercado/v/7', at('/collection')))
+  const html = sellerPage(7, [{ id: 1, title: 'x', price: 1, seller: { id: 7, name: 'Ana', province: 'Salta' }, photos: [] }])
+  assert.match(html, /<meta property="og:url" content="https:\/\/cromeros\.com\.ar\/p\?v=7">/)
+  /* Y a donde manda la tarjeta es una dirección que, ya adentro, vuelve a ser ésa. */
+  const target = html.match(/http-equiv="refresh" content="0; url=([^"]+)"/)[1]
+  assert.equal(pathToSync(COLLECTION, at(target)), '/p?v=7')
+  assert.equal(routeHash(at(target)), '#mercado/v/7')
 })
 
 /* --- los contratos con las otras piezas --- */
