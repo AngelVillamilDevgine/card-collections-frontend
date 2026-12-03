@@ -50,7 +50,7 @@ const panelViewFromHash = () => {
 
 import InstallPrompt from './InstallPrompt'
 import Reinstall from './Reinstall'
-import { pathFor, syncPath, settleUrl, routeHash, hrefFor } from './routes'
+import { pathFor, syncPath, settleUrl, routeHash, hrefFor, atLogin, openLogin, undoOpenLogin } from './routes'
 import { whatIsStale, staleText } from './health'
 import { ErrorBoundary } from './ErrorBoundary'
 import { whatsappTo, suggestionText } from './contact'
@@ -871,8 +871,9 @@ export default function App() {
      igual que antes de que existieran las rutas — así que esto no puede cambiar lo que
      ves, sólo lo que dice la barra de direcciones. Al revés habría que reescribir el
      árbol de decisión, que es donde viven los tres estados de carga que ya costaron sus
-     bugs. El porqué de `replaceState` y de que no haya `pushState` está en `routes.js`. */
-  useEffect(() => { syncPath(pathFor(account)) }, [account])
+     bugs. El porqué de `replaceState` y de que no haya `pushState` está en `routes.js`.
+     (El efecto que lo hace está más abajo, después de `panelView`: necesita saber si lo
+     que se está mirando sin sesión es el Mercado.) */
 
   /* Hace falta aparte de `collectionData` porque `EMPTY_COLLECTION` es ambiguo: no distingue «todavía no
      llegó» de «este usuario no tiene ninguna carta», y las dos son un objeto vacío. */
@@ -924,6 +925,53 @@ export default function App() {
      `startsWith`, para que un hash inventado no abra media pantalla. */
   const [panelView, setPanelView] = useState(panelViewFromHash)
   const dashboardOpen = panelView === 'numbers' || panelView === 'users'
+
+  /* SIN SESIÓN, EL MERCADO SE PUEDE MIRAR (2026-12-02). Angel: «me gustaría que el market se
+     pueda ver sin iniciar sesión (…) si yo comparto una publicación y me manda a la landing no
+     tiene sentido, atrae mucho más un llamador a iniciar sesión ahí mismo». Hasta ese día, sin
+     cuenta había una sola pantalla posible: el formulario.
+
+     Ahora son dos, y cuál va lo dicen dos cosas:
+
+     · `guestAtLogin`: si la barra dice `/login`. Ahí va el formulario aunque el hash nombre
+       al Mercado — es donde queda quien tocó «Entrar» en una publicación. Sale de la dirección
+       al cargar y después de cada Atrás o Adelante: el formulario se abre empujando una
+       entrada (`openLogin`), así que Atrás lo cierra y vuelve a la publicación.
+     · `hadSession`: si en esta carga de la página hubo cuenta. Si la hubo, lo que sigue a
+       perderla —salir, la sesión vencida, otra cuenta en otra pestaña— es SIEMPRE el
+       formulario, con su aviso de por qué. Sin esto, a quien se le vencía la sesión mirando
+       una publicación se lo pasaba a invitado en silencio, sin decirle qué quedó sin guardar. */
+  const [guestAtLogin, setGuestAtLogin] = useState(atLogin)
+  const hadSession = useRef(false)
+  if (account) hadSession.current = true
+  const guestMarket = account === null && panelView === 'market' && !guestAtLogin && !hadSession.current
+  useEffect(() => { syncPath(pathFor(account, guestMarket)) }, [account, guestMarket])
+  const openGuestLogin = (signup) => {
+    openLogin(signup)
+    setGuestAtLogin(true)
+  }
+  /* ENTRAR. Si al formulario se llegó desde el Mercado, su entrada del historial es nuestra:
+     se deshace, y recién con el `popstate` de ese regreso se da por entrado — el mismo cuidado
+     que al abrir el panel desde el cajón, donde un `back()` todavía en viaje se llevaba puesta
+     la entrada siguiente. El techo es por si ese `popstate` no llega nunca (la entrada de
+     atrás era de otra carga de la página, y entonces el navegador ya se está yendo ahí). */
+  const finishLogin = (loggedIn) => {
+    setSessionNotice(null)
+    /* Desde acá ya hubo sesión, aunque `account` se prenda un instante después: sin esto, el
+       `popstate` del regreso apaga `guestAtLogin` antes de que llegue la cuenta y por un
+       render se montaba el Mercado de invitado — que salía a pedir de nuevo lo público. */
+    hadSession.current = true
+    if (!undoOpenLogin()) { setAccount(loggedIn); return }
+    let entered = false
+    const enter = () => {
+      if (entered) return
+      entered = true
+      window.removeEventListener('popstate', enter)
+      setAccount(loggedIn)
+    }
+    window.addEventListener('popstate', enter)
+    setTimeout(enter, 800)
+  }
   /* Si la entrada la empujamos nosotros, cerrar es `history.back()`. Si en cambio llegó
      con `#panel` en la dirección, no hay a dónde volver y un `back()` se va del sitio.
 
@@ -1030,7 +1078,7 @@ export default function App() {
   useEffect(() => {
     /* `settleUrl` primero: si el hash cambió por afuera de la app (el enlace de saltar, una
        dirección escrita a mano), deja la barra diciendo la verdad. Lo normal es que no haga nada. */
-    const syncDashboardFromHash = () => { settleUrl(); setPanelView(panelViewFromHash()) }
+    const syncDashboardFromHash = () => { settleUrl(); setPanelView(panelViewFromHash()); setGuestAtLogin(atLogin()) }
     window.addEventListener('popstate', syncDashboardFromHash)
     window.addEventListener('hashchange', syncDashboardFromHash)
     return () => {
@@ -2283,7 +2331,23 @@ export default function App() {
     />
   )
   if (account === undefined) return <div className="sheet"><p className="loading">Cargando…</p></div>
-  if (!account) return <Login notice={sessionNotice} onLogin={(c) => { setSessionNotice(null); setAccount(c) }} />
+  if (!account) {
+    /* SIN SESIÓN Y CON LA DIRECCIÓN DEL MERCADO, el Mercado: lo publicado, para mirar y
+       compartir, con el llamador a entrar. Es lo ÚNICO en pantalla —no hay app debajo, ni
+       barra lateral, ni la de abajo—, y el respaldo mientras baja su pedazo es el mismo
+       «Cargando…» que ya estaba dibujado, para que no parpadee. Si el pedazo no baja, el
+       límite de error ofrece RECARGAR (sin `onReset`): acá no hay nada debajo a lo que volver,
+       y recargar es justo lo que arregla el caso más probable, la pestaña abierta de antes de
+       un deploy que pide un pedazo que ya no existe. */
+    if (guestMarket) return (
+      <ErrorBoundary message="No se pudo abrir el Mercado.">
+        <Suspense fallback={<div className="sheet"><p className="loading">Cargando…</p></div>}>
+          <Market guest collections={COLLECTIONS} onLogin={openGuestLogin} />
+        </Suspense>
+      </ErrorBoundary>
+    )
+    return <Login notice={sessionNotice} onLogin={finishLogin} />
+  }
   /* LA GRILLA NO SE DIBUJA HASTA QUE LLEGÓ LA COLECCIÓN, y no es cosmético.
      `collectionData` arranca en `EMPTY_COLLECTION`, así que apenas contestan `/api/yo` y el catálogo se
      dibujaban las 1936 cartas en «me falta» mientras `/api/coleccion` seguía viajando.

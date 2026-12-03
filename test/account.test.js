@@ -12,7 +12,7 @@ let reply
 globalThis.fetch = async () =>
   new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } })
 
-const { fetchAccount } = await import('../src/api.js')
+const { fetchAccount, login, signup } = await import('../src/api.js')
 
 test('la cuenta trae la salud del admin: sin eso el punto rojo no se enciende nunca', async () => {
   reply = { usuario: 'angel', admin: true, salud: { respaldo: { hace: 4000, valor: {} } } }
@@ -62,6 +62,55 @@ test('al admin le llega cuántas publicaciones esperan su revisión, y a nadie m
   assert.equal((await fetchAccount()).marketPending, 0)
   reply = { usuario: 'lucas', admin: false, market: true }
   assert.equal('marketPending' in await fetchAccount(), false)
+})
+
+/* AL ENTRAR, LA CUENTA ES LA MISMA QUE AL RECARGAR. Lo que contestan /sesion y /registro es lo
+   mínimo, y con eso solo se armaba la cuenta: desde que se lanzó el Mercado, a quien entraba o
+   se registraba el botón le decía «Pronto» hasta que recargaba. Los tests de arriba no lo
+   podían ver: prueban `fetchAccount`, y el que entra por el formulario no pasaba por ahí. */
+const answering = (routes, asked = []) => async (url, options = {}) => {
+  const path = new URL(url).pathname
+  asked.push(`${options.method ?? 'GET'} ${path}`)
+  const body = routes[path]
+  if (body === undefined) throw new TypeError('sin red')
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+}
+const SESSION = { token: 't', usuario: 'ana', admin: false, mustChange: false }
+const WHOAMI = { usuario: 'ana', admin: false, market: true, notice: { id: 7, title: 'Hola', body: 'Ya está el Mercado.' } }
+
+test('al entrar y al registrarse, la cuenta sale de /api/yo: con el Mercado y el aviso, sin esperar a recargar', async () => {
+  const original = globalThis.fetch
+  const asked = []
+  globalThis.fetch = answering({ '/api/sesion': SESSION, '/api/registro': SESSION, '/api/yo': WHOAMI }, asked)
+  try {
+    for (const enter of [login, signup]) {
+      const account = await enter('ana', 'kamehameha')
+      assert.equal(account.username, 'ana')
+      assert.equal(account.market, true, 'el botón del Mercado tiene que andar apenas se entra')
+      assert.deepEqual(account.notice, WHOAMI.notice)
+    }
+    assert.deepEqual(asked, ['POST /api/sesion', 'GET /api/yo', 'POST /api/registro', 'GET /api/yo'])
+  } finally { globalThis.fetch = original }
+})
+
+test('si /api/yo falla justo al entrar, se entra igual con lo mínimo (y la clave provisoria no se pierde)', async () => {
+  const original = globalThis.fetch
+  globalThis.fetch = answering({ '/api/sesion': { ...SESSION, admin: true, mustChange: true } })
+  try {
+    assert.deepEqual(await login('ana', 'kamehameha'), { username: 'ana', admin: true, mustChange: true })
+  } finally { globalThis.fetch = original }
+})
+
+test('si el navegador no deja guardar el token, entrar no se queda esperando una cuenta que no va a llegar', async () => {
+  const original = globalThis.fetch
+  const read = globalThis.localStorage.getItem
+  const asked = []
+  globalThis.fetch = answering({ '/api/sesion': SESSION, '/api/yo': WHOAMI }, asked)
+  globalThis.localStorage.getItem = () => null
+  try {
+    assert.deepEqual(await login('ana', 'kamehameha'), { username: 'ana', admin: false, mustChange: false })
+    assert.deepEqual(asked, ['POST /api/sesion'], 'sin token no hay con qué preguntar quién soy')
+  } finally { globalThis.fetch = original; globalThis.localStorage.getItem = read }
 })
 
 test('un 200 que NO es JSON no le muestra a la persona el error del parser', async () => {

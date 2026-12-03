@@ -137,8 +137,21 @@ async function request(path, options = {}) {
 async function authenticate(path, username, password) {
   const data = await request(path + appQuery(), { method: 'POST', json: { usuario: username, clave: password }, credentialsInBody: true })
   storeToken(data.token)
+  /* LA CUENTA ENTERA SALE DE /api/yo, TAMBIÉN AL ENTRAR (2026-12-02). Lo que contestan /sesion
+     y /registro es lo mínimo —quién sos, si sos admin, si la clave es provisoria—, y con eso
+     se armaba la cuenta: sin `market`, sin el aviso pendiente, sin la salud. O sea que desde
+     que se lanzó el Mercado, a quien entraba o se registraba el botón le decía «Pronto» hasta
+     que recargaba la página — justo en el primer rato, que es donde se decide todo. No lo vio
+     ninguna prueba porque todas ponían el token a mano y cargaban; apareció la primera vez que
+     una entró por el formulario (para ver que entrar desde una publicación volviera a ella).
+
+     Pidiéndola acá hay UNA sola forma de armar la cuenta, la de `fetchAccount`: el próximo
+     campo de /api/yo no puede quedar a medias otra vez. Cuesta un viaje más al entrar. Si ese
+     viaje falla, o el navegador no deja guardar el token (`fetchAccount` devuelve null), se
+     entra igual con lo mínimo, que es lo que había: la próxima carga lo completa. */
   // `mustChange`: entró con una clave provisoria y tiene que elegir la suya.
-  return { username: data.usuario, admin: !!data.admin, mustChange: !!data.mustChange }
+  const minimal = { username: data.usuario, admin: !!data.admin, mustChange: !!data.mustChange }
+  return (await fetchAccount().catch(() => null)) ?? minimal
 }
 
 export const signup = (username, password) => authenticate('/registro', username, password)
@@ -181,6 +194,18 @@ export const fetchListings = ({ collection, kind, mine } = {}) => {
 /* Una sola, por su número: a donde llega quien abrió un enlace compartido, cuando esa
    publicación no está en la lista que se está mirando. */
 export const fetchListing = (id) => request(`/market/listings/${id}`)
+/* SIN SESIÓN (2026-12-02): el Mercado se puede mirar sin cuenta, y esas dos lecturas van por
+   rutas propias. Traen lo publicado y vigente SIN el WhatsApp del vendedor —contactar pide
+   entrar—; lo decide el servidor, no esta pantalla. Sin token no llevan `Authorization`, así
+   que son pedidos simples: no hay consulta previa de permisos antes de cada uno. */
+export const fetchPublicListings = ({ collection, kind } = {}) => {
+  const query = new URLSearchParams()
+  if (collection) query.set('collection', collection)
+  if (kind) query.set('kind', kind)
+  const text = query.toString()
+  return request(`/market/public/listings${text ? `?${text}` : ''}`)
+}
+export const fetchPublicListing = (id) => request(`/market/public/listings/${id}`)
 export const createListing = (listing) => request('/market/listings', { method: 'POST', json: listing })
 /* La foto viaja PELADA, como el archivo que es, con su tipo en la cabecera: una por pedido.
    Un minuto y no los quince segundos de siempre: son unos 200 KB subiendo por datos móviles. */

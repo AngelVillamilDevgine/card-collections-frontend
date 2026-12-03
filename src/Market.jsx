@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useCloseOnEscape } from './dialog'
 import { MarketIcon } from './MarketIcon'
 import {
-  fetchListings, fetchListing, fetchPendingListings, setListingStatus, deleteListing, publishListing, moderateListing,
+  fetchListings, fetchListing, fetchPublicListings, fetchPublicListing, fetchPendingListings,
+  setListingStatus, deleteListing, publishListing, moderateListing,
 } from './api'
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
@@ -13,8 +14,15 @@ import TopBar from './TopBar'
 import { routeHash, hrefFor } from './routes'
 import './market.css'
 
-/* EL MERCADO. En construcción desde el 2026-12-02: hoy lo abre sólo el admin, para ir
- * viendo cómo queda mientras se arma.
+/* EL MERCADO. Abierto a todas las cuentas, en beta, desde el 2026-12-02.
+ *
+ * Y SE PUEDE MIRAR SIN SESIÓN (`guest`), desde esa misma noche. Angel: «me gustaría que el market
+ * se pueda ver sin iniciar sesión, no te deja hacer nada más que compartir (…) atrae mucho más un
+ * llamador a iniciar sesión ahí mismo si no estás logeado». Quien abría un enlace compartido sin
+ * tener cuenta caía en el formulario de entrada, sin ver lo que le habían mandado. Sin sesión
+ * es esta misma pantalla con menos cosas: el feed con sus filtros y una publicación con
+ * «Compartir»; no hay pestañas, ni crear, ni el WhatsApp de nadie (el servidor ni lo manda), y
+ * donde iría el contacto va el llamador a entrar (`JoinCall`).
  *
  * La forma la dio Angel: «una vez que entrás tiene que ser un feed de publicaciones, con
  * filtros arriba y un botón de crear». Los filtros son los que él eligió: colección y tipo.
@@ -112,6 +120,22 @@ const CONFIRMATIONS = {
   reject: { question: '¿No aprobarla? Su dueño la va a ver como «No aprobada».', yes: 'No aprobar' },
 }
 
+/* SIN SESIÓN: EL LLAMADOR A ENTRAR. Va donde la persona se topa con lo que no puede hacer —en
+   una publicación, en el lugar del WhatsApp del vendedor; en el feed, arriba— y dice qué gana
+   entrando, no sólo que tiene que hacerlo. Dos botones porque quien llega por un enlace puede
+   no tener cuenta o tenerla y no haber entrado en ese navegador: a cada uno, su formulario. */
+function JoinCall({ children, onLogin }) {
+  return (
+    <div className="market-join">
+      <p>{children} Crearla es gratis.</p>
+      <div className="market-join-actions">
+        <button type="button" className="market-button market-button-primary" onClick={() => onLogin(false)}>Entrar</button>
+        <button type="button" className="market-button" onClick={() => onLogin(true)}>Crear cuenta</button>
+      </div>
+    </div>
+  )
+}
+
 function ListingCard({ listing, showStatus, onOpen }) {
   const status = statusOf(listing)
   const cover = listing.photos[0]?.url
@@ -135,7 +159,7 @@ function ListingCard({ listing, showStatus, onOpen }) {
   )
 }
 
-function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile }) {
+function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile, guest, onLogin }) {
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
   const status = statusOf(listing)
@@ -227,6 +251,10 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
           {listing.seller.account && <><br />Cuenta: {listing.seller.account}</>}
         </p>
 
+        {guest && (
+          <JoinCall onLogin={onLogin}><b>¿Te interesa?</b> Entrá a tu cuenta para escribirle al vendedor.</JoinCall>
+        )}
+
         {(canContact || canShare(listing)) && (
           <div className="market-reach">
             {canContact && (
@@ -288,7 +316,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
-  onEditProfile, onSessionExpired, onPending,
+  onEditProfile, onSessionExpired, onPending, guest = false, onLogin,
 }) {
   const page = useRef(null)
   const title = useRef(null)
@@ -308,7 +336,10 @@ export default function Market({
 
   /* `nueva/recorte` sigue siendo el formulario, con el recorte abierto encima: es la misma
      vista, así que el formulario no se desmonta y lo escrito no se pierde. */
-  const view = route === 'nueva' || route === 'nueva/recorte' ? 'form' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
+  /* Sin sesión no hay formulario: `#mercado/nueva` muestra el feed, y como la dirección no se
+     toca, quien entra desde ahí cae en el formulario que venía a buscar. */
+  const wantsForm = route === 'nueva' || route === 'nueva/recorte'
+  const view = wantsForm && !guest ? 'form' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
   const openId = view === 'detail' ? Number(route.slice(2)) : null
 
   /* Escape: con un diálogo de la app encima no es para acá (los dos escuchan en `window` y
@@ -317,7 +348,7 @@ export default function Market({
   useCloseOnEscape(() => {
     if (covered || view === 'form') return
     if (view === 'detail') back()
-    else onClose()
+    else onClose?.() // sin sesión el feed no tiene a dónde volver: no hay app debajo
   })
 
   /* Al cambiar de vista el foco va al título —lo que anuncia el cambio— y el scroll, arriba.
@@ -347,13 +378,10 @@ export default function Market({
     let alive = true
     if (loadedKey.current !== listKey) setList(null)
     setError(null)
+    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind }
     const request = tab === 'review'
       ? fetchPendingListings()
-      : fetchListings({
-        collection: collection === 'all' ? null : collection,
-        kind: kind === 'all' ? null : kind,
-        mine: tab === 'mine',
-      })
+      : guest ? fetchPublicListings(filters) : fetchListings({ ...filters, mine: tab === 'mine' })
     request
       .then(({ listings }) => {
         if (!alive) return
@@ -391,7 +419,7 @@ export default function Market({
        bueno contestaba «ya no está a la vista». */
     let alive = true
     setMissing(false)
-    fetchListing(openId)
+    ;(guest ? fetchPublicListing : fetchListing)(openId)
       .then(({ listing }) => { if (alive) setOpened(listing) })
       .catch((e) => {
         if (!alive) return
@@ -466,15 +494,21 @@ export default function Market({
       : tab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
 
   return (
-    <div className="market-page full-page">
+    <div className={`market-page full-page${guest ? ' market-guest' : ''}`}>
       {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), alineada a la columna de este
           contenido. Títulos de una palabra: «Nueva publicación» se partía en dos renglones a
           320 px. El cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre y sólo en el
-          feed; si no entra al lado, baja debajo del título en vez de empujar nada. */}
-      <TopBar onBack={view === 'feed' ? onClose : back} titleRef={title} width={920} gutter={16}
+          feed; si no entra al lado, baja debajo del título en vez de empujar nada.
+          SIN SESIÓN el feed no lleva «Volver» —no hay app debajo a la que volver— y a la
+          derecha, en las dos vistas, va «Entrar» en lugar de «Crear publicación». */}
+      <TopBar onBack={view !== 'feed' ? back : guest ? undefined : onClose} titleRef={title} width={920} gutter={16}
               title={view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
               tag={view === 'feed' ? 'Beta' : null}>
-        {view === 'feed' && (
+        {guest && (
+          <button className={`market-create market-enter${view === 'detail' ? ' market-enter-detail' : ''}`}
+                  onClick={() => onLogin(false)}>Entrar</button>
+        )}
+        {!guest && view === 'feed' && (
           <button className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
@@ -500,7 +534,8 @@ export default function Market({
         {view === 'detail' && (
           opened?.id === openId
             ? <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
-                             busy={busy} problem={problem} onAct={act} onEditProfile={onEditProfile} />
+                             busy={busy} problem={problem} onAct={act} onEditProfile={onEditProfile}
+                             guest={guest} onLogin={onLogin} />
             : !missing
               ? <p className="market-loading" role="status">Cargando…</p>
               : (
@@ -517,13 +552,19 @@ export default function Market({
             {/* Siempre en el DOM y vacía hasta que hay algo que decir: así el cambio se anuncia. */}
             <p className="market-flash" role="status">{flash}</p>
 
-            <div className="market-tabs" role="group" aria-label="Qué publicaciones ver">
-              {tabs.map((t) => (
-                <button key={t.id} className="market-tab" aria-pressed={tab === t.id} onClick={() => changeTab(t.id)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            {/* Sin sesión hay una sola lista —lo publicado—, así que no hay pestañas: en su
+                lugar va el llamador a entrar, que dice para qué sirve la cuenta. */}
+            {guest ? (
+              <JoinCall onLogin={onLogin}>Para publicar o escribirle a un vendedor, entrá a tu cuenta.</JoinCall>
+            ) : (
+              <div className="market-tabs" role="group" aria-label="Qué publicaciones ver">
+                {tabs.map((t) => (
+                  <button key={t.id} className="market-tab" aria-pressed={tab === t.id} onClick={() => changeTab(t.id)}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {tab !== 'review' && (
               <div className="market-filters">

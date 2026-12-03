@@ -715,3 +715,41 @@
   white-space: nowrap;
   overflow: hidden;
 }
+/* ============================ MIRAR SIN SESIÓN (2026-12-02) ============================ */
+/* Angel: «me gustaría que el market se pueda ver sin iniciar sesión (…) atrae mucho más un
+   llamador a iniciar sesión ahí mismo si no estás logeado». Sin sesión esta página es lo único
+   que hay en pantalla —no existe la app debajo, ni su barra lateral—, así que de escritorio
+   para arriba NO deja el lugar de esa barra. */
+@media (min-width: 1024px) {
+  .market-page.market-guest { left: 0; }
+}
+
+/* EL LLAMADOR A ENTRAR (`JoinCall`): una caja blanca con lo que se gana entrando y los dos
+   botones. Es una fila que envuelve sola: donde hay ancho, el texto a la izquierda y los botones
+   a la derecha; donde no —el teléfono, y la columna angosta de una publicación en escritorio—,
+   los botones bajan. En el teléfono miden mitad y mitad, como las dos respuestas de una pregunta. */
+.market-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: var(--white);
+}
+.market-join p { flex: 1 1 260px; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink2); }
+.market-join p b { color: var(--ink); }
+.market-join-actions { display: flex; flex: 0 0 auto; gap: 10px; }
+/* En el feed va arriba de los filtros, con el mismo aire que dejaban las pestañas. */
+.market-body > .market-join { margin-bottom: 20px; }
+@media (max-width: 560px) {
+  .market-join-actions { flex: 1 1 100%; }
+  .market-join-actions .market-button { flex: 1 1 0; min-width: 0; }
+}
+/* En una publicación, debajo de 340 px «Volver», «Publicación» y «Entrar» no entran en la barra
+   (medido: el título se cortaba a 320 y a 330). Ahí el de la barra se va: el llamador, con su
+   «Entrar», está en la misma pantalla. En el feed entra en todos los anchos. */
+@media (max-width: 339px) {
+  .market-enter-detail { display: none; }
+}

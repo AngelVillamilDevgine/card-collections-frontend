@@ -86,9 +86,44 @@ export function hrefFor(hash, loc = location) {
 /* La dirección que le corresponde a un estado. `undefined` es «todavía no sé si hay
    sesión» y ahí no se toca nada: mover la URL antes de saberlo haría parpadear `/login`
    en cada carga de alguien que sí tiene sesión. */
-export function pathFor(account) {
+export function pathFor(account, guestMarket = false) {
   if (account === undefined) return null
-  return account ? COLLECTION : LOGIN
+  /* SIN SESIÓN HAY DOS PANTALLAS desde el 2026-12-02: el formulario de entrada y el Mercado,
+     que se puede mirar sin cuenta. Mirando el Mercado la dirección es la de siempre
+     (`/collection#mercado`, o `/p?n=12` en una publicación): es lo que hace que quien abre un
+     enlace compartido vea la publicación y pueda, a su vez, copiar la barra y pasarla. */
+  return account || guestMarket ? COLLECTION : LOGIN
+}
+
+/* ¿La barra dice la pantalla de entrada? Sin sesión, es lo que separa las dos pantallas cuando
+   la dirección nombra al Mercado: en `/login#mercado/p/12` va el formulario —ahí queda quien
+   tocó «Entrar», y a quien se le venció la sesión— y en cualquier otra, el Mercado. */
+export const atLogin = (loc = location) => withoutHtml(loc.pathname) === LOGIN
+
+/* DEL MERCADO AL FORMULARIO, sin sesión: «Entrar» y «Crear cuenta». Lleva el hash, que es lo
+   que hace que al entrar se caiga en la MISMA publicación, y `?new=1` para abrir el formulario
+   en modo «crear» (lo lee `Login` al montarse, igual que cuando lo manda la landing).
+
+   EMPUJA una entrada, y es la única excepción al «siempre `replaceState`» de arriba: acá no se
+   está corrigiendo la barra, es la persona la que abre otra pantalla, y Atrás tiene que volver a
+   la publicación que estaba mirando — reemplazando, Atrás la sacaba del sitio. */
+export const loginHref = (signup, loc = location) => LOGIN + (signup ? '?new=1' : '') + routeHash(loc)
+export function openLogin(signup) {
+  history.pushState({ dbzGuestLogin: true }, '', loginHref(signup))
+}
+
+/* …Y AL ENTRAR, ESA ENTRADA SE DESHACE. Si no, quedaban dos seguidas de la misma publicación
+   —la de antes de tocar «Entrar» y la del formulario, ya convertida— y el primer Atrás no hacía
+   nada en pantalla. Antes de volver, a la entrada del formulario se le deja la dirección que le
+   corresponde con sesión y se le saca la marca: si alguien llega a ella con Adelante, la barra
+   no puede decir `/login` con la publicación a la vista.
+
+   Devuelve si la entrada era nuestra: sólo entonces hay un `popstate` que esperar. */
+export function undoOpenLogin() {
+  if (!history.state?.dbzGuestLogin) return false
+  history.replaceState(null, '', pathToSync(COLLECTION) ?? COLLECTION)
+  history.back()
+  return true
 }
 
 /* Deja la dirección en `path`.

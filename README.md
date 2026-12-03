@@ -39,6 +39,13 @@ grupo y, en Leyenda, la planilla de variantes como imagen.
 Un feed de publicaciones —una **carta**, un **lote** o algo **sellado**— con filtros por
 colección y por tipo, y un botón para crear. Está abierto a todas las cuentas, con la
 etiqueta «Beta». Quién entra lo decide la API (`market` en `/api/yo`), no el front.
+
+**Se puede mirar sin cuenta.** Sin sesión, una dirección del Mercado (`/collection#mercado`,
+o el enlace de una publicación) muestra el feed y las publicaciones, con «Compartir» y sin
+nada más: donde iría el contacto va un llamador a entrar o crear la cuenta, y al entrar desde
+ahí se vuelve a la misma publicación. El WhatsApp del vendedor no está en la página: la API
+no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue yendo al formulario.
+
 - Si es una carta se elige del catálogo y el título se arma solo; en un lote o algo sellado
   se escribe.
 - Lleva de una a cuatro fotos. Se achican en el teléfono antes de subirlas (1280 px de lado,

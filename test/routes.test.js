@@ -11,7 +11,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { routeHash, hrefFor, pathToSync, pathFor, COLLECTION, LOGIN, LISTING } from '../src/routes.js'
+import { routeHash, hrefFor, pathToSync, pathFor, atLogin, loginHref, COLLECTION, LOGIN, LISTING } from '../src/routes.js'
 import { shareUrl } from '../src/listing.js'
 import { sharePage, SITE } from '../src/share-page.js'
 
@@ -108,6 +108,42 @@ test('la dirección sigue al estado: qué queda en la barra según haya sesión 
   ]
   for (const [where, account, want] of cases)
     assert.equal(pathToSync(pathFor(account), at(where)), want, `${where} con ${account === undefined ? 'cuenta sin saber' : account ? 'sesión' : 'sin sesión'}`)
+})
+
+/* SIN SESIÓN, EL MERCADO SE PUEDE MIRAR (2026-12-02): la barra dice lo mismo que con sesión, y
+   por eso quien abre un enlace compartido sin tener cuenta puede, a su vez, copiarla y pasarla. */
+test('sin sesión y mirando el Mercado, la dirección es la del Mercado y no la de entrada', () => {
+  assert.equal(pathFor(null, true), COLLECTION)
+  assert.equal(pathFor(null, false), LOGIN)
+  assert.equal(pathFor(null), LOGIN, 'sin decir nada, sin sesión es el formulario: lo de siempre')
+  assert.equal(pathFor(undefined, true), null, 'antes de saber si hay sesión no se toca la barra')
+  assert.equal(pathFor({ username: 'a' }, false), COLLECTION)
+  const cases = [
+    /* A donde manda el enlace compartido: pasa a la dirección de la publicación, igual que con sesión. */
+    ['/collection#mercado/p/12', '/p?n=12'],
+    ['/collection.html#mercado/p/12', '/p?n=12'],
+    ['/p?n=12', null],
+    ['/collection#mercado', null],
+    ['/collection#mercado/nueva', null],
+  ]
+  for (const [where, want] of cases) assert.equal(pathToSync(pathFor(null, true), at(where)), want, where)
+})
+
+test('«Entrar» desde el Mercado lleva al formulario SIN perder qué se estaba mirando', () => {
+  assert.equal(loginHref(false, at('/p?n=12')), '/login#mercado/p/12')
+  assert.equal(loginHref(true, at('/p?n=12')), '/login?new=1#mercado/p/12')
+  assert.equal(loginHref(false, at('/collection#mercado')), '/login#mercado')
+  assert.equal(loginHref(true, at('/collection.html#mercado')), '/login?new=1#mercado')
+  /* Y es ESA dirección la que separa las dos pantallas sin sesión: ahí va el formulario. */
+  for (const [url, want] of [
+    ['/login#mercado/p/12', true], ['/login?new=1#mercado', true], ['/login.html#mercado', true], ['/login', true],
+    ['/p?n=12', false], ['/collection#mercado', false], ['/collection.html#mercado/p/12', false], ['/', false],
+  ]) assert.equal(atLogin(at(url)), want, url)
+  /* Ida y vuelta: del formulario, al entrar, a la publicación de la que se salió. */
+  assert.equal(pathToSync(COLLECTION, at(loginHref(true, at('/p?n=12')))), '/p?n=12')
+  assert.equal(pathToSync(COLLECTION, at(loginHref(false, at('/collection#mercado')))), '/collection#mercado')
+  /* Sin sesión y en el formulario, la barra se queda como está: no se pierde el `?new=1`. */
+  assert.equal(pathToSync(pathFor(null, false), at('/login?new=1#mercado/p/12')), null)
 })
 
 /* --- los contratos con las otras piezas --- */

@@ -395,8 +395,8 @@ export default function MarketForm({
       </fieldset>
 
       <p className="market-visibility">
-        En la publicación se van a ver <b>tu nombre, tu provincia y tu WhatsApp</b>, para que te
-        puedan escribir.
+        La publicación la puede ver cualquiera, con <b>tu nombre y tu provincia</b>. <b>Tu
+        WhatsApp</b> lo ve sólo quien entró con su cuenta, para escribirte.
       </p>
 
       {/* Región viva siempre puesta: lo que cambia es el texto de adentro. */}
