@@ -754,7 +754,7 @@
   .market-callout-actions .market-button { flex: 1 1 0; min-width: 0; }
 }
 
-/* ======================= EL CATÁLOGO DE UN VENDEDOR (2026-12-03) ======================= */
+/* ======================= EL CATÁLOGO DE UN VENDEDOR (2026-12-02) ======================= */
 /* Angel: «me gustaría que cada vendedor tenga su propio compartir catálogo». La cabecera dice de
    quién es lo de abajo: el nombre es lo que pesa, la provincia lo acompaña. */
 .market-seller-who h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }

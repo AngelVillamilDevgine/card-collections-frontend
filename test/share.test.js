@@ -155,7 +155,7 @@ test('se comparte sólo lo que cualquiera puede abrir, con el título y el preci
   assert.equal(shareText(LISTING), 'Carta 1088 Verde Matrix · Guerreros Legendarios 1 · Leyenda · $ 15.000')
 })
 
-/* ============ EL CATÁLOGO DE UN VENDEDOR: `/p?v=7` (2026-12-03) ============
+/* ============ EL CATÁLOGO DE UN VENDEDOR: `/p?v=7` (2026-12-02) ============
    Angel: «me gustaría que cada vendedor tenga su propio compartir catálogo». La tarjeta sale de
    lo que contesta el feed público con su filtro: no hay una ruta de «perfil», así que de quien
    no tiene nada a la vista no se arma ninguna. */

@@ -59,7 +59,7 @@ export const LANDING = '/'
 export const LISTING = '/p'
 const LISTING_ID = /^[1-9]\d{0,9}$/
 
-/* Y DESDE EL 2026-12-03 SON DOS LAS DIRECCIONES QUE SE COMPARTEN, con la misma forma y por la
+/* Y DESDE EL 2026-12-02 SON DOS LAS DIRECCIONES QUE SE COMPARTEN, con la misma forma y por la
  * misma función: una publicación y EL CATÁLOGO DE UN VENDEDOR (Angel: «que cada vendedor tenga
  * su propio compartir catálogo»).
  *

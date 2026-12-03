@@ -166,7 +166,7 @@ export const contactUrl = (listing) =>
 export const SHARE_ORIGIN = SITE
 export const shareUrl = (listing) => shareLink(listing.id)
 export const shareText = (listing) => `${listing.title} · ${formatPrice(listing.price)}`
-/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03): la dirección que muestra todo lo suyo que está a la
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-02): la dirección que muestra todo lo suyo que está a la
    vista. Es la que queda en la barra mirando ese catálogo y la que dan los botones de compartir;
    sale de `sellerLink`, igual que la de una publicación sale de `shareLink`. */
 export const sellerUrl = (sellerId) => sellerLink(sellerId)

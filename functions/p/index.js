@@ -1,4 +1,4 @@
-/* `/p?v=<id>` es EL CATÁLOGO DE UN VENDEDOR (2026-12-03): todo lo suyo que está a la vista, con
+/* `/p?v=<id>` es EL CATÁLOGO DE UN VENDEDOR (2026-12-02): todo lo suyo que está a la vista, con
  * su nombre y la portada de la más nueva en la tarjeta. Lo atiende esta misma función; cuál de
  * las dos contesta lo decide `linkResponse`, en `src/share-page.js`.
  *

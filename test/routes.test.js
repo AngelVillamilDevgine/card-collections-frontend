@@ -146,7 +146,7 @@ test('«Entrar» desde el Mercado lleva al formulario SIN perder qué se estaba 
   assert.equal(pathToSync(pathFor(null, false), at('/login?new=1#mercado/p/12')), null)
 })
 
-/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03): `/p?v=7` ⇄ `#mercado/v/7`. Misma forma, misma
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-02): `/p?v=7` ⇄ `#mercado/v/7`. Misma forma, misma
    función y las mismas dos traducciones que una publicación; cambia la letra. */
 test('el catálogo de un vendedor tiene su dirección, `/p?v=7`, y se lee y se escribe igual que una publicación', () => {
   assert.equal(routeHash(at('/p?v=7')), '#mercado/v/7')

@@ -167,7 +167,7 @@ const ShareIcon = () => (
   </svg>
 )
 
-/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03). Angel: «me gustaría que cada vendedor tenga su propio
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-02). Angel: «me gustaría que cada vendedor tenga su propio
    compartir catálogo (…) un listado de /collection#mercado invisible en los selectores». Es el
    feed de siempre con un filtro que no está en los desplegables: todo lo que ESA cuenta tiene a
    la vista. Su dirección es `/p?v=<número>`, que da vista previa en WhatsApp con su nombre y la

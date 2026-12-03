@@ -33,7 +33,7 @@ const FALLBACK_IMAGE = `${SITE}/icono-512.png`
 
 /* El enlace de una publicación, entero. */
 export const shareLink = (id) => `${SITE}/p?n=${id}`
-/* Y el del catálogo de un vendedor (2026-12-03): todo lo suyo que está a la vista, en una
+/* Y el del catálogo de un vendedor (2026-12-02): todo lo suyo que está a la vista, en una
    dirección. Misma forma y misma función; cambia la letra. */
 export const sellerLink = (id) => `${SITE}/p?v=${id}`
 const ID = /^[1-9]\d{0,9}$/
@@ -107,7 +107,7 @@ export function sharePage(listing) {
   })
 }
 
-/* EL CATÁLOGO DE UN VENDEDOR (2026-12-03). `listings` es lo que contesta
+/* EL CATÁLOGO DE UN VENDEDOR (2026-12-02). `listings` es lo que contesta
    `GET /api/market/public/listings?seller=<id>`: lo que ese vendedor tiene a la vista, cada
    una con `seller: { id, name, province }` y sus fotos. De ahí sale todo —cómo se llama, de
    dónde es, cuántas tiene y la portada de la más nueva—: no hay una ruta de «perfil», así que de
