@@ -30,10 +30,17 @@ export function textColorOn(background) {
    Se mezcla EN JS y no con el color-mix() del CSS, que un Android viejo no entiende — y
    los colores vienen del catálogo en caliente, así que una variable por color tampoco
    alcanzaba. `strength` es cuánto color queda: 0.13 es un vidrio apenas teñido. */
-export function tintOf(hex, strength) {
+/* `base` es contra qué se mezcla: el blanco en el tema claro y la superficie del oscuro
+   (`SURFACE` en theme.js). Sin decirlo es el blanco, que es lo que fue siempre. */
+export function tintOf(hex, strength, base = '#ffffff') {
   const n = parseInt(hex.slice(1), 16)
-  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-    .map((v) => Math.round(255 - (255 - v) * strength).toString(16).padStart(2, '0'))
+  const m = parseInt(base.slice(1), 16)
+  return '#' + [16, 8, 0]
+    .map((shift) => {
+      const v = (n >> shift) & 255
+      const w = (m >> shift) & 255
+      return Math.round(w - (w - v) * strength).toString(16).padStart(2, '0')
+    })
     .join('')
 }
 
@@ -48,8 +55,12 @@ export function inkOn(hex, background) {
   let rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
   const toHex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
   let out = toHex(rgb)
+  /* SOBRE UN FONDO OSCURO SE ACLARA en vez de oscurecerse (el tema oscuro, 2026-12-03): el
+     mismo paso de a 8%, hacia el blanco. El corte es la luminancia del fondo: los tintes del
+     claro andan arriba de 0.7 y los del oscuro abajo de 0.1, así que no hay zona gris. */
+  const lighten = relativeLuminance(background) < 0.18
   for (let i = 0; i < 40 && contrastRatio(out, background) < 4.5; i++) {
-    rgb = rgb.map((v) => v * 0.92)
+    rgb = rgb.map((v) => (lighten ? v + (255 - v) * 0.08 : v * 0.92))
     out = toHex(rgb)
   }
   return out

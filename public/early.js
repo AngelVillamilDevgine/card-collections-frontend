@@ -40,6 +40,18 @@
  * recibe punto y coma automático y la segunda IIFE se lee como una llamada al resultado
  * de la primera.
  */
+/* EL TEMA, ANTES DE PINTAR (2026-12-03). Quien eligió el oscuro no puede ver un fogonazo de
+   papel en cada carga: el bundle, que es el que sabe de temas, llega un segundo después del
+   primer pintado. Esto es lo primero del <head>, así que corre antes de que termine de bajar la
+   hoja, que es la que frena el pintado. La clave es la de `src/theme.js` (un script clásico no
+   puede importarla: lo ata `test/pages.test.js`). En la landing no hace nada: su hoja no mira
+   el atributo. */
+;(function () {
+  try {
+    if (localStorage.getItem('dbz-cromeros-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+  } catch (e) { /* modo privado */ }
+})()
+
 ;(function () {
   window.__dbzInstallPrompt = null
   window.addEventListener('beforeinstallprompt', function (e) {

@@ -2,6 +2,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState
 import { CONDITIONS, conditionLabel, conditionClass } from './conditions'
 import { trapFocus, useCloseOnEscape, useCloseOnBack, useLockScroll } from './dialog'
 import { textColorOn, tintOf, inkOn } from './color'
+import { readTheme, applyTheme, saveTheme, SURFACE } from './theme'
 import Login from './Login'
 import ExportDialog from './ExportDialog'
 import Celebration from './Celebration'
@@ -999,6 +1000,20 @@ export default function App() {
   // El cajón del menú (sólo se prende abajo de 1024 px; de ahí para arriba la barra está siempre).
   const [menuOpen, setMenuOpen] = useState(false)
   const [collectionsOpen, setCollectionsOpen] = useState(false)
+  /* EL TEMA, claro u oscuro (2026-12-03). El atributo de <html> es lo que cambia los colores
+     (ver theme.js); el estado está para lo que se calcula en JavaScript —los tintes de las
+     bandas— y para el interruptor de la barra lateral. */
+  const [theme, setTheme] = useState(readTheme)
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    applyTheme(next)
+    saveTheme(next)
+    setTheme(next)
+  }
+  /* Los tintes se mezclan contra la superficie del tema y, en el oscuro, con más color: el
+     mismo 16% que sobre blanco es un vidrio, sobre la noche casi no se distingue de ella. */
+  const surface = SURFACE[theme]
+  const tintBoost = theme === 'dark' ? 1.5 : 1
   // La carga masiva (sólo Cromeros): marcar muchas cartas de una vez.
   const [bulkOpen, setBulkOpen] = useState(false)
   const [finishGuideOpen, setFinishGuideOpen] = useState(false)
@@ -2383,6 +2398,8 @@ export default function App() {
         panelLabel={staleItems.length ? `Panel · revisá ${staleText(staleItems)}` : 'Panel'}
         onProfile={() => { setMenuOpen(false); setProfileOpen(true) }}
         onCollections={() => { setMenuOpen(false); setCollectionsOpen(true) }}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onLogout={() => { setMenuOpen(false); handleLogout() }}
         loggingOut={loggingOut}
         onPanel={() => {
@@ -2560,8 +2577,8 @@ export default function App() {
                    es lo que lo ata a su banda sin pesar como ella. */
                 <button type="button" className="almost"
                         style={(() => {
-                          const tint = tintOf(almostDone.exp.color, 0.13)
-                          return { background: tint, borderColor: tintOf(almostDone.exp.color, 0.45), color: inkOn(almostDone.exp.color, tint) }
+                          const tint = tintOf(almostDone.exp.color, 0.13 * tintBoost, surface)
+                          return { background: tint, borderColor: tintOf(almostDone.exp.color, 0.45, surface), color: inkOn(almostDone.exp.color, tint) }
                         })()}
                         onClick={() => goToExpansion(almostDone.exp)}
                         aria-label={`Te falta${almostDone.faltan > 1 ? 'n' : ''} ${almostDone.faltan} para completar ${almostDone.exp.nombre}. Ir a esa expansión.`}>
@@ -2781,8 +2798,8 @@ export default function App() {
                    4.5:1. Así TODA banda lleva texto oscuro — con el color pleno de
                    fondo, la mitad pedía texto blanco y la otra mitad negro. */
                 style={(() => {
-                  const tint = tintOf(exp.color, 0.16)
-                  return { background: tint, borderColor: tintOf(exp.color, 0.5), color: inkOn(exp.color, tint) }
+                  const tint = tintOf(exp.color, 0.16 * tintBoost, surface)
+                  return { background: tint, borderColor: tintOf(exp.color, 0.5, surface), color: inkOn(exp.color, tint) }
                 })()}
               >
                 <button

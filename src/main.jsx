@@ -3,6 +3,11 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './ErrorBoundary'
 import './styles.css'
+import { applyTheme, readTheme } from './theme'
+
+/* El tema ya lo puso `early.js` antes de pintar; acá se repite por si ese script perdió la
+   carrera (va `async`) y para dejar el color de la barra del sistema, que él no toca. */
+applyTheme(readTheme())
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

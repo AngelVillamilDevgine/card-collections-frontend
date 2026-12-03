@@ -52,7 +52,7 @@
   border: 1px solid var(--accent);
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -148,11 +148,11 @@
   .market-button:hover { border-color: var(--accent); color: var(--accent); }
 }
 .market-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.market-button-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
-.market-button-danger { border-color: var(--replace-ink); background: var(--replace-ink); color: #fff; }
+.market-button-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.market-button-danger { border-color: var(--danger); background: var(--danger); color: var(--on-danger); }
 @media (hover: hover) {
   .market-button-primary:hover,
-  .market-button-danger:hover { color: #fff; filter: brightness(1.07); }
+  .market-button-danger:hover { color: var(--on-danger); filter: brightness(1.07); }
 }
 /* Papel y --ink3: el mismo par de `.primary:disabled` en la hoja principal. Con --ink2
    sobre --line —lo primero que se puso— el contraste medido era 4,04. */
@@ -439,7 +439,7 @@
   font-size: 15px;
   font-weight: 600;
 }
-.market-kind input:checked + span { border: 2px solid var(--accent); background: #fbf3e8; }
+.market-kind input:checked + span { border: 2px solid var(--accent); background: var(--accent-wash); }
 .market-kind input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .market-kind input:disabled { cursor: default; }
 .market-kind input:disabled + span { background: var(--paper); color: var(--ink2); }
@@ -707,7 +707,7 @@
   -webkit-appearance: none;
   appearance: none;
   padding-right: 38px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f6963' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 16px 16px;

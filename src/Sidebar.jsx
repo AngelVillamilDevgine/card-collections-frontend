@@ -35,6 +35,17 @@ const ICONS = {
       <path d="M8 3h10a3 3 0 0 1 3 3v11" />
     </>
   ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+    </>
+  ),
+  moon: (
+    <>
+      <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" />
+    </>
+  ),
 }
 
 function Icon({ name }) {
@@ -53,7 +64,7 @@ export const marketLabel = (enabled, pending = 0) =>
     : pending > 0 ? `Mercado, en beta. ${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión`
       : 'Mercado, en beta'
 
-export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut, marketEnabled, marketActive, marketPending = 0, onMarket }) {
+export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut, marketEnabled, marketActive, marketPending = 0, onMarket, theme = 'light', onToggleTheme }) {
   const box = useRef(null)
   useCloseOnEscape(() => { if (open) onClose() })
   // En el cajón (teléfono) el foco queda adentro mientras está abierto; en escritorio `open` nunca se prende.
@@ -115,6 +126,18 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
               <Icon name="collections" /><span>Colecciones</span>
             </button>
           </li>
+          {/* EL TEMA (2026-12-03): un interruptor de verdad (`role="switch"`), no un ítem que
+              navega. Va en el menú, como en la plantilla UKO, y NO cierra el cajón: se ve el
+              cambio en el momento y se puede volver atrás sin abrirlo de nuevo. */}
+          {onToggleTheme && (
+            <li>
+              <button type="button" className="sidebar-item sidebar-theme" role="switch"
+                      aria-checked={theme === 'dark'} onClick={onToggleTheme}>
+                <Icon name={theme === 'dark' ? 'moon' : 'sun'} /><span>Tema oscuro</span>
+                <i className="sidebar-switch" aria-hidden="true" />
+              </button>
+            </li>
+          )}
           {onLogout && (
             <li>
               <button type="button" className="sidebar-item" onClick={onLogout} disabled={loggingOut}>
