@@ -147,3 +147,22 @@ test('y el lector de selectores ve las reglas de verdad (si no, el test de arrib
   assert.ok(found.some((s) => s.startsWith('.stats ')), 'no encontró las reglas de .stats')
   assert.ok(appClasses.has('footer') && appClasses.has('bar'), 'no leyó las clases de la app')
 })
+
+/* EL PANEL TIENE DOS TEMAS (2026-12-03): el claro, que es el papel de la app, y el oscuro, que
+   es la noche de la landing. Son dos bloques de variables `--p-*` con los MISMOS nombres, y
+   todo lo demás de la hoja lee de ahí. Dos formas de romperlo que no avisan:
+     · un color escrito a mano en una regla: ese pedazo no cambia de tema (un texto crema
+       sobre una tarjeta blanca, o al revés);
+     · una variable que está en un bloque y no en el otro: en ese tema hereda la del claro. */
+test('en dashboard.css los colores viven en los dos bloques de variables, y los dos definen las mismas', () => {
+  const css = withoutComments(read('dashboard.css'))
+  const names = (block) => [...block.matchAll(/(--p-[\w-]+)\s*:/g)].map((m) => m[1]).sort()
+  const light = css.match(/(?:^|\n)\.panel-page \{([^}]*)\}/)?.[1]
+  const dark = css.match(/:root\[data-theme="dark"\] \.panel-page \{([^}]*)\}/)?.[1]
+  assert.ok(light && dark, 'no encontré los dos bloques de variables')
+  assert.ok(names(light).length >= 20, 'el bloque claro no tiene las variables')
+  assert.deepEqual(names(dark), names(light), 'los dos temas no definen las mismas variables')
+  const rest = css.replace(/--p-[\w-]+\s*:[^;]*;/g, '')
+  const loose = rest.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) ?? []
+  assert.deepEqual(loose, [], `colores escritos a mano fuera de las variables: ${loose.join(' · ')}`)
+})

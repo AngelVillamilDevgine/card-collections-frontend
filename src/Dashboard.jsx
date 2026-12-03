@@ -130,10 +130,10 @@ function HealthStatus({ health }) {
    algo». El número primero y grande, el rótulo abajo explicándolo, y sólo si hay
    denominador un medidor fino con el «de N» — porque «7» no dice nada sin saber de cuántos.
 
-   Sin sombra, sin gradiente, sin ícono y sin un color por métrica: eso es lo que hacía que
-   la primera versión de la app gritara «hecho con IA», y el CLAUDE.md lo sigue prohibiendo
-   aunque las cajas ahora estén permitidas. Lo que separa un cuadro del papel es un borde
-   de un píxel. */
+   Sin gradiente, sin ícono y sin un color por métrica: eso es lo que hacía que la primera
+   versión de la app gritara «hecho con IA». Desde el 2026-12-03 los cuadros de una sección
+   van juntos en UNA tarjeta, separados por una línea punteada (ver `.panel-card` en
+   dashboard.css): la caja y su sombra son de la tarjeta, no de cada cuadro. */
 function StatTile({ value, label, outOf, footnote, small }) {
   const meterPercent = outOf ? Math.min(100, (value / outOf) * 100) : null
   return (
@@ -174,15 +174,12 @@ const DEVICE_NAMES = {
   otro: 'Sin identificar',
 }
 
-/* Un color FIJO por aparato, no por posición: así Android es dorado en «Hoy» y en «Mes
-   pasado» aunque cambie el orden. Salen de la paleta del panel y de la cinta holo; todos
-   pasan 3:1 contra el fondo de la tarjeta (el gris de «Otro», el más justo, da 4.3). El
-   color no es el único canal: la leyenda lleva nombre, número y porcentaje. */
-const DEVICE_COLORS = {
-  android: '#e6b13c', iphone: '#7fa8e6', windows: '#7fd0c0',
-  mac: '#c78fd6', ipad: '#f3ead7', linux: '#f08a5d', chromeos: '#9ed27e',
-  tv: '#f28ab2', consola: '#b8c1d1', otro: '#8d8a7c',
-}
+/* Un color FIJO por aparato, no por posición: así Android es el mismo en «Hoy» y en «Mes
+   pasado» aunque cambie el orden. LOS COLORES VIVEN EN LA HOJA (`--p-dev-*` en
+   dashboard.css), un juego por tema: los de la noche son pasteles que sobre una tarjeta
+   blanca no se ven. Todos pasan 3:1 contra la tarjeta de su tema (el gris de «Otro» es el
+   más justo). El color no es el único canal: la leyenda lleva nombre, número y porcentaje. */
+const deviceColor = (device) => `var(--p-dev-${device in DEVICE_NAMES ? device : 'otro'})`
 
 /* LA TORTA — una dona en SVG con el truco del `stroke-dasharray`: con r = 15.9155 la
    circunferencia mide 100, así que cada tramo se dibuja con su porcentaje tal cual. Sin
@@ -206,7 +203,7 @@ function DonutChart({ rows, total }) {
       <circle cx="21" cy="21" r={R} fill="none" stroke="var(--p-rail)" strokeWidth="6" />
       {segs.map((t) => (
         <circle key={t.device} cx="21" cy="21" r={R} fill="none"
-                stroke={DEVICE_COLORS[t.device] ?? DEVICE_COLORS.otro} strokeWidth="6"
+                stroke={deviceColor(t.device)} strokeWidth="6"
                 strokeDasharray={`${t.len} ${100 - t.len}`} strokeDashoffset={t.offset} />
       ))}
       <text x="21" y="21" className="devices-pie-total" textAnchor="middle" dominantBaseline="central">{total}</text>
@@ -264,7 +261,7 @@ function DevicesModal({ rows, total, periodLabel, onClose }) {
       <ul className="devices-legend">
         {rows.map((r) => (
           <li key={r.device}>
-            <span className="swatch" style={{ background: DEVICE_COLORS[r.device] ?? DEVICE_COLORS.otro }} />
+            <span className="swatch" style={{ background: deviceColor(r.device) }} />
             <span>{DEVICE_NAMES[r.device] ?? r.device}</span>
             <b>{r.n}</b>
             <i>{Math.round((r.n / total) * 100)}%</i>
@@ -393,7 +390,7 @@ function UserModal({ user, onClose, onSessionExpired }) {
    últimas son las cuentas de todas las épocas. Mezclar esos denominadores daría
    conversiones absurdas, así que la costura se dice, no se disimula: el nodo «Tienen
    cuenta» arranca la segunda escala y lo aclara. */
-function HistoricFunnel({ f, u }) {
+function HistoricFunnel({ f, u, title }) {
   const v = f?.visitors
   const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null)
   const nodes = []
@@ -407,23 +404,24 @@ function HistoricFunnel({ f, u }) {
   nodes.push({ n: u.volvieron, label: 'Volvieron otro día', conv: pct(u.volvieron, u.total), ofAccounts: true })
   nodes.push({ n: u.conApp, label: 'La instalaron', note: 'el paso que más hace volver', conv: pct(u.conApp, u.total), ofAccounts: true })
 
-  return <Spine nodes={nodes} />
+  return <Spine nodes={nodes} title={title} />
 }
 
 /* La espina compartida: la dibujan el embudo histórico (cuando el back no manda
-   períodos) y el del período. Un nodo con `section` CORTA la lista y abre un título de
-   sección con EXACTAMENTE el mismo estilo que los h4 — la primera versión lo dibujaba
-   como un renglón adentro del nodo, corrido a la derecha, y Angel lo enterró con razón:
-   un cambio de sección se marca como todas las demás secciones, no con un injerto. */
-function Spine({ nodes }) {
-  const segments = [{ title: null, items: [] }]
+   períodos) y el del período. CADA TRAMO ES UNA TARJETA con su título: el primero lleva el
+   que le pasan (`title`) y un nodo con `section` CORTA la lista y abre la tarjeta
+   siguiente. Las dos con el mismo `h4` — la primera versión dibujaba el corte como un
+   renglón adentro del nodo, corrido a la derecha, y Angel lo enterró con razón: un cambio
+   de sección se marca como todas las demás secciones, no con un injerto. */
+function Spine({ nodes, title = null }) {
+  const segments = [{ title, items: [] }]
   for (const x of nodes) {
     if (x.section) segments.push({ title: x.section, items: [] })
     segments[segments.length - 1].items.push(x)
   }
   return segments.map((s, i) => (
-    <div key={s.title ?? i}>
-      {s.title && <p className="journey-break">{s.title}</p>}
+    <section className="panel-card" key={s.title ?? i}>
+      {s.title && <h4>{s.title}</h4>}
       <ol className="journey">
         {s.items.map((x) => (
           <li key={x.label}>
@@ -444,7 +442,7 @@ function Spine({ nodes }) {
           </li>
         ))}
       </ol>
-    </div>
+    </section>
   ))
 }
 
@@ -461,7 +459,7 @@ function Spine({ nodes }) {
    sacó Angel el 2026-09-30: «no quiero gastar procesamiento al pedo» — eran cuatro
    paquetes extra de COUNT(DISTINCT) por apertura. El back deja de calcularlos en el
    paso dos; este front ya no los lee. */
-function PeriodFunnel({ p, periodLabel }) {
+function PeriodFunnel({ p, periodLabel, title }) {
   const [showDevices, setShowDevices] = useState(false)
   const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null)
   const devices = p.devices ?? []
@@ -532,7 +530,7 @@ function PeriodFunnel({ p, periodLabel }) {
   ]
   return (
     <>
-      <Spine nodes={nodes} />
+      <Spine nodes={nodes} title={title} />
       {/* El total de la torta es la SUMA DE SUS TRAMOS y no `p.visitors`: hoy son
           iguales (cada navegador tiene un solo aparato, y el número es el de la
           estación de arriba), pero si alguna vez divergieran, la dona mostraría un hueco
@@ -956,6 +954,7 @@ function UsersPage({ d, collections, onSessionExpired }) {
           SALEN DEL SERVIDOR Y NO DE CONTAR LA TABLA, que puede venir cortada: es la
           misma lección del #97 al revés. Lo filtrado sí se cuenta acá, porque el filtro
           corre de este lado — y por eso, cuando hay recorte, se dice aparte. */}
+      <section className="panel-card">
       <div className="tiles small three">
         <StatTile value={u.total} label="Cuentas" />
         <StatTile value={u.conCartas} label="Con cartas" outOf={u.total} />
@@ -966,6 +965,7 @@ function UsersPage({ d, collections, onSessionExpired }) {
           <i>se listan las {people.length} con más cartas, y los filtros miran esas</i>
         </p>
       )}
+      </section>
 
       {/* EL BUSCADOR ANCHO ARRIBA Y UNA FILA DE DESPLEGABLES DEBAJO, que es como se
           filtra una tabla y no como estaba. Fueron ocho botones en pares —«Cargaron» /
@@ -979,6 +979,8 @@ function UsersPage({ d, collections, onSessionExpired }) {
           LOS CONTADORES NO SE PERDIERON: se mudaron adentro de cada opción, que es donde
           sirven igual —«Cargaron (40)»— y siguen contando con los OTROS filtros puestos,
           así que cada número promete lo que va a pasar al elegirlo. */}
+      {/* Los filtros, la cuenta de lo que quedó y la tabla van en UNA tarjeta: son una sola cosa. */}
+      <section className="panel-card">
       <div className="panel-filters">
         {/* El buscador primero: cuando sabés a quién buscás es el camino más corto, y deja
             a los demás filtros sin trabajo. Sin rótulo afuera —lo pidió Angel— porque el
@@ -1043,6 +1045,7 @@ function UsersPage({ d, collections, onSessionExpired }) {
         <PeopleTable people={shown} byCollection={byCollection} onSelectUser={setSelectedUser}
                      sort={sort} sortBy={sortBy} />
       )}
+      </section>
 
       {selectedUser && (
         <UserModal user={selectedUser} onClose={() => setSelectedUser(null)} onSessionExpired={onSessionExpired} />
@@ -1081,10 +1084,10 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
       {/* EL EMBUDO DEL PERÍODO. Con filtro, todas las estaciones comparten la ventana y
           la conversión va en una sola escala; sin `periodos` (back viejo) cae al embudo
           histórico. Títulos de dato y no de relato — Angel: «quiero datos puros». */}
-      <h4>Embudo</h4>
+      {/* CADA SECCIÓN ES UNA TARJETA (2026-12-03). El embudo arma las suyas: una por tramo. */}
       {p
-        ? <PeriodFunnel p={p} periodLabel={PERIODS.find(([id]) => id === period)?.[1] ?? ''} />
-        : <HistoricFunnel f={d.funnel} u={u} />}
+        ? <PeriodFunnel title="Embudo" p={p} periodLabel={PERIODS.find(([id]) => id === period)?.[1] ?? ''} />
+        : <HistoricFunnel title="Embudo" f={d.funnel} u={u} />}
 
       {/* «Visitantes por aparato» vivió acá como bloque de barras y se mudó al modal de
           la torta, que abre el «Ver dispositivos» de la primera estación — pedido de
@@ -1092,7 +1095,7 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
 
       {/* Los totales históricos, aparte del período. */}
       {p && (
-        <>
+        <section className="panel-card">
           <h4>Totales históricos</h4>
           <div className="tiles small four">
             <StatTile value={u.total} label="Cuentas" footnote={u.altas7 ? `+${u.altas7} esta semana` : undefined} />
@@ -1100,7 +1103,7 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
             <StatTile value={u.volvieron} label="Volvieron alguna vez" outOf={u.total} />
             <StatTile value={u.conApp} label="Con la app" outOf={u.total} />
           </div>
-        </>
+        </section>
       )}
 
       {/* ACÁ VIVIERON «Semana por semana» (las cohortes) y antes la tira de uso, y los
@@ -1110,6 +1113,7 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
           pregunta de las camadas («¿las cohortes nuevas retienen mejor?»), esa tabla es
           la respuesta y está a un git log de distancia. */}
 
+      <section className="panel-card">
       <h4>Las cartas</h4>
       {/* TODO LO DE CARTAS, JUNTO. Antes «Qué colección usan» estaba entre el embudo y las
           cohortes —o sea en el medio de la parte que habla de gente— y «Cuántas cartas
@@ -1150,6 +1154,7 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
             ofrece sacar</>
         )}
       </p>
+      </section>
 
       {/* LA LISTA UNA POR UNA SE FUE A SU PROPIA PANTALLA y acá queda la puerta. Angel:
           «tengo una lista de usuarios, lo cual es medio falopa; me gustaría que me
@@ -1159,6 +1164,7 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
           necesita— con el botón al lado. Los tres números salen de los TOTALES del
           servidor y no de contar las filas: la tabla puede venir cortada y entonces
           contarla mentiría. Es el #97 al revés. */}
+      <section className="panel-card">
       <h4>Uno por uno</h4>
       <p className="summary-table">
         {u.total} cuentas · {u.conCartas} con cartas · <b>{u.conApp} entran desde la app</b>
@@ -1173,6 +1179,7 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
         </button>
         <i>con filtros por provincia, cartas, WhatsApp y nombre</i>
       </p>
+      </section>
 
       {/* LA SALUD DEL FIERRO, AL FONDO — Angel: «ese cuadro con datos de la vm no va
           ahí». Es información de operación, no del producto, así que cierra el panel en
@@ -1181,11 +1188,15 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
           entero — no hace falta verlo primero para verlo. */}
       {/* LOS AVISOS (2026-12-02): el cartel que le sale a todos una vez, al abrir la app.
           Va acá abajo, con lo que es de operación y no del producto. */}
-      <h4>Avisos</h4>
-      <NoticesAdmin accounts={u.total} onSessionExpired={onSessionExpired} />
+      <section className="panel-card">
+        <h4>Avisos</h4>
+        <NoticesAdmin accounts={u.total} onSessionExpired={onSessionExpired} />
+      </section>
 
-      <h4>Infra</h4>
-      <HealthStatus health={d.salud} />
+      <section className="panel-card">
+        <h4>Infra</h4>
+        <HealthStatus health={d.salud} />
+      </section>
 
     </>
   )

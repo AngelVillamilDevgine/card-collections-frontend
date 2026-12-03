@@ -23,10 +23,28 @@
    preguntas, los cuadros con el número primero, la tira horizontal, ningún porcentaje
    capado a 100, la nota medida por su contenido. Esto es la piel, no el esqueleto.
 
-   TODOS LOS PARES DE CONTRASTE ESTÁN MEDIDOS (WCAG, sobre #101d33 y #16273f):
-   crema 14.1/12.6 · secundario #c9c0aa 9.3/8.3 · terciario #b9ae95 7.7/6.8 ·
-   dorado 8.6/7.7 · rojo de alarma #ff8c73 6.6 · medidor dorado vs riel #0b1526 9.3 ·
-   azul Leyenda #7fa8e6 vs riel 7.5. El piso exigido: 4.5 texto, 3:1 no textual. */
+   DESDE EL 2026-12-03 EL PANEL TIENE DOS TEMAS, y lo pidió Angel mirándolo al lado de la barra
+   lateral y la de arriba, que son blancas: «habría que diferenciar tema claro de tema oscuro
+   porque está medio raro». La noche de arriba pasó a ser el tema OSCURO; el CLARO es el
+   papel de la app con tarjetas blancas, y es el que se ve mientras la app no tenga su
+   interruptor de tema (lo que pone `data-theme="dark"` en `<html>`). La idea es la de
+   la plantilla UKO: dos paletas con los MISMOS nombres, y cada pieza lee de las variables,
+   así la pantalla cambia entera. Por eso acá no queda ningún color escrito a mano fuera de
+   los dos bloques de variables: uno suelto es un pedazo que no cambia de tema.
+
+   De UKO salen también las SECCIONES COMO TARJETAS (`.panel-card`, con su sombra suave), los
+   números de una misma tarjeta separados por una línea punteada, y el porcentaje como
+   pastilla. Los colores no: son los de la app.
+
+   TODOS LOS PARES DE CONTRASTE ESTÁN MEDIDOS (WCAG; el piso: 4.5 texto, 3:1 no textual).
+   OSCURO, sobre #101d33 y #16273f: crema 14.1/12.6 · secundario #c9c0aa 9.3/8.3 ·
+   terciario #b9ae95 7.7/6.8 · dorado 8.6/7.7 · alarma #ff8c73 6.6 · medidor dorado vs riel
+   #0b1526 9.3 · azul Leyenda #7fa8e6 vs riel 7.5.
+   CLARO, sobre el papel #f4f2ee y la tarjeta #ffffff: tinta 15.0/16.8 · secundario #57514a
+   7.0/7.8 · terciario #736d65 4.6/5.1 · acento #a8590d 4.6/5.1 · alarma #b3261e 5.9/6.5 ·
+   blanco sobre el acento 5.1 · medidor acento vs riel #e7e2d9 4.0 · azul Leyenda #1b3a7a vs
+   riel 8.4. El acento SOBRE SU PROPIO TINTE (la pastilla, el chip) no llega (4.4): ahí va
+   `--p-accent-ink`, un tono más oscuro (5.7). */
 
 /* La misma Anton de la landing, servida desde el mismo archivo: no hay segundo woff2.
    Se declara acá y no en styles.css para que sólo la baje quien abre el panel. */
@@ -66,16 +84,37 @@ body:has(.panel-page) {
 }
 
 .panel-page {
-  --p-bg: #101d33;      /* la noche de la landing */
-  --p-card: #16273f;
-  --p-line: #24374f;
-  --p-rail: #0b1526;    /* más oscuro que la card: el medidor vive adentro */
-  --p-text: #f3ead7;    /* crema */
-  --p-text2: #c9c0aa;
-  --p-text3: #b9ae95;
-  --p-gold: #e6b13c;    /* el dorado de las únicas — y el color de Cromeros */
-  --p-blue: #7fa8e6;    /* el azul frío de la cinta holo — el color de Leyenda */
-  --p-bad: #ff8c73;     /* alarma sobre noche: 6.6:1 */
+  /* EL TEMA CLARO: el papel y la tinta de la app (styles.css), con tarjetas blancas. */
+  --p-bg: #f4f2ee;        /* el papel */
+  --p-card: #ffffff;
+  --p-inset: #f7f5f1;     /* una caja adentro de una tarjeta */
+  --p-line: #e2ded6;
+  --p-rail: #e7e2d9;      /* el riel de un medidor */
+  --p-field: #ffffff;     /* el fondo de un campo */
+  --p-field-on: #fbf4ec;  /* el desplegable que tiene algo elegido */
+  --p-text: #201d1a;
+  --p-text2: #57514a;
+  --p-text3: #736d65;
+  --p-accent: #a8590d;    /* el naranja de la app — y el color de Cromeros */
+  --p-accent-ink: #8f4a08; /* el acento cuando es TEXTO sobre su propio tinte */
+  --p-on-accent: #ffffff; /* lo que se escribe encima del acento macizo */
+  --p-blue: #1b3a7a;      /* el color de Leyenda */
+  --p-bad: #b3261e;       /* alarma */
+  --p-tint: rgba(168, 89, 13, 0.08);
+  --p-tint-soft: rgba(168, 89, 13, 0.05);
+  --p-tint-strong: rgba(168, 89, 13, 0.12);
+  --p-tint-line: rgba(168, 89, 13, 0.4);
+  --p-bad-tint: rgba(179, 38, 30, 0.07);
+  --p-backdrop: rgba(32, 29, 26, 0.5);
+  /* La sombra suave de las tarjetas de UKO, en el tono del papel y no en gris frío. */
+  --p-shadow: 0 1px 2px rgba(64, 50, 30, 0.05), 0 4px 14px rgba(64, 50, 30, 0.06);
+  /* La flecha de los desplegables: va en una variable porque su color está escrito adentro
+     del dibujo, y cambia con el tema. */
+  --p-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2357514a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  /* Un color FIJO por aparato (la torta de visitantes). Todos pasan 3:1 sobre la tarjeta. */
+  --p-dev-android: #b8770a; --p-dev-iphone: #2f6fd0; --p-dev-windows: #0f8f7e;
+  --p-dev-mac: #8e4fb0; --p-dev-ipad: #6b6258; --p-dev-linux: #d2552b;
+  --p-dev-chromeos: #4f8f2f; --p-dev-tv: #c7417f; --p-dev-consola: #5f6b82; --p-dev-otro: #8d8a7c;
   position: fixed;
   inset: 0;
   z-index: 70;
@@ -87,6 +126,36 @@ body:has(.panel-page) {
   overflow: hidden;
   background: var(--p-bg);
   color: var(--p-text);
+}
+/* EL TEMA OSCURO: la noche de la landing, tal como era el panel hasta el 2026-12-03. Los
+   mismos nombres con otros valores; nada más de la hoja mira el tema. */
+:root[data-theme="dark"] .panel-page {
+  --p-bg: #101d33;        /* la noche de la landing */
+  --p-card: #16273f;
+  --p-inset: #101d33;
+  --p-line: #24374f;
+  --p-rail: #0b1526;      /* más oscuro que la tarjeta: el medidor vive adentro */
+  --p-field: #0b1526;
+  --p-field-on: #16273f;
+  --p-text: #f3ead7;      /* crema */
+  --p-text2: #c9c0aa;
+  --p-text3: #b9ae95;
+  --p-accent: #e6b13c;    /* el dorado de las únicas — y el color de Cromeros */
+  --p-accent-ink: #e6b13c;
+  --p-on-accent: #1c1508;
+  --p-blue: #7fa8e6;      /* el azul frío de la cinta holo — el color de Leyenda */
+  --p-bad: #ff8c73;       /* alarma sobre noche: 6.6:1 */
+  --p-tint: rgba(230, 177, 60, 0.09);
+  --p-tint-soft: rgba(230, 177, 60, 0.05);
+  --p-tint-strong: rgba(230, 177, 60, 0.12);
+  --p-tint-line: rgba(230, 177, 60, 0.5);
+  --p-bad-tint: rgba(255, 140, 115, 0.08);
+  --p-backdrop: rgba(5, 10, 20, 0.72);
+  --p-shadow: none;
+  --p-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c9c0aa' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --p-dev-android: #e6b13c; --p-dev-iphone: #7fa8e6; --p-dev-windows: #7fd0c0;
+  --p-dev-mac: #c78fd6; --p-dev-ipad: #f3ead7; --p-dev-linux: #f08a5d;
+  --p-dev-chromeos: #9ed27e; --p-dev-tv: #f28ab2; --p-dev-consola: #b8c1d1; --p-dev-otro: #8d8a7c;
 }
 .panel-scroll {
   flex: 1 1 auto;
@@ -125,17 +194,17 @@ body:has(.panel-page) {
   cursor: pointer;
   white-space: nowrap;
 }
-.periods button:hover { border-color: var(--p-gold); color: var(--p-gold); }
-.periods button:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+.periods button:hover { border-color: var(--p-accent); color: var(--p-accent); }
+.periods button:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
 .periods button.active {
-  background: var(--p-gold);
-  border-color: var(--p-gold);
-  color: #1c1508;
+  background: var(--p-accent);
+  border-color: var(--p-accent);
+  color: var(--p-on-accent);
 }
 
 /* Los cuatro totales históricos. La fila es angosta pero EL NÚMERO NO SE ACHICA: con la
    fuente de los chicos, en un teléfono había que forzar la vista — lo marcó Angel. */
-.stats .tiles.small.four { grid-template-columns: repeat(4, minmax(0, 170px)); }
+.stats .tiles.small.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stats .tiles.small.four .tile b { font-size: 25px; }
 .stats .tiles.small.four .tile-foot { font-size: 12px; }
 
@@ -150,20 +219,30 @@ body:has(.panel-page) {
   padding-block: 18px 0;
 }
 
-/* Los títulos de sección como los overlines de la landing. `.journey-break` es el corte del
-   embudo («Actividad en la app») y va con EXACTAMENTE este estilo — fue un renglón
-   metido adentro del nodo, corrido a la derecha, y Angel lo enterró: un cambio de
-   sección se marca como todas las secciones. */
-.stats h4,
-.stats .journey-break {
-  margin: 24px 0 10px;
+/* CADA SECCIÓN ES UNA TARJETA (2026-12-03), como en la plantilla UKO: el fondo de la página
+   queda de fondo y lo que se lee va sobre una superficie propia, con un borde fino y una
+   sombra suave. Es lo que hace que el tema claro no sea «texto suelto sobre papel» y que
+   el oscuro tenga dos planos. El orden y el contenido de las secciones no cambiaron. */
+.panel-card {
+  margin: 0 0 14px;
+  padding: 16px 18px 18px;
+  background: var(--p-card);
+  border: 1px solid var(--p-line);
+  border-radius: 14px;
+  box-shadow: var(--p-shadow);
+}
+.panel-card > :last-child { margin-bottom: 0; }
+
+/* El título de cada tarjeta, como los overlines de la landing. El corte del embudo
+   («Actividad en la app») es una tarjeta más con este mismo título: un cambio de sección se
+   marca como todas las secciones — fue un renglón metido adentro del nodo y Angel lo enterró. */
+.stats h4 {
+  margin: 0 0 12px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--p-text3);
-  border-bottom: 1px solid var(--p-line);
-  padding-bottom: 6px;
 }
 
 .stats .group { display: flex; flex-direction: column; gap: 7px; }
@@ -177,24 +256,25 @@ body:has(.panel-page) {
    o algo». El número primero y grande — ahora en Anton, que es exactamente cómo la landing
    dice «1936 CARTAS» — y el rótulo abajo explicándolo.
 
-   Lo que separa un cuadro del fondo sigue siendo UN BORDE DE UN PÍXEL y nada más: ni
-   sombra, ni degradé, ni ícono, ni un color por métrica. La caja es la misma que los
-   `.features` de la landing. */
+   DESDE EL 2026-12-03 LOS CUADROS DE UNA MISMA SECCIÓN COMPARTEN TARJETA, separados por una
+   línea punteada (es como los arma UKO): fueron cajas sueltas, cada una con su borde, y
+   adentro de una tarjeta eso era una caja adentro de otra. Siguen sin ícono, sin degradé y
+   sin un color por métrica. */
 .stats .tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin: 0 0 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
 }
 .stats .tile {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 12px 14px;
-  background: var(--p-card);
-  border: 1px solid var(--p-line);
-  border-radius: 10px;
+  padding: 2px 16px;
+  border-left: 1px dashed var(--p-line);
 }
+.stats .tile:first-child { padding-left: 0; border-left: 0; }
+/* La nota de «se listan las N…» debajo de los cuadros de la lista de cuentas. */
+.stats .tiles + .summary-table { margin-top: 12px; }
 /* El número primero y grande: es lo que se viene a ver. Anton no trae cifras tabulares,
    y acá no hace falta: es un número solo por cuadro, no una columna que alinear. */
 .stats .tile b {
@@ -220,12 +300,12 @@ body:has(.panel-page) {
   margin-top: 2px;
 }
 /* `min-width` para que «1 de 40» se vea: sin eso son 2.5% y no se dibuja nada. */
-.stats .meter > span { display: block; height: 100%; min-width: 3px; border-radius: 2px; background: var(--p-gold); }
+.stats .meter > span { display: block; height: 100%; min-width: 3px; border-radius: 2px; background: var(--p-accent); }
 
 /* Los del pulso: la misma caja con el número más chico. El salto de 30 a 20 es lo que dice
    que son secundarios — no un `opacity`, que en este proyecto está prohibido sobre texto. */
-.stats .tiles.small { grid-template-columns: repeat(2, minmax(0, 190px)); margin-bottom: 18px; }
-.stats .tiles.small.three { grid-template-columns: repeat(3, minmax(0, 200px)); }
+.stats .tiles.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stats .tiles.small.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stats .tiles.small .tile b { font-size: 20px; }
 
 /* ------------------------------- el viaje --------------------------------- */
@@ -234,7 +314,7 @@ body:has(.panel-page) {
    La espina es `--p-line` y los nodos dorados; el nodo de la COSTURA —donde la escala
    cambia de «desde que se mide» a «todas las épocas»— va en el azul de Leyenda, para que
    el cambio de régimen se vea sin leer. */
-.stats .journey { list-style: none; margin: 0 0 8px; padding: 0; }
+.stats .journey { list-style: none; margin: 0; padding: 0; }
 /* TODO PEGADO: punto → número → textos, sin columna fantasma ni nada colgado a la
    derecha (la conversión vive en el subtítulo). `max-content` para el número con un
    mínimo chico: las cifras de uno y dos dígitos quedan casi alineadas y nada viaja
@@ -271,9 +351,9 @@ body:has(.panel-page) {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--p-gold);
-  /* El halo del color del fondo separa el nodo de la línea, como una estación de subte. */
-  box-shadow: 0 0 0 3px var(--p-bg);
+  background: var(--p-accent);
+  /* El halo del color de la tarjeta separa el nodo de la línea, como una estación de subte. */
+  box-shadow: 0 0 0 3px var(--p-card);
 }
 .stats .journey b {
   font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
@@ -296,20 +376,27 @@ body:has(.panel-page) {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: var(--p-gold);
+  color: var(--p-accent);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
 }
 .stats .journey-link::after { content: ''; position: absolute; inset: -13px -10px; }
-.stats .journey-link:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 3px; border-radius: 2px; }
+.stats .journey-link:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 3px; border-radius: 2px; }
 
-/* La conversión, adentro del subtítulo y en dorado: es el dato que se viene a leer. */
+/* La conversión, adentro del subtítulo: es el dato que se viene a leer. Va en una pastilla
+   teñida, como el porcentaje de las tarjetas de UKO; el texto en `--p-accent-ink`, que es
+   el que pasa contraste sobre el tinte. */
 .stats .journey-conv {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--p-tint-strong);
   font-style: normal;
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--p-gold);
+  line-height: 1.3;
+  color: var(--p-accent-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -346,7 +433,7 @@ body:has(.panel-page) {
   height: 100%;
   min-width: 2px;
   border-radius: 6px;
-  background: var(--p-gold);
+  background: var(--p-accent);
 }
 /* LA DUALIDAD DE LA LANDING, EN LAS DOS BARRAS DE COLECCIÓN: Cromeros en el dorado de
    2007 y Leyenda en el azul frío de 2025 — los mismos dos climas de los actos y de los
@@ -417,8 +504,8 @@ body:has(.panel-page) {
   width: 100%;
   text-align: inherit;
 }
-.stats table.people th .sort:hover { color: var(--p-gold); }
-.stats table.people th .sort:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+.stats table.people th .sort:hover { color: var(--p-accent); }
+.stats table.people th .sort:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
 /* La columna por la que se ordena, marcada también sin depender de la flecha. */
 .stats table.people th[aria-sort] .sort { color: var(--p-text); }
 
@@ -457,8 +544,8 @@ body:has(.panel-page) {
   font-weight: 700;
   cursor: pointer;
 }
-.panel-go-btn:hover { border-color: var(--p-gold); color: var(--p-gold); }
-.panel-go-btn:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+.panel-go-btn:hover { border-color: var(--p-accent); color: var(--p-accent); }
+.panel-go-btn:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
 .panel-go i { font-style: normal; font-size: 12.5px; color: var(--p-text3); }
 
 /* LOS FILTROS DE LA PANTALLA DE CUENTAS. Una columna de filas, y cada fila es un par de
@@ -477,13 +564,13 @@ body:has(.panel-page) {
   padding: 10px 12px;
   border: 1px solid var(--p-line);
   border-radius: 10px;
-  background: var(--p-rail);
+  background: var(--p-field);
   color: var(--p-text);
   font: inherit;
   font-size: 14px;
 }
 .panel-search::placeholder { color: var(--p-text3); }
-.panel-search:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 1px; }
+.panel-search:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 1px; }
 
 /* UN DESPLEGABLE POR CRITERIO, en una fila que envuelve. `auto-fit` con un mínimo: en
    escritorio entran los cinco en una línea y en el teléfono se acomodan solos de a dos,
@@ -515,8 +602,8 @@ body:has(.panel-page) {
   padding: 8px 32px 8px 10px;
   border: 1px solid var(--p-line);
   border-radius: 10px;
-  background-color: var(--p-rail);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c9c0aa' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-color: var(--p-field);
+  background-image: var(--p-chevron);
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 14px 14px;
@@ -528,14 +615,14 @@ body:has(.panel-page) {
   overflow: hidden;
   cursor: pointer;
 }
-.panel-select select:hover { border-color: var(--p-gold); }
-.panel-select select:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 1px; }
+.panel-select select:hover { border-color: var(--p-accent); }
+.panel-select select:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 1px; }
 /* El que TIENE algo elegido se marca con el borde dorado y el texto crema: con cinco
    desplegables seguidos, el que está filtrando tiene que encontrarse sin leerlos todos. */
 .panel-select select.on {
-  border-color: var(--p-gold);
+  border-color: var(--p-accent);
   color: var(--p-text);
-  background-color: var(--p-card);
+  background-color: var(--p-field-on);
 }
 
 .panel-filter-count {
@@ -558,11 +645,11 @@ body:has(.panel-page) {
   font-size: 12.5px;
   cursor: pointer;
 }
-.panel-clear:hover { border-color: var(--p-gold); color: var(--p-gold); }
-.panel-clear:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+.panel-clear:hover { border-color: var(--p-accent); color: var(--p-accent); }
+.panel-clear:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
 /* La fila de quien entra desde la app: un tinte del dorado, no un verde de otra paleta. */
-.stats .people tr.with-app > td { background: rgba(230, 177, 60, 0.09); }
-.stats .people tr.with-app.dim > td { background: rgba(230, 177, 60, 0.05); }
+.stats .people tr.with-app > td { background: var(--p-tint); }
+.stats .people tr.with-app.dim > td { background: var(--p-tint-soft); }
 
 .stats .health {
   display: flex;
@@ -572,13 +659,13 @@ body:has(.panel-page) {
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--p-line);
-  background: var(--p-card);
+  background: var(--p-inset);
   font-size: 13px;
   color: var(--p-text2);
 }
 /* La alarma en el rojo medido para la noche (6.6:1) — el `--replace-*` de la app es de la
    paleta de papel y acá desaparecía. */
-.stats .health.alert { border-color: var(--p-bad); background: rgba(255, 140, 115, 0.08); }
+.stats .health.alert { border-color: var(--p-bad); background: var(--p-bad-tint); }
 .stats .health b { color: var(--p-text); font-weight: 600; }
 .stats .health .bad, .stats .health .bad b { color: var(--p-bad); font-weight: 700; }
 
@@ -586,9 +673,9 @@ body:has(.panel-page) {
   margin-right: 6px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(230, 177, 60, 0.12);
-  border: 1px solid rgba(230, 177, 60, 0.5);
-  color: var(--p-gold);
+  background: var(--p-tint-strong);
+  border: 1px solid var(--p-tint-line);
+  color: var(--p-accent-ink);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -625,6 +712,11 @@ body:has(.panel-page) {
      con «Volvieron alguna vez» partido en tres renglones. */
   .stats .tiles.small.four { grid-template-columns: repeat(2, 1fr); }
   .stats .tile b { font-size: 25px; }
+  /* De a dos: la línea punteada va entre las dos de cada fila y entre las dos filas. */
+  .stats .tile { padding: 2px 12px; }
+  .stats .tiles.small.four .tile:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .stats .tiles.small.four .tile:nth-child(n+3) { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--p-line); }
+  .panel-card { padding: 14px 14px 16px; }
   /* EN EL TELÉFONO CADA BARRA SE APILA, y no es una preferencia: en cuatro columnas la
      nota se partía letra por letra. «3 por la app» salía como «3 / po / la / ap» en una
      columna de 40 px — y en las barras flacas, de 0 px — y cada fila pasaba a medir 150
@@ -681,7 +773,7 @@ body:has(.panel-page) {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(5, 10, 20, 0.72);
+  background: var(--p-backdrop);
 }
 .panel-modal {
   position: relative;
@@ -697,6 +789,7 @@ body:has(.panel-page) {
   background: var(--p-card);
   border: 1px solid var(--p-line);
   border-radius: 14px;
+  box-shadow: var(--p-shadow);
   color: var(--p-text);
 }
 .panel-modal h2 {
@@ -723,8 +816,8 @@ body:has(.panel-page) {
   color: var(--p-text2);
   cursor: pointer;
 }
-.panel-modal-close:hover { color: var(--p-gold); }
-.panel-modal-close:focus-visible { outline: 2px solid var(--p-gold); outline-offset: -4px; }
+.panel-modal-close:hover { color: var(--p-accent); }
+.panel-modal-close:focus-visible { outline: 2px solid var(--p-accent); outline-offset: -4px; }
 
 /* La dona. El número del centro va en Anton, en unidades del viewBox (42). */
 .devices-pie { display: block; width: 180px; height: 180px; margin: 0 auto 18px; }
@@ -766,8 +859,8 @@ body:has(.panel-page) {
   text-decoration: underline dotted var(--p-line);
   text-underline-offset: 4px;
 }
-.stats table.people .person .who:hover { color: var(--p-gold); }
-.stats table.people .person .who:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+.stats table.people .person .who:hover { color: var(--p-accent); }
+.stats table.people .person .who:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
 
 .panel-modal .user-facts { margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
 .panel-modal .user-facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; font-size: 14px; }
@@ -781,17 +874,17 @@ body:has(.panel-page) {
 .panel-modal .user-button {
   min-height: 44px;
   padding: 10px 18px;
-  border: 1px solid var(--p-gold);
+  border: 1px solid var(--p-accent);
   border-radius: 999px;
-  background: var(--p-gold);
-  color: #1c1508;
+  background: var(--p-accent);
+  color: var(--p-on-accent);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
 .panel-modal .user-button.quiet { background: none; color: var(--p-text); border-color: var(--p-line); }
-.panel-modal .user-button:disabled { opacity: 1; background: var(--p-rail); border-color: var(--p-line); color: var(--p-text3); cursor: default; }
+.panel-modal .user-button:disabled { opacity: 1; background: var(--p-rail); border-color: var(--p-line); color: var(--p-text2); cursor: default; }
 .panel-modal .user-button:focus-visible { outline: 2px solid var(--p-text); outline-offset: 2px; }
 /* La provisoria, grande y espaciada: se dicta de a dígitos. */
 .panel-modal .user-temp {
@@ -799,10 +892,10 @@ body:has(.panel-page) {
   font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
   font-size: 36px;
   letter-spacing: 0.12em;
-  color: var(--p-gold);
+  color: var(--p-accent);
   font-variant-numeric: tabular-nums;
 }
-.panel-modal .user-facts dd a { color: var(--p-gold); text-underline-offset: 3px; }
+.panel-modal .user-facts dd a { color: var(--p-accent); text-underline-offset: 3px; }
 
 /* LOS AVISOS (NoticesAdmin.jsx): el formulario con el que Angel le manda un cartel a todos.
    Todo cuelga de `.stats`, como el resto del panel, para no pegarle a la app. Los botones
@@ -811,7 +904,7 @@ body:has(.panel-page) {
 .stats .notices { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
 .stats .notices p { margin: 0; }
 .stats .notices-state { color: var(--p-text2); font-size: 14px; }
-.stats .notices-state b { color: var(--p-gold); font-weight: 700; }
+.stats .notices-state b { color: var(--p-accent); font-weight: 700; }
 .stats .notices-now {
   display: flex;
   flex-direction: column;
@@ -819,7 +912,7 @@ body:has(.panel-page) {
   padding: 12px;
   border: 1px solid var(--p-line);
   border-radius: 10px;
-  background: var(--p-card);
+  background: var(--p-inset);
 }
 .stats .notices-title { color: var(--p-text); font-size: 16px; font-weight: 700; }
 .stats .notices-text { color: var(--p-text2); font-size: 14px; line-height: 1.45; white-space: pre-line; }
@@ -846,7 +939,7 @@ body:has(.panel-page) {
   padding: 10px 12px;
   border: 1px solid var(--p-line);
   border-radius: 10px;
-  background: var(--p-rail);
+  background: var(--p-field);
   color: var(--p-text);
   font: inherit;
   font-size: 15px;
@@ -854,7 +947,7 @@ body:has(.panel-page) {
 .stats .notices-form textarea { resize: vertical; min-height: 96px; line-height: 1.4; }
 .stats .notices-form input::placeholder { color: var(--p-text3); }
 .stats .notices-form input:focus-visible,
-.stats .notices-form textarea:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 1px; }
+.stats .notices-form textarea:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 1px; }
 
 .stats .notices-go,
 .stats .notices-other {
@@ -866,16 +959,16 @@ body:has(.panel-page) {
   font-weight: 700;
   cursor: pointer;
 }
-.stats .notices-go { align-self: flex-start; border: 1px solid var(--p-gold); background: var(--p-gold); color: #1b1404; }
+.stats .notices-go { align-self: flex-start; border: 1px solid var(--p-accent); background: var(--p-accent); color: var(--p-on-accent); }
 .stats .notices-other { border: 1px solid var(--p-line); background: var(--p-card); color: var(--p-text); }
-.stats .notices-other:hover { border-color: var(--p-gold); color: var(--p-gold); }
+.stats .notices-other:hover { border-color: var(--p-accent); color: var(--p-accent); }
 /* Apagado con colores, no con opacity: el texto tiene que seguir leyéndose. */
-.stats .notices-go:disabled { border-color: var(--p-line); background: var(--p-card); color: var(--p-text3); cursor: default; }
+.stats .notices-go:disabled { border-color: var(--p-line); background: var(--p-rail); color: var(--p-text2); cursor: default; }
 .stats .notices-other:disabled { color: var(--p-text3); cursor: default; }
 .stats .notices-go:focus-visible,
-.stats .notices-other:focus-visible { outline: 2px solid var(--p-gold); outline-offset: 2px; }
+.stats .notices-other:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
 
-.stats .notices-result { min-height: 0; color: var(--p-gold); font-size: 14px; font-weight: 600; }
+.stats .notices-result { min-height: 0; color: var(--p-accent); font-size: 14px; font-weight: 600; }
 .stats .notices-result:empty { display: none; }
 .stats .notices-error { color: var(--p-bad); font-size: 14px; font-weight: 600; }
 
