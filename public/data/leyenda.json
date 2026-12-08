@@ -17,6 +17,7 @@
     "'COMUN' (com) ES UN ACABADO MAS, y solo esta donde el dato dice que esta. En las Expansiones 2 y 3, 5 y 6 NINGUNA carta con acabado tiene version comun, y la guia del tracker lo dice con todas las letras: 'Las cartas metalizadas NO poseen su variante comun'. En el Mazo inicial si: las 40 cartas con acabado existen tambien en comun y en glitter. Una carta que no esta en ningun grupo no abre dialogo y se marca en el casillero base, que es la comun.",
     "1078 cartas numeradas, corrida exacta del 1 al 1078. Los rangos salen del DORSO DE LOS SOBRES, y el tracker los confirma: cada caja suya declara las dos numeraciones, por ejemplo '402 - 543' con secundario '385 - 550', '544 - 679' con '551 - 726' y '680 - 815' con '727 - 902'. La otra numeracion, la de 7 series del checklist de la caja, es la agrupacion vieja de Cromeros: los numeros son los mismos, cambia donde se corta.",
     "Las cartas F son EXACTAMENTE F504 a F513, diez, y se llaman 'Eslabon Perdido'. Lo dicen tres fuentes: el dato del tracker, su guia y el dorso del sobre rojo. La planilla de GLITTERS que parecia llegar hasta F515 estaba mal leida. Hasta el 2026-10-05 el tracker las tenia sin acabados enumerados; desde su APK 7.3 las diez salen en Comun, Glitter y Glitter circulos, y asi estan aca.",
+    "LAS UNICAS L10 A L18 SON PLATEADAS O DORADAS, igual que las nueve primeras (Angel, 2026-12-08: cometi un error, al final son todas plateadas o doradas). Del 2026-11-13 al 2026-12-08 este catalogo las ofrecio SOLO en Tornasolado. Las 28 marcas que habia en produccion en tornasolado se pasaron a plateado, salvo una que volvio a dorado porque era lo que esa cuenta habia marcado antes del 13/11. Las dieciocho llevan copias: 1500, y Shenron 500 (Angel, 2026-11-13).",
     "Las 9 cartas unicas llevan Plateado y Dorado segun la GUIA del tracker (dice variants: Plateada, Dorada en las nueve). Su dato por carta no enumera acabados, asi que esto es la unica parte del archivo que sale de prosa y no de dato: si aparece que no es asi, se saca una linea.",
     "'condicion': false apaga la pregunta de buen estado / perfecta / para reemplazar. En esta coleccion lo que se pregunta es la variante.",
     "El 'id' va CORTO, de una a tres letras, porque entra en la clave de cada carta y la columna es VARCHAR(40). La clave mas larga que este archivo puede generar es ley-personajes-xxx:1078, 23 caracteres.",
@@ -1145,11 +1146,7 @@
             { "id": "pla", "corto": "PLA", "nombre": "Plateado" },
             { "id": "dor", "corto": "DOR", "nombre": "Dorado" }
           ],
-          "cartas": [1, 2, 3, 4, 5, 6, 7, 8, 9]
-        },
-        {
-          "variantes": [{ "id": "tor", "corto": "TOR", "nombre": "Tornasolado" }],
-          "cartas": [10, 11, 12, 13, 14, 15, 16, 17, 18]
+          "cartas": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
         }
       ]
     }

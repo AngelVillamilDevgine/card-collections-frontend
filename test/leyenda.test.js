@@ -209,10 +209,6 @@ test('ningún grupo ofrece una sola respuesta posible', () => {
      marcan de un toque en el casillero base, que ES la comun. */
   for (const e of rawExpansions) {
     for (const g of e.grupos ?? []) {
-      /* Excepción pedida por Angel (2026-11-13): las únicas L10 a L18 sólo salen Tornasolado, y la
-         marca tiene que caer en la variante y no en la base. Abre un diálogo de una opción: un toque
-         de más, y a cambio la carta se pinta con su acabado. */
-      if (e.id === 'ley-unicas') continue
       assert.ok(g.variantes.length > 1,
         `${e.id}: un grupo con una sola variante (${g.variantes.map((v) => v.nombre)}) abre un dialogo de una opcion`)
       assert.ok(!(g.variantes.length === 1 && g.variantes[0].id === 'com'),
@@ -512,11 +508,15 @@ test('las dieciocho únicas tienen nombre, y la tirada donde se conoce', () => {
   assert.equal(u.detalle[9].copias, 500, 'Shenron es la única de 500; las otras ocho son de 1500')
   assert.equal(new Set(u.cardNumbers.map((n) => u.detalle[n].nombre)).size, 18, 'no hay dos con el mismo nombre')
   assert.equal(u.detalle[18].nombre, 'Porunga')
-  /* Plata y dorado en las nueve primeras; de L10 a L18 sólo Tornasolado (Angel, 2026-11-13). */
-  assert.deepEqual(offeredVariantNames(rawExpansion('ley-unicas'), 9).sort(), ['Dorado', 'Plateado'])
-  for (let n = 10; n <= 18; n++) {
-    assert.deepEqual(offeredVariantNames(rawExpansion('ley-unicas'), n), ['Tornasolado'], `Leyenda ${n}`)
+  /* PLATA Y DORADO EN LAS DIECIOCHO. De L10 a L18 el catálogo dijo «sólo Tornasolado» del
+     2026-11-13 al 2026-12-08, por un dato equivocado que corrigió el propio Angel: «cometí un
+     error, al final son todas plateadas o doradas». Las marcas de producción en tornasolado se
+     pasaron a plateado ese día. */
+  for (let n = 1; n <= 18; n++) {
+    assert.deepEqual(offeredVariantNames(rawExpansion('ley-unicas'), n).sort(), ['Dorado', 'Plateado'], `Leyenda ${n}`)
   }
+  assert.ok(!rawExpansion('ley-unicas').grupos.some((g) => g.variantes.some((v) => v.id === 'tor')),
+    'las únicas no salen en Tornasolado: una marca ahí quedaría con un casillero que nadie ofrece')
 })
 
 test('si una expansión trae detalle, lo trae para TODAS sus cartas', () => {
