@@ -166,3 +166,45 @@ test('en dashboard.css los colores viven en los dos bloques de variables, y los 
   const loose = rest.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) ?? []
   assert.deepEqual(loose, [], `colores escritos a mano fuera de las variables: ${loose.join(' · ')}`)
 })
+
+/* EL SELECTOR DE ÁLBUM ESTÁ DOS VECES EN EL DOM Y SE VE UNO (2026-12-09). De escritorio para
+   arriba va en la barra de arriba, donde estaba el logo; debajo, en el encabezado. No hay un
+   `if` sobre el ancho: App.jsx lo dibuja en los dos lugares y la hoja enciende uno. Lo que lo
+   rompe sin avisar es que los cortes se separen —se verían los dos, o ninguno—, y son cuatro
+   reglas en tres bloques: la que lo muestra en la barra y la que lo esconde en el encabezado,
+   el corte de la barra lateral (es cuando hay barra lateral que el logo deja la de arriba), y
+   el de las páginas enteras, que debajo de ese ancho no llevan lo de la cuenta. */
+function mediaBlocks(css) {
+  const out = []
+  const clean = withoutComments(css)
+  for (const m of clean.matchAll(/@media\s*([^{]+)\{/g)) {
+    let depth = 1, i = m.index + m[0].length
+    for (; i < clean.length && depth > 0; i++) depth += clean[i] === '{' ? 1 : clean[i] === '}' ? -1 : 0
+    out.push({ query: m[1].trim(), body: clean.slice(m.index + m[0].length, i - 1) })
+  }
+  return out
+}
+const ruleIn = (body, selector) => declarations(body, selector).join(';')
+
+test('el selector de álbum se dibuja dos veces y la hoja enciende uno solo, con un mismo corte', () => {
+  assert.equal(read('App.jsx').match(/\{albumSwitch\}/g)?.length, 2, 'App.jsx tiene que dibujar el selector en dos lugares: la barra y el encabezado')
+  assert.match(read('TopBar.jsx'), /className="topbar-middle"/, 'la barra de arriba ya no tiene el lugar del selector')
+
+  const css = read('styles.css')
+  const blocks = mediaBlocks(css)
+  const outside = blocks.reduce((rest, b) => rest.replace(b.body, ''), withoutComments(css))
+  assert.match(ruleIn(outside, '.topbar-middle'), /display:\s*none/, 'fuera de escritorio el selector de la barra tiene que estar apagado')
+
+  const desktop = blocks.filter((b) => /\.topbar-home \.topbar-middle\s*\{/.test(b.body))
+  assert.equal(desktop.length, 1, 'el selector de la barra se enciende en UN solo bloque')
+  assert.match(ruleIn(desktop[0].body, '.topbar-home .topbar-middle'), /display:\s*(?!none)\w/, 'ese bloque lo tiene que mostrar')
+  assert.match(ruleIn(desktop[0].body, '.masthead .mark'), /display:\s*none/, 'y en el MISMO bloque se esconde el del encabezado: si no, se ven los dos')
+
+  const minWidth = (b) => Number(b.query.match(/^\(min-width:\s*(\d+)px\)$/)?.[1])
+  const cut = minWidth(desktop[0])
+  assert.ok(cut > 0, `el bloque del selector tiene que ser un (min-width), y es «${desktop[0].query}»`)
+  const sidebar = blocks.find((b) => /\.menu-button\s*\{\s*display:\s*none/.test(b.body))
+  assert.equal(minWidth(sidebar), cut, 'el corte del selector es el de la barra lateral: el logo deja la barra de arriba cuando la lateral lo muestra')
+  const pages = blocks.find((b) => /\.full-page \.topbar-account\s*\{\s*display:\s*none/.test(b.body))
+  assert.equal(pages?.query, `(max-width: ${cut - 1}px)`, 'las páginas enteras dejan de llevar lo de la cuenta justo debajo de ese corte')
+})

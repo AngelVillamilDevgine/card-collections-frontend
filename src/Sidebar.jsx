@@ -2,16 +2,31 @@ import { useEffect, useRef } from 'react'
 import { trapFocus, useCloseOnEscape } from './dialog'
 import { MarketIcon } from './MarketIcon'
 
-/* LA BARRA LATERAL de la cuenta: «Mi perfil», «Panel» (sólo el admin) y «Colecciones».
+/* LA BARRA LATERAL ES LA NAVEGACIÓN: «Inicio», «Mercado», «Panel» (sólo el admin) y, aparte,
+ * «Colecciones».
  *
  * De escritorio para arriba (1024 px) está siempre a la vista, a la izquierda. Abajo de eso
- * es un cajón que abre el botón del encabezado, y se cierra con Escape, con Atrás, tocando
- * el telón o eligiendo algo. El visual sale de UKO: fondo blanco, secciones en versalitas,
- * ítems redondeados con ícono y el activo como píldora teñida.
+ * es un cajón que abre el botón de la barra de arriba, y se cierra con Escape, con Atrás,
+ * tocando el telón o eligiendo algo. El visual sale de UKO: fondo blanco, el logo arriba,
+ * secciones en versalitas, ítems redondeados con ícono y el activo como píldora teñida.
+ *
+ * LO DE LA CUENTA NO VA ACÁ desde el 2026-12-09. Angel: «la navbar superior está muy diferente
+ * al UKO, ahí se podía cambiar claro oscuro, había un coso a la derecha de perfil con el botón
+ * de cerrar sesión (…) y encima en la navbar principal no tiene el Inicio, o sea que es
+ * difícil volver al anotador». «Mi perfil», «Cerrar sesión» y el tema se mudaron a la barra
+ * de arriba (`AccountActions`), que es donde están en esa plantilla; tenerlos en los dos
+ * lados era decir todo dos veces en la misma pantalla. Y entró «Inicio»: con el Mercado o el
+ * Panel abiertos, la única vuelta a las cartas era el «Volver» de cada pantalla.
  *
  * «Colecciones» abre el diálogo que elige cuáles se ven en el selector. */
 
 const ICONS = {
+  home: (
+    <>
+      <path d="M3.5 11.5L12 4l8.5 7.5" />
+      <path d="M5.5 10v9.5h13V10" />
+    </>
+  ),
   profile: (
     <>
       <circle cx="12" cy="8" r="4" />
@@ -48,7 +63,8 @@ const ICONS = {
   ),
 }
 
-function Icon({ name }) {
+/* Los comparte la barra de arriba (`AccountActions`): el mismo dibujo en los dos lados. */
+export function Icon({ name }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -64,7 +80,7 @@ export const marketLabel = (enabled, pending = 0) =>
     : pending > 0 ? `Mercado, en beta. ${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión`
       : 'Mercado, en beta'
 
-export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, panelActive, panelAlert, panelLabel, onProfile, onPanel, onCollections, onLogout, loggingOut, marketEnabled, marketActive, marketPending = 0, onMarket, theme = 'light', onToggleTheme }) {
+export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, homeActive, onHome, panelActive, panelAlert, panelLabel, onPanel, onCollections, marketEnabled, marketActive, marketPending = 0, onMarket }) {
   const box = useRef(null)
   useCloseOnEscape(() => { if (open) onClose() })
   // En el cajón (teléfono) el foco queda adentro mientras está abierto; en escritorio `open` nunca se prende.
@@ -73,9 +89,12 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
   return (
     <>
       <div className={`sidebar-scrim${open ? ' open' : ''}`} onClick={onClose} aria-hidden="true" />
-      <nav className={`sidebar${open ? ' open' : ''}`} aria-label="Menú de la cuenta" ref={box}>
+      <nav className={`sidebar${open ? ' open' : ''}`} aria-label="Menú principal" ref={box}>
+        {/* EL LOGO VA ACÁ, como en UKO: de escritorio para arriba la barra de arriba ya no lo
+            lleva (ahí va el selector de álbum), y en el cajón es la misma pieza. Decorativo:
+            el nombre de la página lo dice el `h1` de la barra de arriba. */}
         <div className="sidebar-brand">
-          <img src="./icono-192.png" alt="" width="36" height="36" />
+          <img src="./logo.png" alt="" width="660" height="168" />
           <button type="button" className="sidebar-close" aria-label="Cerrar el menú" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
@@ -84,12 +103,20 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
           </button>
         </div>
 
-        {/* EL MERCADO. Abierto a todos desde el 2026-12-02, con la etiqueta «Beta». Al admin, si
-            hay publicaciones esperando su revisión, la etiqueta pasa a ser ese NÚMERO: es lo
-            que le avisa sin tener que entrar a mirar. Si el servidor no manda `market` —así
-            estuvo mientras se construía— el botón queda apagado con «Pronto». Va arriba y
-            aparte de «Cuenta»: no es de la cuenta. */}
         <ul className="sidebar-list">
+          {/* «INICIO» son las cartas: lo que hay cuando no está abierto ni el Mercado ni el Panel. */}
+          <li>
+            <button type="button"
+                    className={`sidebar-item${homeActive ? ' active' : ''}`}
+                    aria-current={homeActive ? 'page' : undefined}
+                    onClick={onHome}>
+              <Icon name="home" /><span>Inicio</span>
+            </button>
+          </li>
+          {/* EL MERCADO. Abierto a todos desde el 2026-12-02, con la etiqueta «Beta». Al admin, si
+              hay publicaciones esperando su revisión, la etiqueta pasa a ser ese NÚMERO: es lo
+              que le avisa sin tener que entrar a mirar. Si el servidor no manda `market` —así
+              estuvo mientras se construía— el botón queda apagado con «Pronto». */}
           <li>
             <button type="button"
                     className={`sidebar-item${marketActive ? ' active' : ''}`}
@@ -102,15 +129,6 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
                   : <em className="sidebar-soon sidebar-beta">Beta</em>}
             </button>
           </li>
-        </ul>
-
-        <p className="sidebar-label">Cuenta</p>
-        <ul className="sidebar-list">
-          <li>
-            <button type="button" className="sidebar-item" onClick={onProfile}>
-              <Icon name="profile" /><span>Mi perfil</span>
-            </button>
-          </li>
           {isAdmin && (
             <li>
               <button type="button"
@@ -121,30 +139,17 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
               </button>
             </li>
           )}
+        </ul>
+
+        {/* Aparte de las pantallas: no lleva a ningún lado, abre el diálogo que elige cuáles
+            colecciones se ven en el selector. */}
+        <p className="sidebar-label">Ajustes</p>
+        <ul className="sidebar-list">
           <li>
             <button type="button" className="sidebar-item" onClick={onCollections}>
               <Icon name="collections" /><span>Colecciones</span>
             </button>
           </li>
-          {/* EL TEMA (2026-12-03): un interruptor de verdad (`role="switch"`), no un ítem que
-              navega. Va en el menú, como en la plantilla UKO, y NO cierra el cajón: se ve el
-              cambio en el momento y se puede volver atrás sin abrirlo de nuevo. */}
-          {onToggleTheme && (
-            <li>
-              <button type="button" className="sidebar-item sidebar-theme" role="switch"
-                      aria-checked={theme === 'dark'} onClick={onToggleTheme}>
-                <Icon name={theme === 'dark' ? 'moon' : 'sun'} /><span>Tema oscuro</span>
-                <i className="sidebar-switch" aria-hidden="true" />
-              </button>
-            </li>
-          )}
-          {onLogout && (
-            <li>
-              <button type="button" className="sidebar-item" onClick={onLogout} disabled={loggingOut}>
-                <Icon name="logout" /><span>{loggingOut ? 'Saliendo…' : 'Cerrar sesión'}</span>
-              </button>
-            </li>
-          )}
         </ul>
 
         <div className="sidebar-user">

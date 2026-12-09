@@ -67,6 +67,7 @@ import {
 import NoticeDialog from './Notice'
 import { MarketIcon } from './MarketIcon'
 import TopBar from './TopBar'
+import AccountActions from './AccountActions'
 
 /* Los tres listados que un coleccionista realmente necesita: qué buscar,
    qué puede cambiar y qué le conviene reemplazar. */
@@ -1120,6 +1121,18 @@ export default function App() {
   const openMarket = () => {
     history.pushState({ dbzPanel: true }, '', hrefFor(PANEL_HASH.market))
     setPanelView('market')
+  }
+  /* «INICIO», desde la barra lateral: a las cartas, estés donde estés (2026-12-09). EMPUJA una
+     entrada y no hace `back()` como «Volver», y la diferencia es a propósito: «Volver»
+     deshace UN paso (de una publicación al Mercado, del Mercado a las cartas), y esto es ir a
+     otra sección, igual que tocar «Mercado» estando en el Panel. Desde una publicación un
+     `back()` dejaría en el feed; empujando, Atrás vuelve a donde se estaba, que es lo que
+     hace un enlace de navegación en cualquier sitio. La entrada no lleva la marca
+     `dbzPanel`: no es una pantalla de las que se cierran. */
+  const goHome = () => {
+    if (panelView === null) return
+    history.pushState(null, '', hrefFor(''))
+    setPanelView(null)
   }
   /* Entrar a una vista de adentro EMPUJA, igual que abrir el panel: así Atrás vuelve a
      los números y recién el siguiente cierra el panel, que es lo que espera cualquiera
@@ -2359,6 +2372,68 @@ export default function App() {
 
   const pct = (n) => (n / summary.total) * 100
 
+  /* LO DE LA CUENTA, para la barra de arriba de las tres pantallas: el tema y el menú con
+     «Mi perfil» y «Cerrar sesión» (ver `AccountActions`). */
+  const accountActions = (
+    <AccountActions username={account.username} theme={theme} onToggleTheme={toggleTheme}
+                    onProfile={() => setProfileOpen(true)} onLogout={handleLogout} loggingOut={loggingOut} />
+  )
+
+  /* EL SELECTOR DE ÁLBUM SE DIBUJA EN DOS LUGARES y el CSS enciende uno (2026-12-09): de
+     escritorio para arriba va en la barra de arriba, donde estaba el logo —que ahí vive en la
+     barra lateral—, y debajo de 1024 px sigue en el encabezado, sobre el avance. Es el mismo
+     recurso de los rótulos de los filtros: los dos están en el DOM y no hay un `if` sobre
+     el ancho de la pantalla. No guarda estado propio —todo sale de lo que recibe—, así que
+     dibujarlo dos veces no puede desincronizarlo; el que no se ve va con `display: none` y
+     un lector de pantalla encuentra uno solo.
+     OJO EN UN ARNÉS: `document.querySelector('.album-switch')` devuelve el PRIMERO, que es
+     el de la barra y en un teléfono mide cero. Hay que buscar el que se ve. */
+  const albumSwitch = availableCollections.length > 1 && (
+    /* Las dos variables que ubican la pastilla que se desliza: cuántos
+       segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
+       que una tercera colección no pida tocar la hoja — ver `.album-switch`. */
+    <div className={`album-switch${availableCollections.length > 3 ? ' many' : ''}`} role="group" aria-label="Qué colección estoy mirando"
+         style={{
+           '--album-count': availableCollections.length,
+           '--album-index': Math.max(0, availableCollections.findIndex((c) => c.id === shownCollectionId)),
+         }}>
+      {availableCollections.map((c) => {
+        const tally = albumTallies[c.id]
+        const active = c.id === shownCollectionId
+        return (
+          <button
+            key={c.id}
+            type="button"
+            className={`album-pill${active ? ' active' : ''}`}
+            aria-pressed={active}
+            onClick={() => pickCollection(c.id)}
+          >
+            {/* Los dos rótulos van siempre y el CSS enciende el que entra, igual que en
+                los filtros: con cuatro píldoras en un teléfono va el corto. El que no
+                se ve va con `display: none`, así que el lector lee uno solo. */}
+            <span className="album-name">
+              <span className="album-long">{c.name}</span>
+              <span className="album-short">{c.shortName ?? c.name}</span>
+            </span>
+            {tally && (
+              /* LO QUE FALTA, no lo que tenés, y es para no decir dos veces lo
+                 mismo: el avance grande de acá al lado ya dice «0 de 1936
+                 cartas», así que repetirlo en la píldora era ruido. El
+                 complemento es dato nuevo en las dos —también en la que no
+                 estás mirando, que es de lo que se trata— y es la pregunta que
+                 se hace el que colecciona. */
+              <span className="album-tally">
+                {tally.owned >= tally.total
+                  ? '¡completa!'
+                  : `faltan ${(tally.total - tally.owned).toLocaleString('es-AR')}`}
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   return (
     <>
       {/* Antes de todo: entre el encabezado y la primera carta hay un logo, el progreso
@@ -2376,12 +2451,14 @@ export default function App() {
         panelActive={dashboardOpen}
         panelAlert={staleItems.length > 0}
         panelLabel={staleItems.length ? `Panel · revisá ${staleText(staleItems)}` : 'Panel'}
-        onProfile={() => { setMenuOpen(false); setProfileOpen(true) }}
+        homeActive={!dashboardOpen && !marketOpen}
+        onHome={() => {
+          /* En el cajón (debajo de 1024 px) «Inicio» es cerrar el cajón: sólo se abre desde
+             las cartas. De escritorio para arriba no hay cajón y lleva a las cartas. */
+          if (menuOpen) setMenuOpen(false)
+          else goHome()
+        }}
         onCollections={() => { setMenuOpen(false); setCollectionsOpen(true) }}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onLogout={() => { setMenuOpen(false); handleLogout() }}
-        loggingOut={loggingOut}
         onPanel={() => {
           /* Ya abierto no se empuja otra entrada: desde que el panel deja la barra lateral a
              la vista se puede tocar «Panel» estando adentro, y un segundo `#panel` dejaría un
@@ -2414,20 +2491,25 @@ export default function App() {
       {/* Header, barra y footer van fuera de la columna de las cartas: así el fondo
           de cada franja llega de lado a lado y lo de adentro sigue alineado. */}
       {/* LA BARRA DE ARRIBA, la misma de toda la app (`TopBar`). En el inicio el título es el
-          LOGO —el oficial, nunca un texto en su lugar— y a la derecha va el botón que abre el
-          menú, que de 1024 px para arriba no se dibuja porque la barra lateral está siempre.
-          Antes el logo y ese botón eran parte del encabezado de abajo: en el teléfono
-          compartían un renglón de su grilla, y entre 640 y 1024 px el botón flotaba solo en
-          un renglón propio, arriba del logo. */}
-      <TopBar width={1120} gutter={24} title={<img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" />}>
-        <button type="button" className="menu-button" aria-label="Abrir el menú"
-                aria-expanded={menuOpen} ref={menuButtonRef} onClick={() => setMenuOpen(true)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-        </button>
-      </TopBar>
+          LOGO —el oficial, nunca un texto en su lugar—, a su izquierda va el botón que abre el
+          menú y a la derecha, el tema y la cuenta.
+          DE 1024 PX PARA ARRIBA CAMBIA (2026-12-09): el menú no se dibuja porque la barra
+          lateral está siempre, el logo vive en esa barra lateral —acá el `h1` queda sólo
+          para el lector de pantalla— y en su lugar va el selector de álbum. Era la primera de
+          las tres franjas blancas apiladas que Angel mandó resolver («el quilombo de la triple
+          barra superior en desktop»): una franja entera para un logo. */}
+      <TopBar width={1120} gutter={24} home
+              title={<img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" />}
+              middle={albumSwitch} account={accountActions}
+              start={
+                <button type="button" className="menu-button" aria-label="Abrir el menú"
+                        aria-expanded={menuOpen} ref={menuButtonRef} onClick={() => setMenuOpen(true)}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                  </svg>
+                </button>
+              } />
 
       {/* Ya no es un `<header>`: el de la página es la barra de arriba. Esto es lo que va
           debajo —qué álbum estoy mirando y cuánto llevo—. */}
@@ -2456,51 +2538,7 @@ export default function App() {
                 Y CADA UNA DICE CÓMO VAS, que es lo que hace que el selector sirva y no
                 sólo se vea mejor: con dos álbumes de 1936 y 1097 huecos, «cómo voy en el
                 otro» era una pregunta que obligaba a cambiar de álbum para contestarla. */}
-            {availableCollections.length > 1 && (
-              /* Las dos variables que ubican la pastilla que se desliza: cuántos
-                 segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
-                 que una tercera colección no pida tocar la hoja — ver `.album-switch`. */
-              <div className={`album-switch${availableCollections.length > 3 ? ' many' : ''}`} role="group" aria-label="Qué colección estoy mirando"
-                   style={{
-                     '--album-count': availableCollections.length,
-                     '--album-index': Math.max(0, availableCollections.findIndex((c) => c.id === shownCollectionId)),
-                   }}>
-                {availableCollections.map((c) => {
-                  const tally = albumTallies[c.id]
-                  const active = c.id === shownCollectionId
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`album-pill${active ? ' active' : ''}`}
-                      aria-pressed={active}
-                      onClick={() => pickCollection(c.id)}
-                    >
-                      {/* Los dos rótulos van siempre y el CSS enciende el que entra, igual que en
-                          los filtros: con cuatro píldoras en un teléfono va el corto. El que no
-                          se ve va con `display: none`, así que el lector lee uno solo. */}
-                      <span className="album-name">
-                        <span className="album-long">{c.name}</span>
-                        <span className="album-short">{c.shortName ?? c.name}</span>
-                      </span>
-                      {tally && (
-                        /* LO QUE FALTA, no lo que tenés, y es para no decir dos veces lo
-                           mismo: el avance grande de acá al lado ya dice «0 de 1936
-                           cartas», así que repetirlo en la píldora era ruido. El
-                           complemento es dato nuevo en las dos —también en la que no
-                           estás mirando, que es de lo que se trata— y es la pregunta que
-                           se hace el que colecciona. */
-                        <span className="album-tally">
-                          {tally.owned >= tally.total
-                            ? '¡completa!'
-                            : `faltan ${(tally.total - tally.owned).toLocaleString('es-AR')}`}
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
+            {albumSwitch}
           </div>
           {/* La columna derecha es el avance y nada más. Fue también el lugar de los botones de
               la cuenta («Panel», «Mi perfil» y después el del menú): los dos primeros se
@@ -2515,27 +2553,32 @@ export default function App() {
                   El porcentaje se va al EXTREMO DERECHO, alineado con el final de la
                   barra que tiene abajo: así deja de ser un cuarto dato suelto y pasa a
                   decir cuánto de esa barra está lleno. */}
-              <div className="tally">
-                <span className="large">{summary.owned}</span>
-                {/* El porcentaje sale de los mismos dos números que están al lado, así que
-                    no puede contradecirlos — y vale igual en los dos álbumes porque los dos
-                    cuentan huecos. Ver `albumPercent`. */}
-                <span className="of">de {summary.total} cartas</span>
-                <span className="pct">{albumPercent(summary.owned, summary.total)}%</span>
-              </div>
-              {/* Con condición, los tres tramos. Sin condición —Leyenda— uno solo y
-                  neutro: `conditionCounts[condition ?? 'bien']++` mete TODO en `bien`, así que las tres
-                  franjas pintarían «buen estado» sobre un álbum que no tiene estado. */}
-              <div className="bar">
-                {album?.condicion ? (
-                  <>
-                    <span className="s-good" style={{ width: `${pct(summary.bien)}%` }} />
-                    <span className="s-perfect" style={{ width: `${pct(summary.perfecta)}%` }} />
-                    <span className="s-replace" style={{ width: `${pct(summary.reemplazar)}%` }} />
-                  </>
-                ) : (
-                  <span className="s-only" style={{ width: `${pct(summary.owned)}%` }} />
-                )}
+              {/* El número y su barra van juntos en un envoltorio: de escritorio para arriba el
+                  avance es UN renglón —esto a la izquierda, lo demás a la derecha— y sin
+                  envoltorio no hay cómo apilar estas dos cosas adentro de esa fila. */}
+              <div className="progress-meter">
+                <div className="tally">
+                  <span className="large">{summary.owned}</span>
+                  {/* El porcentaje sale de los mismos dos números que están al lado, así que
+                      no puede contradecirlos — y vale igual en los dos álbumes porque los dos
+                      cuentan huecos. Ver `albumPercent`. */}
+                  <span className="of">de {summary.total} cartas</span>
+                  <span className="pct">{albumPercent(summary.owned, summary.total)}%</span>
+                </div>
+                {/* Con condición, los tres tramos. Sin condición —Leyenda— uno solo y
+                    neutro: `conditionCounts[condition ?? 'bien']++` mete TODO en `bien`, así que las tres
+                    franjas pintarían «buen estado» sobre un álbum que no tiene estado. */}
+                <div className="bar">
+                  {album?.condicion ? (
+                    <>
+                      <span className="s-good" style={{ width: `${pct(summary.bien)}%` }} />
+                      <span className="s-perfect" style={{ width: `${pct(summary.perfecta)}%` }} />
+                      <span className="s-replace" style={{ width: `${pct(summary.reemplazar)}%` }} />
+                    </>
+                  ) : (
+                    <span className="s-only" style={{ width: `${pct(summary.owned)}%` }} />
+                  )}
+                </div>
               </div>
               {/* ACÁ VIVÍA TAMBIÉN «N repetidas» Y SE FUE el 2026-10-19 — Angel: «sacá
                   ese indicador de repetidas, no tiene sentido». El filtro «Repetidas» de
@@ -2966,14 +3009,14 @@ export default function App() {
           <Suspense fallback={
             <div className="panel-page full-page">
               <TopBar onBack={panelView === 'users' ? backToPanelNumbers : closeDashboard} width={760} gutter={16} holo
-                      title={panelView === 'users' ? 'Usuarios' : 'Los números'} />
+                      title={panelView === 'users' ? 'Usuarios' : 'Los números'} account={accountActions} />
               <div className="panel-body stats"><p className="nothing">Buscando…</p></div>
             </div>
           }>
             <Dashboard onClose={closeDashboard} onSessionExpired={handleSessionExpired}
                           collections={dashboardCollections}
                           view={panelView} onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers}
-                          covered={isDialogOpen} />
+                          covered={isDialogOpen} topbarAccount={accountActions} />
           </Suspense>
           </ErrorBoundary>
         )}
@@ -3150,7 +3193,8 @@ export default function App() {
             <Market onClose={closeDashboard} collections={loadedCollections} catalogs={catalogs}
                     admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
-                    onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))} />
+                    onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
+                    topbarAccount={accountActions} />
           </Suspense>
         </ErrorBoundary>
       )}

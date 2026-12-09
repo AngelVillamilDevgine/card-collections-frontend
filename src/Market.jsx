@@ -393,7 +393,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
-  onEditProfile, onSessionExpired, onPending, guest = false, onLogin,
+  onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount,
 }) {
   const page = useRef(null)
   const title = useRef(null)
@@ -623,10 +623,12 @@ export default function Market({
           feed; si no entra al lado, baja debajo del título en vez de empujar nada.
           SIN SESIÓN el feed no lleva «Volver» —no hay app debajo a la que volver— y a la
           derecha, en las dos vistas, va «Entrar» en lugar de «Crear publicación».
-          EN EL CATÁLOGO DE UN VENDEDOR «Volver» lleva al Mercado entero, con o sin sesión. */}
+          EN EL CATÁLOGO DE UN VENDEDOR «Volver» lleva al Mercado entero, con o sin sesión.
+          `account` es lo de la cuenta —el tema y el menú con «Cerrar sesión»—, que arma la app
+          y es lo mismo en todas las barras; sin sesión no viene. */}
       <TopBar onBack={view !== 'feed' || sellerMode ? back : guest ? undefined : onClose} titleRef={title} width={920} gutter={16}
               title={view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
-              tag={view === 'feed' ? 'Beta' : null}>
+              tag={view === 'feed' ? 'Beta' : null} account={guest ? null : topbarAccount}>
         {guest && (
           <button className={`market-create market-enter${view === 'detail' ? ' market-enter-detail' : ''}`}
                   onClick={() => onLogin(false)}>Entrar</button>

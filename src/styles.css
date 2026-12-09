@@ -1598,8 +1598,11 @@ button { cursor: pointer; }
 .topbar-title:focus { outline: none; }
 .topbar-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* En el inicio el título es el LOGO. 44 px de alto —173 de ancho— con margen negativo para
-   que no agrande la barra: es lo más grande que entra sin que el inicio mida más que el resto. */
-.topbar-title img { display: block; width: auto; height: 44px; margin: -2px 0; }
+   que no agrande la barra: es lo más grande que entra sin que el inicio mida más que el resto.
+   Y CEDE SI NO ENTRA (`max-width`), sin perder la proporción: desde que a su derecha van el
+   tema y la cuenta, y a su izquierda el menú, a 320 px le quedan unos 146 de los 173. Un
+   tope y no un escalón por ancho: así no hay un número que perseguir. */
+.topbar-title img { display: block; width: auto; height: auto; max-width: 100%; max-height: 44px; margin: -2px 0; }
 .topbar-back {
   display: inline-flex;
   align-items: center;
@@ -1635,7 +1638,118 @@ button { cursor: pointer; }
   letter-spacing: .06em;
   line-height: 1.25;
 }
-.topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+/* `margin-left: auto` y el alto mínimo: en el inicio de escritorio el título no ocupa lugar
+   (ver `.topbar-home`), y si además hay una sola colección a la vista tampoco hay selector;
+   lo de la derecha tiene que seguir a la derecha y la barra, medir lo mismo que las demás. */
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; min-height: 40px; margin-left: auto; }
+
+/* LO DE LA CUENTA, AL FINAL DE LA BARRA (`AccountActions.jsx`, 2026-12-09): el botón del tema
+   y el círculo de la cuenta, que despliega «Mi perfil» y «Cerrar sesión». Angel, comparando
+   con UKO: «ahí se podía cambiar claro oscuro, había un coso a la derecha de perfil con el
+   botón de cerrar sesión». Hasta ese día vivían en la barra lateral.
+   Los dos botones son el círculo de 34 px del botón del menú, con 44 de blanco de toque. */
+.topbar-account { display: flex; align-items: center; gap: 8px; }
+.topbar-icon,
+.account-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  background: none;
+  color: var(--ink2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.topbar-icon::after,
+.account-button::after { content: ''; position: absolute; inset: -5px; }
+.topbar-icon svg { width: 18px; height: 18px; }
+@media (hover: hover) {
+  .topbar-icon:hover,
+  .account-button:hover { border-color: var(--accent); color: var(--accent); }
+}
+.topbar-icon:focus-visible,
+.account-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* El círculo de la cuenta lleva la inicial sobre el papel, igual que el de la barra lateral. */
+.account-button { background: var(--paper); font-size: 13px; font-weight: 700; }
+.account-button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.account-menu { display: flex; }
+/* EL DESPLEGABLE. `position: fixed` con las coordenadas que le pone el componente: adentro de
+   una página entera la barra lleva `overflow: hidden` y uno absoluto quedaría recortado.
+   Por encima de la barra pegajosa (5) y de la lateral (10), debajo de los diálogos (20). */
+.account-popover {
+  position: fixed;
+  z-index: 15;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 14px 34px rgba(32, 29, 26, .2);
+  color: var(--ink);
+}
+.account-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 8px 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.account-popover .account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.account-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.account-item svg { flex: none; }
+@media (hover: hover) {
+  .account-item:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+}
+.account-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.account-item:disabled { color: var(--ink3); cursor: default; }
+/* EN EL MERCADO Y EL PANEL, DEBAJO DE 1024 PX, LO DE LA CUENTA NO VA: ahí esas pantallas
+   tapan todo y su barra lleva «Volver», el título y su botón, que a 320 px ya ocupan el
+   renglón entero. Se llega volviendo al inicio, que es un toque. */
+@media (max-width: 1023px) {
+  .full-page .topbar-account { display: none; }
+}
+
+/* EL MEDIO DE LA BARRA: en el inicio, el selector de álbum, y sólo de escritorio para arriba
+   (ver el bloque «EL INICIO EN ESCRITORIO», más abajo). */
+.topbar-middle { display: none; }
 /* LA CINTA DE COLORES de la landing por borde: es la firma del Panel, que es la única pantalla
    en la noche. La barra sigue siendo la blanca de toda la app; lo que cambia es su borde.
    Va como FONDO de la barra y no como un `::after` absoluto: un absoluto se mide contra la caja
@@ -2512,8 +2626,10 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.sidebar-brand { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 20px; }
-.sidebar-brand img { display: block; border-radius: 9px; }
+.sidebar-brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 8px 20px; }
+/* El logo oficial, 40 px de alto (157 de ancho): entra en los 204 que deja la barra, y en el
+   cajón, al lado del botón de cerrar. */
+.sidebar-brand img { display: block; width: auto; height: 40px; min-width: 0; }
 .sidebar-close {
   display: none;
   place-items: center;
@@ -2527,7 +2643,9 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
   cursor: pointer;
 }
 .sidebar-label {
-  margin: 6px 12px 8px;
+  /* Aire arriba: desde que las pantallas van primero, el rótulo siempre viene después de una
+     lista, y pegado a ella se leía como un ítem más. */
+  margin: 18px 12px 8px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .08em;
@@ -2640,6 +2758,52 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .sidebar-scrim { transition: none; }
+}
+
+/* EL INICIO EN ESCRITORIO: DOS FRANJAS Y NO TRES (2026-12-09). Angel: «estaría bueno resolver
+   el quilombo de la triple barra superior en desktop, resolver el diseño de eso». Eran tres
+   franjas blancas apiladas, cada una con su raya: una entera para el logo —con la derecha
+   vacía, porque el botón del menú no se dibuja acá—, otra con el selector de álbum y el
+   avance, y la de los filtros. 270 px antes de la primera carta.
+
+   Lo que quedó, de 1024 px para arriba:
+   · LA BARRA DE ARRIBA lleva el selector de álbum donde estaba el logo, y a la derecha el
+     tema y la cuenta. El logo vive en la barra lateral, como en UKO. El `h1` sigue estando
+     para el lector de pantalla (recortado, no `display: none`).
+   · EL ENCABEZADO Y LOS FILTROS SON UNA SOLA FRANJA: el encabezado pierde su raya de abajo y
+     queda como el primer renglón de la misma caja blanca —el avance a la izquierda, «te falta
+     N» y los botones a la derecha— con los filtros debajo. Lo que queda pegado al scrollear
+     siguen siendo sólo los filtros.
+   Medido: 186 px en lugar de 270 a 1280 y 1440; a 1024, donde los botones no entran al lado
+   del avance, bajan a un segundo renglón.
+
+   Debajo de 1024 px no cambia nada de esto: no hay barra lateral, el logo sigue en la barra
+   de arriba y el selector, en el encabezado. Por eso el selector está DOS veces en el DOM
+   (ver `albumSwitch` en App.jsx) y acá se enciende uno. */
+@media (min-width: 1024px) {
+  .topbar-home .topbar-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .topbar-home .topbar-middle { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
+  /* El riel mide 48 px y lo que entra en la barra sin agrandarla son 40: el margen negativo
+     es el mismo recurso que ya usa el logo. */
+  .topbar-middle .album-switch { margin: -4px 0; }
+
+  .masthead { padding: 14px 0 4px; border-bottom: 0; }
+  .masthead .mark { display: none; }
+  .masthead .side { flex: 1 1 auto; align-items: stretch; }
+  .masthead .progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+  .masthead .progress-meter { flex: 1 1 300px; min-width: 0; }
+  .masthead .tally { line-height: 1.1; }
+  .masthead .bar { margin-top: 8px; }
+  .masthead .almost { flex: 0 1 290px; width: auto; min-width: 0; margin-top: 0; }
+  .masthead .progress-actions { flex: none; margin-top: 0; }
 }
 
 /* Diálogo «Colecciones»: una fila por colección, con el check a la izquierda. La fila entera es
@@ -2954,31 +3118,8 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
   .to-market b { font-size: 9.5px; }
 }
 
-/* EL INTERRUPTOR DEL TEMA, en la barra lateral (2026-12-03). El riel apagado va en `--ink3` y
-   no en una línea clara: es un control, y su borde tiene que verse (3:1) contra la barra. */
-.sidebar-switch {
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  margin-left: auto;
-  border-radius: 999px;
-  background: var(--ink3);
-  transition: background-color .18s ease;
-}
-.sidebar-switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--white);
-  transition: transform .18s ease;
-}
-.sidebar-theme[aria-checked="true"] .sidebar-switch { background: var(--accent); }
-.sidebar-theme[aria-checked="true"] .sidebar-switch::after { transform: translateX(16px); background: var(--on-accent); }
+/* (El interruptor del tema vivió acá, en la barra lateral, del 2026-12-03 al 2026-12-09: hoy
+   es el botón de la barra de arriba, `.topbar-icon`.) */
 /* Con la planilla abierta en el tema oscuro, el lugar que el documento reserva para su barra de
    scroll quedaba como una franja de noche al costado de una hoja blanca. Es lo mismo que ya se
    hace con las páginas enteras (`html:has(.full-page)`). */

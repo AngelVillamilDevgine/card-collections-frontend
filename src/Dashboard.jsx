@@ -570,7 +570,7 @@ function BarRow({ label, value, max, note, thin }) {
 const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado']]
 const PERIOD_KEY = 'dbz-cromeros-panel-period'
 
-export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers, covered = false }) {
+export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers, covered = false, topbarAccount }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
   /* El período elegido se recuerda en el aparato, como las expansiones plegadas: es una
@@ -676,7 +676,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
           landing por borde. El «Volver» retrocede UN paso: de la lista a los números, y de los
           números a las cartas. Nunca saltea una vista, así que siempre lleva a donde estabas. */}
       <TopBar onBack={isUsers ? onBackToNumbers : onClose} titleRef={titleRef} width={760} gutter={16} holo
-              title={isUsers ? 'Usuarios' : 'Los números'} />
+              title={isUsers ? 'Usuarios' : 'Los números'} account={topbarAccount} />
       {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. */}
       <div className="panel-scroll" ref={pageRef}>
       <div className="panel-body stats">
