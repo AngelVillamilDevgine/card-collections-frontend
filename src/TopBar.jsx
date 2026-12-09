@@ -6,23 +6,29 @@
  * menú flotaba solo en un renglón), el Mercado tenía ésta, y el Panel una propia en otro color
  * que además tapaba la barra lateral. Hoy es UN componente:
  *
- *   [menú] [‹ Volver]  TÍTULO [etiqueta]  [medio]              [acciones] [tema] [cuenta]
+ *   [menú]  TÍTULO [etiqueta]  [medio]                         [acciones] [tema] [cuenta]
  *
- *   · en el inicio, el botón del menú (debajo de 1024 px), el logo y lo de la cuenta; de
- *     escritorio para arriba el logo está en la barra lateral y en su lugar va el selector
- *     de álbum (`middle`);
- *   · en el Mercado, «Volver», el nombre con su «Beta» y «Crear publicación»;
- *   · en el Panel, «Volver» y el nombre, con la cinta de colores de la landing por borde.
+ *   · en el inicio, el logo y lo de la cuenta; de escritorio para arriba el logo está en la
+ *     barra lateral y en su lugar va el selector de álbum (`middle`);
+ *   · en el Mercado, el nombre con su «Beta» y «Crear publicación»;
+ *   · en el Panel, el nombre, con la cinta de colores de la landing por borde.
+ *
+ * LO PRIMERO ES EL BOTÓN DEL MENÚ (`start`), EN LAS TRES, Y NO HAY «VOLVER» (2026-12-09).
+ * Angel: «ese botón de volver que tiene la nav superior es horrible, dejá el botón de mostrar
+ * la navbar siempre». El botón sólo se dibuja debajo de 1024 px: de ahí para arriba la barra
+ * lateral está siempre. A las cartas se vuelve con «Inicio», que está en ese menú; y para salir
+ * de una vista de adentro —una publicación, la lista de cuentas— hay un enlace en el cuerpo de
+ * esa vista (`.back-link`), que dice a dónde lleva.
  *
  * LO DE LA CUENTA (`account`: el tema y el menú con «Mi perfil» y «Cerrar sesión») va al final,
  * en las tres. Angel, el 2026-12-09: «la navbar superior está muy diferente al UKO, ahí se
  * podía cambiar claro oscuro, había un coso a la derecha de perfil con el botón de cerrar
- * sesión; actualmente tiene un botón de volver y el título nomás». En el Mercado y el Panel
- * sólo se ve de escritorio para arriba: debajo, esas dos pantallas tapan todo y en su barra
- * no entra (medido a 320 px: «Volver», el título, «Crear» y dos botones más no caben).
+ * sesión». En el Mercado y el Panel sólo se ve de escritorio para arriba: debajo, esas dos
+ * pantallas tapan todo y en su barra no entra (medido a 320 px: el menú, el título, «Crear» y
+ * dos botones más no caben).
  *
  * LO QUE ESTABA MAL EN ESCRITORIO, y por eso `width` y `gutter`: la barra iba de borde a borde
- * y el contenido de abajo va en una columna centrada, así que en una pantalla ancha «Volver»
+ * y el contenido de abajo va en una columna centrada, así que en una pantalla ancha el título
  * quedaba en una punta, el botón en la otra y nada alineado con nada. El fondo sigue yendo de
  * lado a lado, pero lo de ADENTRO se acomoda a la misma columna que el contenido de esa
  * pantalla: cada una pasa su ancho y su canaleta, que son los de su cuerpo.
@@ -30,20 +36,11 @@
  * Vive en el bundle principal y sus estilos en `styles.css` (`.topbar…`), no en la hoja de
  * ninguna sección: la usan pantallas que viajan aparte, y la cáscara que se muestra mientras
  * una de ésas todavía no llegó tiene que poder dibujarla. */
-export default function TopBar({ onBack, title, tag, titleRef, width = 920, gutter = 16, holo = false, home = false, start, middle, account, children }) {
+export default function TopBar({ title, tag, titleRef, width = 920, gutter = 16, holo = false, home = false, start, middle, account, children }) {
   return (
     <header className={`topbar${holo ? ' topbar-holo' : ''}${home ? ' topbar-home' : ''}`}>
       <div className="topbar-inner" style={{ '--topbar-width': `${width}px`, '--topbar-gutter': `${gutter}px` }}>
         {start}
-        {onBack && (
-          <button type="button" className="topbar-back" onClick={onBack}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-            Volver
-          </button>
-        )}
         {/* `tabIndex={-1}` para poder enfocarlo al entrar a una pantalla —es lo que anuncia el
             cambio a un lector— sin meterlo en el orden del Tab. */}
         <h1 className="topbar-title" tabIndex={-1} ref={titleRef}>

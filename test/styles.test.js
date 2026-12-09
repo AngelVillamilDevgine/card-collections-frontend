@@ -167,13 +167,18 @@ test('en dashboard.css los colores viven en los dos bloques de variables, y los 
   assert.deepEqual(loose, [], `colores escritos a mano fuera de las variables: ${loose.join(' · ')}`)
 })
 
-/* EL SELECTOR DE ÁLBUM ESTÁ DOS VECES EN EL DOM Y SE VE UNO (2026-12-09). De escritorio para
-   arriba va en la barra de arriba, donde estaba el logo; debajo, en el encabezado. No hay un
-   `if` sobre el ancho: App.jsx lo dibuja en los dos lugares y la hoja enciende uno. Lo que lo
-   rompe sin avisar es que los cortes se separen —se verían los dos, o ninguno—, y son cuatro
-   reglas en tres bloques: la que lo muestra en la barra y la que lo esconde en el encabezado,
-   el corte de la barra lateral (es cuando hay barra lateral que el logo deja la de arriba), y
-   el de las páginas enteras, que debajo de ese ancho no llevan lo de la cuenta. */
+/* TRES COSAS ESTÁN DOS VECES EN EL DOM Y SE VE UNA DE CADA PAR (2026-12-09): el selector de
+   álbum, «te falta N» y «Exportar». No hay un `if` sobre el ancho: App.jsx dibuja las dos
+   copias y la hoja enciende una. Son DOS cortes:
+   · con la barra lateral (escritorio), el selector pasa a la barra de arriba, donde estaba el
+     logo, y «te falta N» a la franja de los filtros; debajo, los dos están en el encabezado;
+   · con la barra de abajo (teléfono), «Exportar» es un lugar de esa barra; fuera del teléfono
+     va con los otros botones del avance, con su nombre.
+   Lo que lo rompe sin avisar es que un par se prenda en un bloque y se apague en otro —se
+   verían los dos, o ninguno—, o que su corte se separe del de la barra a la que acompaña: por
+   eso cada par se prende y se apaga en el MISMO bloque, y ese bloque se compara con el de la
+   barra lateral o el de la barra de abajo. Y las páginas enteras dejan de llevar lo de la
+   cuenta justo debajo del corte de escritorio. */
 function mediaBlocks(css) {
   const out = []
   const clean = withoutComments(css)
@@ -186,25 +191,83 @@ function mediaBlocks(css) {
 }
 const ruleIn = (body, selector) => declarations(body, selector).join(';')
 
-test('el selector de álbum se dibuja dos veces y la hoja enciende uno solo, con un mismo corte', () => {
-  assert.equal(read('App.jsx').match(/\{albumSwitch\}/g)?.length, 2, 'App.jsx tiene que dibujar el selector en dos lugares: la barra y el encabezado')
+/* [qué es, el que se enciende de ese corte para arriba, el que se apaga ahí] */
+const WITH_SIDEBAR = [
+  ['el selector de álbum', '.topbar-home .topbar-middle', '.masthead .mark'],
+  ['«te falta N»', '.toolbar .almost', '.masthead .almost'],
+]
+const EXPORT = ['«Exportar»', '.progress-actions .export-here', '.toolbar .share']
+
+test('lo que se dibuja dos veces se enciende una sola vez: el selector y «te falta N» con el corte de la barra lateral, «Exportar» con el de la barra de abajo', () => {
+  const app = read('App.jsx')
+  assert.equal(app.match(/\{albumSwitch\}/g)?.length, 2, 'App.jsx tiene que dibujar el selector en dos lugares: la barra y el encabezado')
+  assert.equal(app.match(/\{almostButton\}/g)?.length, 2, 'App.jsx tiene que dibujar «te falta N» en dos lugares: el encabezado y la franja de los filtros')
+  assert.equal(app.match(/className=\{`add-number export-here\b/g)?.length, 1, 'falta el «Exportar» que va con los otros botones')
+  assert.equal(app.match(/className=\{`share\b/g)?.length, 1, 'falta el «Exportar» de la barra de abajo')
   assert.match(read('TopBar.jsx'), /className="topbar-middle"/, 'la barra de arriba ya no tiene el lugar del selector')
 
   const css = read('styles.css')
   const blocks = mediaBlocks(css)
   const outside = blocks.reduce((rest, b) => rest.replace(b.body, ''), withoutComments(css))
-  assert.match(ruleIn(outside, '.topbar-middle'), /display:\s*none/, 'fuera de escritorio el selector de la barra tiene que estar apagado')
+  /* Fuera de todo bloque, lo que se enciende por ancho está apagado. (El selector de la barra
+     se apaga por su envoltorio, que es de `TopBar`.) */
+  for (const selector of ['.topbar-middle', '.toolbar .almost', '.export-here'])
+    assert.match(ruleIn(outside, selector), /display:\s*none/, `sin ningún @media, «${selector}» tiene que estar apagado`)
+
+  const minWidth = (b) => Number(b?.query.match(/^\(min-width:\s*(\d+)px\)$/)?.[1])
+  const pairIn = (block, [name, on, off]) => {
+    assert.match(ruleIn(block.body, on), /display:\s*(?!none)\w/, `${name}: ese bloque tiene que mostrar «${on}»`)
+    assert.match(ruleIn(block.body, off), /display:\s*none/, `${name}: y en el MISMO bloque se esconde «${off}»: si no, se ven los dos`)
+  }
 
   const desktop = blocks.filter((b) => /\.topbar-home \.topbar-middle\s*\{/.test(b.body))
   assert.equal(desktop.length, 1, 'el selector de la barra se enciende en UN solo bloque')
-  assert.match(ruleIn(desktop[0].body, '.topbar-home .topbar-middle'), /display:\s*(?!none)\w/, 'ese bloque lo tiene que mostrar')
-  assert.match(ruleIn(desktop[0].body, '.masthead .mark'), /display:\s*none/, 'y en el MISMO bloque se esconde el del encabezado: si no, se ven los dos')
-
-  const minWidth = (b) => Number(b.query.match(/^\(min-width:\s*(\d+)px\)$/)?.[1])
+  for (const pair of WITH_SIDEBAR) pairIn(desktop[0], pair)
   const cut = minWidth(desktop[0])
   assert.ok(cut > 0, `el bloque del selector tiene que ser un (min-width), y es «${desktop[0].query}»`)
   const sidebar = blocks.find((b) => /\.menu-button\s*\{\s*display:\s*none/.test(b.body))
-  assert.equal(minWidth(sidebar), cut, 'el corte del selector es el de la barra lateral: el logo deja la barra de arriba cuando la lateral lo muestra')
+  assert.equal(minWidth(sidebar), cut, 'el corte es el de la barra lateral: el logo deja la barra de arriba cuando la lateral lo muestra')
   const pages = blocks.find((b) => /\.full-page \.topbar-account\s*\{\s*display:\s*none/.test(b.body))
   assert.equal(pages?.query, `(max-width: ${cut - 1}px)`, 'las páginas enteras dejan de llevar lo de la cuenta justo debajo de ese corte')
+
+  const wide = blocks.filter((b) => /\.progress-actions \.export-here\s*\{/.test(b.body))
+  assert.equal(wide.length, 1, '«Exportar» se enciende junto a los otros botones en UN solo bloque')
+  pairIn(wide[0], EXPORT)
+  const exportCut = minWidth(wide[0])
+  assert.ok(exportCut > 0, `el bloque de «Exportar» tiene que ser un (min-width), y es «${wide[0].query}»`)
+  const bottomBar = blocks.find((b) => /\.toolbar\s*\{[^}]*position:\s*fixed/.test(b.body))
+  assert.equal(bottomBar?.query, `(max-width: ${exportCut - 1}px)`, 'el corte de «Exportar» es el de la barra de abajo: donde hay barra de abajo es un lugar de ella, y donde no, un botón con nombre')
+})
+
+/* LA BARRA DE ARRIBA NO LLEVA «VOLVER»: LO PRIMERO ES EL BOTÓN DEL MENÚ, EN TODAS (2026-12-09).
+   Angel: «ese botón de volver que tiene la nav superior es horrible, dejá el botón de mostrar
+   la navbar siempre». Cada pantalla arma su barra por separado —el inicio y la cáscara del
+   panel en App.jsx, el Mercado y el Panel en sus archivos— y una que se quede sin `start`
+   es una pantalla de la que, en un teléfono, no se puede abrir el menú: no hay «Volver» que la
+   salve. Y el cajón tiene que abrirse POR ENCIMA de esas páginas, que en el teléfono tapan todo. */
+test('todas las barras de arriba llevan el botón del menú, ninguna un «Volver», y el cajón se abre encima de las páginas enteras', () => {
+  assert.doesNotMatch(read('TopBar.jsx'), /onBack|topbar-back/, 'la barra de arriba no tiene que volver a llevar «Volver»')
+  assert.doesNotMatch(withoutComments(read('styles.css')), /\.topbar-back\b/, 'quedó la regla de un botón que ya no existe')
+  for (const file of ['App.jsx', 'Market.jsx', 'Dashboard.jsx']) {
+    const source = read(file)
+    const bars = source.match(/<TopBar\b/g).length
+    const withMenu = [...source.matchAll(/<TopBar\b[\s\S]{0,400}?\bstart=\{/g)].length
+    assert.equal(withMenu, bars, `${file}: hay una <TopBar> sin el botón del menú (\`start\`)`)
+    assert.doesNotMatch(source, /<TopBar\b[^\n]*\bonBack=/, `${file}: una <TopBar> volvió a recibir \`onBack\``)
+  }
+
+  const css = withoutComments(read('styles.css'))
+  const z = (text, selector) => Number(ruleIn(text, selector).match(/z-index:\s*(\d+)/)?.[1])
+  const narrow = mediaBlocks(read('styles.css')).find((b) => /\.sidebar-scrim\s*\{[^}]*position:\s*fixed/.test(b.body))
+  assert.ok(narrow, 'no encontré el bloque del cajón')
+  const pageZ = (sheet, selector) => {
+    const clean = withoutComments(read(sheet))
+    const outside = mediaBlocks(read(sheet)).reduce((rest, b) => rest.replace(b.body, ''), clean)
+    return z(outside, selector)
+  }
+  const pages = Math.max(pageZ('market.css', '.market-page'), pageZ('dashboard.css', '.panel-page'))
+  assert.ok(pages > 0, 'no leí el z-index de las páginas enteras')
+  assert.ok(z(narrow.body, '.sidebar-scrim') > pages, 'el telón del cajón queda debajo del Mercado o del Panel')
+  assert.ok(z(narrow.body, '.sidebar') > z(narrow.body, '.sidebar-scrim'), 'el cajón queda debajo de su propio telón')
+  assert.ok(z(css, '.overlay.above-pages') > pages, '«Colecciones» se abre desde el cajón con una página entera en pantalla: su telón tiene que ir encima')
 })

@@ -570,7 +570,7 @@ function BarRow({ label, value, max, note, thin }) {
 const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado']]
 const PERIOD_KEY = 'dbz-cromeros-panel-period'
 
-export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers, covered = false, topbarAccount }) {
+export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers, covered = false, topbarAccount, topbarStart }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
   /* El período elegido se recuerda en el aparato, como las expansiones plegadas: es una
@@ -673,13 +673,25 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
   return (
     <div className="panel-page full-page">
       {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), con la cinta de colores de la
-          landing por borde. El «Volver» retrocede UN paso: de la lista a los números, y de los
-          números a las cartas. Nunca saltea una vista, así que siempre lleva a donde estabas. */}
-      <TopBar onBack={isUsers ? onBackToNumbers : onClose} titleRef={titleRef} width={760} gutter={16} holo
+          landing por borde. Lo primero es el botón del menú (debajo de 1024 px) y no un
+          «Volver» (2026-12-09): de la lista de cuentas se vuelve a los números con el enlace
+          del cuerpo, y a las cartas, con «Inicio». */}
+      <TopBar start={topbarStart} titleRef={titleRef} width={760} gutter={16} holo
               title={isUsers ? 'Usuarios' : 'Los números'} account={topbarAccount} />
       {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. */}
       <div className="panel-scroll" ref={pageRef}>
       <div className="panel-body stats">
+        {/* De la lista de cuentas a los números: era el «Volver» de la barra de arriba. Deshace
+            UN paso, igual que Atrás. La clase es de la hoja principal (la comparte el Mercado). */}
+        {isUsers && (
+          <button type="button" className="back-link" onClick={onBackToNumbers}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Volver a los números
+          </button>
+        )}
         {/* EL FILTRO DE PERÍODO, PRIMERO EN EL CUERPO y NO en la cabecera — lo marcó
             Angel: un filtro no comparte estructura con un título y un botón de volver.
             Sólo aparece si el back ya manda los períodos.

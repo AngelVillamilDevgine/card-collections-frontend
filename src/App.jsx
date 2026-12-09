@@ -529,8 +529,11 @@ function CollectionsDialog({ collections, hidden, onToggle, onClose }) {
   useCloseOnEscape(onClose)
   useEffect(() => trapFocus(box.current, prevFocus.current), [])
   const shown = collections.filter((c) => !hidden.includes(c.id))
+  /* `above-pages`: desde que el botón del menú está también en la barra del Mercado y del
+     Panel, esto se puede abrir con una de esas páginas en pantalla, y en el teléfono tapan
+     todo (z 70) — con el telón de siempre (20) el diálogo quedaba abierto y escondido atrás. */
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay above-pages" onClick={onClose}>
       <div className="dialog" role="dialog" aria-modal="true" aria-label="Colecciones"
            ref={box} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <h3>Colecciones</h3>
@@ -1020,7 +1023,14 @@ export default function App() {
   const [finishGuideOpen, setFinishGuideOpen] = useState(false)
   // Las colecciones que ESTE aparato esconde del selector (ver `visibleCollections`).
   const [hiddenCollections, setHiddenCollections] = useState(readHiddenCollections)
-  const menuButtonRef = useRef(null)
+  /* Quién abrió el cajón, para devolverle el foco al cerrarlo. Es el botón del menú de la
+     barra de arriba, y desde el 2026-12-09 hay uno por pantalla (el inicio, el Mercado y el
+     Panel): se anota al tocarlo, porque un `ref` puesto en los tres se quedaría con el
+     último que se montó. */
+  const menuOpener = useRef(null)
+  /* Cambia cada vez que la barra lateral pide «Mercado» estando en una vista de adentro del
+     Mercado: le avisa a esa pantalla que vuelva a leer la dirección (ver `useMarketRoute`). */
+  const [marketSignal, setMarketSignal] = useState(0)
   const [orphansDialogOpen, setOrphansDialogOpen] = useState(false)
   const [variantPrompt, setVariantPrompt] = useState(null)
   /* «Agregar por número»: null cerrado, o { notice } — la confirmación de lo que acaba de
@@ -1133,6 +1143,16 @@ export default function App() {
     if (panelView === null) return
     history.pushState(null, '', hrefFor(''))
     setPanelView(null)
+  }
+  /* LO QUE SE ELIGE EN EL CAJÓN ESPERA A QUE EL CAJÓN TERMINE DE CERRARSE. Cerrarlo saca su
+     entrada del historial con un `back()` asíncrono, y la pantalla que se abre empuja la
+     suya: a la vez, ese `back()` se llevaría puesta la entrada nueva. Se espera el
+     `popstate` de ese cierre con un oyente de un solo uso. De escritorio para arriba no hay
+     cajón y la acción corre directo. */
+  const afterMenu = (action) => {
+    if (!menuOpen) { action(); return }
+    window.addEventListener('popstate', () => action(), { once: true })
+    setMenuOpen(false)
   }
   /* Entrar a una vista de adentro EMPUJA, igual que abrir el panel: así Atrás vuelve a
      los números y recién el siguiente cierra el panel, que es lo que espera cualquiera
@@ -2379,6 +2399,52 @@ export default function App() {
                     onProfile={() => setProfileOpen(true)} onLogout={handleLogout} loggingOut={loggingOut} />
   )
 
+  /* EL BOTÓN DEL MENÚ, lo primero de la barra de arriba EN LAS TRES PANTALLAS (2026-12-09).
+     Angel: «ese botón de volver que tiene la nav superior es horrible, dejá el botón de
+     mostrar la navbar siempre». Sólo se dibuja debajo de 1024 px, que es cuando la barra
+     lateral es un cajón. */
+  const menuButton = (
+    <button type="button" className="menu-button" aria-label="Abrir el menú" aria-expanded={menuOpen}
+            onClick={(e) => { menuOpener.current = e.currentTarget; setMenuOpen(true) }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+    </button>
+  )
+
+  /* «TE FALTA N», QUE SE DIBUJA EN DOS LUGARES como el selector de álbum (ver `albumSwitch`):
+     debajo de la barra de avance hasta 1023 px y, de escritorio para arriba, en la franja de
+     los filtros, a la derecha. Es un BOTÓN y no un cartel porque lo que sigue después de
+     leerlo es ir a esa expansión: te lleva, abriéndola si estaba plegada. Ver
+     `closestToComplete`.
+
+     ES UN VIDRIO TEÑIDO DEL COLOR DE ESA EXPANSIÓN. Tercera forma, y las dos anteriores las
+     enterró Angel, así que quedan anotadas para no desandar: texto gris (quedaba como nota
+     al pie), card blanca con pastilla y chevron («feaza: el genérico de cualquier app», y la
+     fila envolvía dejando la flecha huérfana abajo), y la banda maciza con tipografía de
+     banda («muy tosco, el bold molesta, mejor transparente/vidrioso»).
+
+     Lo que quedó: el tinte del color al 13% con su borde al 45%, y el TEXTO en el mismo
+     color oscurecido hasta leerse (`inkOn`) — porque los colores del catálogo son fondos,
+     no tintas, y crudos sobre claro no llegan ni a 2.5:1. Todo monocromo del color de la
+     expansión: eso es lo que lo ata a su banda sin pesar como ella. */
+  const almostTint = almostDone ? tintOf(almostDone.exp.color, 0.13 * tintBoost, surface) : null
+  const almostButton = almostDone && (
+    <button type="button" className="almost"
+            style={{ background: almostTint, borderColor: tintOf(almostDone.exp.color, 0.45, surface), color: inkOn(almostDone.exp.color, almostTint) }}
+            onClick={() => goToExpansion(almostDone.exp)}
+            aria-label={`Te falta${almostDone.faltan > 1 ? 'n' : ''} ${almostDone.faltan} para completar ${almostDone.exp.nombre}. Ir a esa expansión.`}>
+      <span className="almost-name">{almostDone.exp.nombre}</span>
+      <span className="almost-count">
+        te falta{almostDone.faltan > 1 ? 'n' : ''} <b>{almostDone.faltan}</b>
+      </span>
+      <svg className="almost-go" width="14" height="14" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
+           aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+    </button>
+  )
+
   /* EL SELECTOR DE ÁLBUM SE DIBUJA EN DOS LUGARES y el CSS enciende uno (2026-12-09): de
      escritorio para arriba va en la barra de arriba, donde estaba el logo —que ahí vive en la
      barra lateral—, y debajo de 1024 px sigue en el encabezado, sobre el avance. Es el mismo
@@ -2445,47 +2511,32 @@ export default function App() {
       <Sidebar
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        returnFocusTo={menuButtonRef}
+        returnFocusTo={menuOpener}
         username={account.username}
         isAdmin={account.admin}
         panelActive={dashboardOpen}
         panelAlert={staleItems.length > 0}
         panelLabel={staleItems.length ? `Panel · revisá ${staleText(staleItems)}` : 'Panel'}
         homeActive={!dashboardOpen && !marketOpen}
-        onHome={() => {
-          /* En el cajón (debajo de 1024 px) «Inicio» es cerrar el cajón: sólo se abre desde
-             las cartas. De escritorio para arriba no hay cajón y lleva a las cartas. */
-          if (menuOpen) setMenuOpen(false)
-          else goHome()
-        }}
+        /* LOS TRES ÍTEMS LLEVAN A LA RAÍZ DE SU PANTALLA, estés donde estés. Si ya estás ahí
+           no hacen nada (salvo cerrar el cajón): empujar otra vez la misma dirección dejaría
+           un Atrás que no cambia nada en pantalla. Desde una vista de adentro —una
+           publicación, la lista de cuentas— SÍ empujan: desde que la barra de arriba no
+           lleva «Volver» (2026-12-09), tocar «Mercado» mirando una publicación tiene que
+           llevar al Mercado. Y se puede elegir desde el cajón con el Mercado o el Panel
+           abiertos: el botón del menú está en las tres barras. */
+        onHome={() => afterMenu(goHome)}
         onCollections={() => { setMenuOpen(false); setCollectionsOpen(true) }}
-        onPanel={() => {
-          /* Ya abierto no se empuja otra entrada: desde que el panel deja la barra lateral a
-             la vista se puede tocar «Panel» estando adentro, y un segundo `#panel` dejaría un
-             Atrás que no hace nada. */
-          if (dashboardOpen) return
-          /* Cerrando el cajón se saca su entrada del historial con un back() asíncrono; el
-             panel empuja la suya recién cuando eso termina, o el back() se llevaría puesta
-             la del panel. De escritorio para arriba no hay cajón y se abre directo. */
-          if (menuOpen) {
-            window.addEventListener('popstate', openDashboard, { once: true })
-            setMenuOpen(false)
-          } else openDashboard()
-        }}
+        onPanel={() => afterMenu(() => { if (panelView !== 'numbers') openDashboard() })}
         marketEnabled={!!account.market}
         marketActive={marketOpen}
         marketPending={account.marketPending ?? 0}
-        onMarket={() => {
-          /* Ya abierto no se empuja otra entrada: en escritorio la barra queda a la vista
-             con el Mercado adelante, y un segundo `#mercado` dejaría un Atrás que no hace nada. */
-          if (marketOpen) return
-          /* Lo mismo que el panel: desde el cajón hay que esperar a que su entrada del
-             historial se vaya antes de empujar la del Mercado. */
-          if (menuOpen) {
-            window.addEventListener('popstate', openMarket, { once: true })
-            setMenuOpen(false)
-          } else openMarket()
-        }}
+        onMarket={() => afterMenu(() => {
+          if (!marketOpen) { openMarket(); return }
+          if (routeHash() === PANEL_HASH.market) return
+          openMarket()
+          setMarketSignal((n) => n + 1)
+        })}
       />
 
       {/* Header, barra y footer van fuera de la columna de las cartas: así el fondo
@@ -2501,15 +2552,7 @@ export default function App() {
       <TopBar width={1120} gutter={24} home
               title={<img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" />}
               middle={albumSwitch} account={accountActions}
-              start={
-                <button type="button" className="menu-button" aria-label="Abrir el menú"
-                        aria-expanded={menuOpen} ref={menuButtonRef} onClick={() => setMenuOpen(true)}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                       strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
-                    <path d="M4 7h16M4 12h16M4 17h16" />
-                  </svg>
-                </button>
-              } />
+              start={menuButton} />
 
       {/* Ya no es un `<header>`: el de la página es la barra de arriba. Esto es lo que va
           debajo —qué álbum estoy mirando y cuánto llevo—. */}
@@ -2590,36 +2633,7 @@ export default function App() {
                   Queda el «te falta N», que es un BOTÓN y no un cartel porque lo que
                   sigue después de leerlo es ir a esa expansión: te lleva, abriéndola si
                   estaba plegada. Ver `closestToComplete`. */}
-              {almostDone && (
-                /* EL AVISO ES UN VIDRIO TEÑIDO DEL COLOR DE ESA EXPANSIÓN. Tercera
-                   forma, y las dos anteriores las enterró Angel, así que quedan
-                   anotadas para no desandar: texto gris (quedaba como nota al pie),
-                   card blanca con pastilla y chevron («feaza: el genérico de cualquier
-                   app», y la fila envolvía dejando la flecha huérfana abajo), y la
-                   banda maciza con tipografía de banda («muy tosco, el bold molesta,
-                   mejor transparente/vidrioso»).
-
-                   Lo que quedó: el tinte del color al 13% con su borde al 45%, y el
-                   TEXTO en el mismo color oscurecido hasta leerse (`inkOn`) — porque
-                   los colores del catálogo son fondos, no tintas, y crudos sobre claro
-                   no llegan ni a 2.5:1. Todo monocromo del color de la expansión: eso
-                   es lo que lo ata a su banda sin pesar como ella. */
-                <button type="button" className="almost"
-                        style={(() => {
-                          const tint = tintOf(almostDone.exp.color, 0.13 * tintBoost, surface)
-                          return { background: tint, borderColor: tintOf(almostDone.exp.color, 0.45, surface), color: inkOn(almostDone.exp.color, tint) }
-                        })()}
-                        onClick={() => goToExpansion(almostDone.exp)}
-                        aria-label={`Te falta${almostDone.faltan > 1 ? 'n' : ''} ${almostDone.faltan} para completar ${almostDone.exp.nombre}. Ir a esa expansión.`}>
-                  <span className="almost-name">{almostDone.exp.nombre}</span>
-                  <span className="almost-count">
-                    te falta{almostDone.faltan > 1 ? 'n' : ''} <b>{almostDone.faltan}</b>
-                  </span>
-                  <svg className="almost-go" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                       stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
-                       aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-                </button>
-              )}
+              {almostButton}
               {/* «AGREGAR POR NÚMERO» — lo pidió Angel. Va acá, debajo de la barra, y NO
                   en la barra de filtros: en teléfono ésa son cinco lugares de ancho igual
                   y un sexto les saca el 20% a todos (está medido). Es de la familia de
@@ -2663,6 +2677,22 @@ export default function App() {
                     Acabados
                   </button>
                 )}
+                {/* «EXPORTAR», CON SU NOMBRE Y JUNTO A LOS OTROS BOTONES, fuera del teléfono
+                    (2026-12-09). Era el avión de papel solo, a la derecha de los filtros, y
+                    Angel dejó de saber qué hacía: «cuando era lo único que había estaba bien,
+                    ahora no se entiende qué hace». Hasta 560 px éste no se ve: va el de la barra
+                    de abajo (`.share`), que ahí es un lugar más, con ícono y rótulo. Son dos
+                    botones y la hoja enciende uno, como el selector. */}
+                <button type="button" className={`add-number export-here${winking ? ' wink' : ''}`} onClick={openExport}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                    <g transform="translate(0.09 3.31) scale(0.86)">
+                      <path d="M22 2L11 13" />
+                      <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+                    </g>
+                  </svg>
+                  Exportar
+                </button>
               </div>
             </div>
           </div>
@@ -2693,11 +2723,15 @@ export default function App() {
               ))}
             </div>
 
+            {/* «Te falta N», de escritorio para arriba: el otro lugar de `almostButton`. */}
+            {almostButton}
+
             {/* A mano en la barra fija: el botón del pie queda abajo de las 1936 cartas.
-                En el teléfono es el quinto lugar de la barra de abajo, con su rótulo;
-                en escritorio sigue siendo el ícono solo. El `title` va sólo cuando NO
-                hay rótulo visible: si hubiera los dos, el lector de pantalla leería
-                «Exportar. Exportar», que es el mismo problema que tenían las cartas. */}
+                SÓLO SE VE EN EL TELÉFONO desde el 2026-12-09: es el quinto lugar de la barra
+                de abajo, con su ícono y su rótulo. De 561 px para arriba era el avión de papel
+                solo, y ahí va el «Exportar» con nombre que está junto a los otros botones del
+                avance. Sin `title`: con el rótulo a la vista, el lector de pantalla leería
+                «Exportar. Exportar». */}
             <button
               className={`share${winking ? ' wink' : ''}`}
               onClick={openExport}
@@ -3008,7 +3042,7 @@ export default function App() {
               esperan los datos, así que al montar no cambia el texto. */}
           <Suspense fallback={
             <div className="panel-page full-page">
-              <TopBar onBack={panelView === 'users' ? backToPanelNumbers : closeDashboard} width={760} gutter={16} holo
+              <TopBar start={menuButton} width={760} gutter={16} holo
                       title={panelView === 'users' ? 'Usuarios' : 'Los números'} account={accountActions} />
               <div className="panel-body stats"><p className="nothing">Buscando…</p></div>
             </div>
@@ -3016,7 +3050,7 @@ export default function App() {
             <Dashboard onClose={closeDashboard} onSessionExpired={handleSessionExpired}
                           collections={dashboardCollections}
                           view={panelView} onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers}
-                          covered={isDialogOpen} topbarAccount={accountActions} />
+                          covered={isDialogOpen} topbarAccount={accountActions} topbarStart={menuButton} />
           </Suspense>
           </ErrorBoundary>
         )}
@@ -3194,7 +3228,7 @@ export default function App() {
                     admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
-                    topbarAccount={accountActions} />
+                    topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal} />
           </Suspense>
         </ErrorBoundary>
       )}

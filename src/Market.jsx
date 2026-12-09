@@ -64,8 +64,12 @@ function readInitialRoute() {
   return 'nueva'
 }
 
-function useMarketRoute() {
+function useMarketRoute(signal) {
   const [route, setRoute] = useState(readInitialRoute)
+  /* La app puede cambiar la dirección por su cuenta —«Mercado» en la barra lateral, mirando una
+     publicación, empuja la del feed— y `pushState` no dispara ningún evento: avisa con un
+     número que cambia, y acá se vuelve a leer. */
+  useEffect(() => { setRoute(readRoute()) }, [signal])
   useEffect(() => {
     const sync = () => setRoute(readRoute())
     window.addEventListener('popstate', sync)
@@ -393,11 +397,11 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
-  onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount,
+  onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
 }) {
   const page = useRef(null)
   const title = useRef(null)
-  const [route, go, back] = useMarketRoute()
+  const [route, go, back] = useMarketRoute(routeSignal)
   const [tab, setTab] = useState('feed')
   const [collection, setCollection] = useState('all')
   const [kind, setKind] = useState('all')
@@ -621,12 +625,13 @@ export default function Market({
           contenido. Títulos de una palabra: «Nueva publicación» se partía en dos renglones a
           320 px. El cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre y sólo en el
           feed; si no entra al lado, baja debajo del título en vez de empujar nada.
-          SIN SESIÓN el feed no lleva «Volver» —no hay app debajo a la que volver— y a la
-          derecha, en las dos vistas, va «Entrar» en lugar de «Crear publicación».
-          EN EL CATÁLOGO DE UN VENDEDOR «Volver» lleva al Mercado entero, con o sin sesión.
+          LO PRIMERO ES EL BOTÓN DEL MENÚ (`topbarStart`, que se dibuja debajo de 1024 px) y
+          no un «Volver» (2026-12-09): de una vista de adentro se sale con el enlace del
+          cuerpo, más abajo. SIN SESIÓN no hay menú, y a la derecha, en las dos vistas, va
+          «Entrar» en lugar de «Crear publicación».
           `account` es lo de la cuenta —el tema y el menú con «Cerrar sesión»—, que arma la app
           y es lo mismo en todas las barras; sin sesión no viene. */}
-      <TopBar onBack={view !== 'feed' || sellerMode ? back : guest ? undefined : onClose} titleRef={title} width={920} gutter={16}
+      <TopBar start={guest ? null : topbarStart} titleRef={title} width={920} gutter={16}
               title={view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
               tag={view === 'feed' ? 'Beta' : null} account={guest ? null : topbarAccount}>
         {guest && (
@@ -649,6 +654,20 @@ export default function Market({
       {/* Lo que scrollea es ESTO y no la página: la barra queda quieta arriba, de borde a borde. */}
       <div className="market-scroll" ref={page}>
       <div className="market-body">
+        {/* PARA SALIR DE UNA VISTA DE ADENTRO: de una publicación o del formulario, al Mercado;
+            del catálogo de un vendedor, al Mercado entero. Era el «Volver» de la barra de
+            arriba, que Angel mandó sacar («es horrible»); acá dice a dónde lleva. Deshace UN
+            paso (`back`), igual que Atrás. La clase es de la hoja principal: la comparte
+            con el Panel. */}
+        {(view !== 'feed' || sellerMode) && (
+          <button type="button" className="back-link" onClick={back}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            {sellerMode ? 'Todo el Mercado' : 'Volver al Mercado'}
+          </button>
+        )}
         {view === 'form' && (
           <MarketForm collections={collections} catalogs={catalogs} profileOpen={profileOpen}
                       onEditProfile={onEditProfile} onSessionExpired={onSessionExpired}
