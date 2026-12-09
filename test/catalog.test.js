@@ -82,6 +82,9 @@ test('los Manuales: diez huecos aparte que no contabilizan, Manual 1 a Manual 10
   /* Y el seguro del pedido de Angel: «que no contabilice en las cartas». Sin esta
      marca, los diez entran al «N de 1946» y a los filtros. */
   assert.equal(e.contabiliza, false)
+  /* Y como no son cartas, tampoco se ofrecen al exportar. Desde el 2026-12-09 lo dice su
+     propio campo: hay cosas que no cuentan y sí se exportan (las únicas de Leyenda). */
+  assert.equal(e.exporta, false)
 
   /* El detalle: si una expansión lo trae, lo trae para TODAS sus cartas — la misma
      regla que `leyenda.test.js` le ata a las únicas, que allá no mira este catálogo. */

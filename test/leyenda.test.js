@@ -24,7 +24,7 @@ import fs from 'node:fs'
    dejaba que un grupo redefiniera el rótulo de una variante suelta y `withVariants` se
    queda con el de la suelta. Hoy no muerde porque ninguna expansión tiene las dos, pero
    el día que las tenga el test iba a estar probando otra cosa que la app. */
-import { numbersOf, withVariants, variantsFor } from '../src/collections.js'
+import { numbersOf, withVariants, variantsFor, albumTally, countsInTally, isExportable } from '../src/collections.js'
 
 const rawCatalog = JSON.parse(
   fs.readFileSync(new URL('../public/data/leyenda.json', import.meta.url), 'utf8')
@@ -94,9 +94,18 @@ test('las que están fuera de la corrida son las cartas F y las limitadas', () =
   assert.ok(u.prefijo)
 })
 
-test('los huecos del álbum son 1243', () => {
+test('los huecos del álbum son 1243, y los que cuentan para completarlo, 1225', () => {
   const total = rawExpansions.flatMap(numbersOf).length
   assert.equal(total, 1243, 'son 1078 + 136 numeradas + 11 cartas F + 18 limitadas')
+  /* LAS CARTAS ÚNICAS NO CUENTAN desde el 2026-12-09 —Angel: «sacá las únicas de Leyenda de la
+     cuenta también», como las limitadas de Daima—: se marcan igual, pero el álbum se completa
+     sin ellas. Si esto vuelve a 1243, alguien le sacó el `contabiliza` a `ley-unicas`. */
+  assert.deepEqual(appExpansions.filter((e) => !countsInTally(e)).map((e) => e.id), ['ley-unicas'])
+  assert.deepEqual(albumTally(appExpansions, {}), { total: 1225, owned: 0 })
+  const allUnique = Object.fromEntries(numbersOf(rawExpansion('ley-unicas')).map((n) => [`ley-unicas-dor:${n}`, 1]))
+  assert.deepEqual(albumTally(appExpansions, allUnique), { total: 1225, owned: 0 }, 'tener las 18 no mueve el avance')
+  /* Pero son cartas que se cambian: el exportar y la planilla de variantes las siguen ofreciendo. */
+  assert.ok(appExpansions.every(isExportable), 'en Leyenda todo se exporta, las únicas incluidas')
 })
 
 test('cada expansión tiene id, nombre, corto y un color de verdad', () => {

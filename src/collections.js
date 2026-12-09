@@ -574,14 +574,27 @@ export function drawableVariants(expansions, quantities) {
    Angel, «visualmente igual»— pero no son cartas, así que quedan fuera de TODA cuenta
    global: el «N de 1946» del encabezado y las píldoras del selector (`albumTally`), los
    contadores y las vistas de los filtros que no son «Todas», el festejo de completar
-   (`completionBy`), el «te falta N» (`closestToComplete`) y el texto exportado. La banda
-   propia sigue diciendo su «3 de 10», que es lo visualmente igual.
+   (`completionBy`), el «te falta N» (`closestToComplete`) y «todo el álbum» de la carga
+   masiva. La banda propia sigue diciendo su «3 de 10», que es lo visualmente igual.
+
+   Desde el 2026-12-09 lo llevan también las Limitadas de Daima y las Cartas únicas de
+   Leyenda — Angel: «no hacen falta para completar al 100% la colección». El texto exportado
+   NO sale de acá: es otra pregunta, `isExportable`, más abajo.
 
    Lo que NO excluye, a propósito: `dashboardCollections` manda el id igual, porque sin él
    el panel anuncia los manuales marcados como «de un catálogo viejo» — filas legítimas
    con cartel de borrar. Ahí los manuales cuentan como un hueco más de la columna «Álbum»,
    que por definición es «todo lo que hay para marcar». */
 export const countsInTally = (exp) => exp?.contabiliza !== false
+
+/* ¿SE OFRECE AL EXPORTAR? Es OTRA pregunta que la de arriba, y estuvo pegada a ella hasta el
+   2026-12-09: mientras lo único que no contaba eran los Manuales, «no cuenta» y «no se
+   exporta» daban lo mismo. Las Cartas únicas de Leyenda y las Limitadas de Daima no cuentan
+   para completar el álbum pero SON cartas que se cambian: el «me faltan», las repetidas y la
+   planilla de variantes las siguen ofreciendo, como antes. Los Manuales no —no son cartas, y
+   diez renglones de manuales inflarían el «ME FALTAN (N)» que se pega en un grupo—, y lo dice
+   su propio renglón del catálogo con `"exporta": false`. */
+export const isExportable = (exp) => exp?.exporta !== false
 
 /* CUÁNTO LLEVÁS DE UN ÁLBUM: los huecos que tiene y cuántos tienen algo.
  *

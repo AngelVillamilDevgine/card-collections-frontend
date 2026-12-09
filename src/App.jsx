@@ -55,7 +55,7 @@ import { pathFor, syncPath, settleUrl, routeHash, hrefFor, atLogin, openLogin, u
 import { whatIsStale, staleText } from './health'
 import { ErrorBoundary } from './ErrorBoundary'
 import { whatsappTo, suggestionText } from './contact'
-import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, expansionForNumber, plainNumberRun } from './collections'
+import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, expansionForNumber, plainNumberRun } from './collections'
 import ConnectionTrouble, { AUTO_RETRY_SECONDS } from './ConnectionTrouble'
 import {
   saveBatch,
@@ -1853,7 +1853,8 @@ export default function App() {
        distintos para lo mismo. El exportar cuenta los suyos aparte, por carta, que es lo
        que necesita para armar la lista. */
     for (const exp of catalog) {
-      /* Los Manuales no son cartas: fuera del avance Y de los contadores de filtro. Si
+      /* Lo que no contabiliza (los Manuales de Cromeros, las únicas de Leyenda, las limitadas
+         de Daima) queda fuera del avance Y de los contadores de filtro. Si
          contaran en los chips, el de «Todas» diría 1956 al lado de un «de 1946» — los
          dos números en la misma pantalla sin cerrar entre sí, que es el bug documentado
          de los contadores. Ver `countsInTally`. */
@@ -2899,10 +2900,11 @@ export default function App() {
 
         {exportOpen && (
           <ExportDialog
-            /* Sin los Manuales: el «ME FALTAN (N)» que se pega en un grupo es una cuenta
-               de cartas, y meterles diez renglones que no lo son la infla. Si algún día
-               hace falta intercambiar manuales por acá, es sacar este filtro. */
-            catalog={catalog.filter(countsInTally)}
+            /* Sin los Manuales (`"exporta": false` en el catálogo): el «ME FALTAN (N)» que se
+               pega en un grupo es una lista de cartas, y diez renglones que no lo son la
+               inflan. Lo que no cuenta para el avance pero SÍ es una carta —las únicas de
+               Leyenda, las limitadas de Daima— se sigue ofreciendo: ver `isExportable`. */
+            catalog={catalog.filter(isExportable)}
             collectionData={collectionData}
             /* Las mismas que dibuja la grilla, no sólo las declaradas: una variante que
                tenés cargada con un id que el catálogo dejó de declarar sigue siendo una

@@ -108,11 +108,17 @@ caliente: se pueden corregir sin recompilar.
 | | | |
 |---|---|---|
 | `expansiones.json` | Cromeros | 1946 cartas en 18 expansiones, más 10 manuales que se marcan pero no cuentan |
-| `leyenda.json` | Leyenda | 1243 cartas en 10 expansiones; 401 tienen variantes |
+| `leyenda.json` | Leyenda | 1225 cartas en 9 expansiones (383 tienen variantes), más las 18 Cartas únicas, que se marcan pero no cuentan |
 | `serie-dorada.json` | Serie Dorada | 232 cartas en 2 expansiones |
+| `daima.json` | Daima | 207 cartas en 4 expansiones (las 100 base tienen variantes), más 9 limitadas que se marcan pero no cuentan |
 
-Números al 2026-12-02. Los tests (`test/catalog.test.js`, `test/leyenda.test.js`) atan
-los rangos, los duplicados y qué variantes ofrece cada carta.
+Números al 2026-12-09. Los tests (`test/catalog.test.js`, `test/leyenda.test.js`,
+`test/daima.test.js`) atan los rangos, los duplicados y qué variantes ofrece cada carta.
+
+Lo que «se marca pero no cuenta» lleva `"contabiliza": false`: queda fuera del avance, de
+los filtros que no son «Todas», del festejo y del «te falta N». Que además no se ofrezca al
+exportar es otro campo, `"exporta": false`, y sólo lo llevan los manuales: las únicas y las
+limitadas son cartas que se cambian.
 
 En Cromeros las cartas van del **1 al 1936** sin huecos ni repetidos. Los sets regulares
 son de 136; las excepciones legítimas son Expansión 1 (129), Cartas Ocultas (6), Especial

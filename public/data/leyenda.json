@@ -4,6 +4,7 @@
   "anios": "2025-2026",
   "condicion": false,
   "notas": [
+    "LAS CARTAS UNICAS NO CUENTAN PARA COMPLETAR EL ALBUM desde el 2026-12-09. Lo pidio Angel («saca las unicas de Leyenda de la cuenta tambien»), igual que las limitadas de Daima y los manuales de Cromeros. Llevan contabiliza en false: se dibujan y se marcan como siempre y su banda sigue diciendo N de 18, pero quedan fuera del avance (el album pasa de 1243 a 1225 huecos), de los filtros que no son Todas, del festejo, del «te falta N» y de «todo el album» en la carga masiva. SIGUEN SALIENDO AL EXPORTAR y en la planilla de variantes: son cartas que se cambian, no como los manuales.",
     "EL APK 8.5 DEL TRACKER (leido el 2026-12-09) NO SUMO NADA EN LEYENDA Y CORRIGIO DOS COSAS, que Angel mando aplicar ese dia: el Tornasolado del Mazo inicial queda en 18 cartas (22, 42, 45, 55, 56, 59, 63, 91, 93, 99, 130, 131, 132, 134, 135, 143, 154, 155) y se saco de las otras 18 (33, 36, 66, 78, 88, 102, 103, 119, 133, 136, 148, 149, 150, 152, 153, 160, 171, 175), donde lo habia puesto el 8.0; y el Cyan se saco de la 1053, 1055 y 1056 de Personajes. En produccion no habia ninguna marca en esos casilleros. EL AZUL VIENTO DE ESAS TRES SE QUEDA aunque el 8.5 tampoco lo lista: dos cuentas lo tienen marcado, y lo que marco un usuario pesa mas que el tracker. El Glitter y el Glitter circulos que cargo Angel con las cartas en la mano el tracker sigue sin listarlos, y se quedan.",
     "GLITTER QUE FALTABA, de las cartas de Angel (2026-11-09): en el Mazo inicial, 23 cartas salen tambien en Glitter (57, 58, 62, 64, 68, 70, 72, 73, 75, 77, 112, 129, 137, 139, 141, 163 a 168, 172 y 176) y en la Expansion 4, 17 en Glitter circulos (403, 405, 407, 417, 419, 422, 424, 434, 453, 467, 469, 475, 480, 483, 491, 494 y 496). Ninguna tenia variantes: se cargan como Comun + el acabado, que es el patron del resto del Mazo inicial y de la Expansion 4. El tracker de Ismael no las lista: lo que Angel mira en la mano pesa mas.",
     "EL APK 8.1 DEL TRACKER (leido el 2026-11-07) SUMO en Guerreros Legendarios 1: un acabado nuevo, FUCSIA EFECTO (fue), Arcoiris (arc) y Tornasolado en las 44 holograficas, y el Normal en 25 cartas; y RENOMBRO «Psycho» a «Circulos Dorados» (psy; el id es nuestro y no cambia). El 8.1 le cambia el Holo glitter dorado de la 1184 por el PixelGlitter dorado: aca se quedan los dos, solo se suma. No existe ningun acabado «Ocular» en el 8.0 ni en el 8.1. LAS FOTOS: el registro del APK trae un icono de 112 px por cada acabado con dibujo (los colores lisos no tienen); estan en public/acabados/ y el registro «fotos» de este json las liga por id. PixelGlitter dorado usa el mismo icono que Holo glitter dorado: asi viene en el APK.",
@@ -1064,6 +1065,7 @@
       "desde": 1,
       "hasta": 18,
       "prefijo": "Leyenda ",
+      "contabiliza": false,
       "detalle": {
         "1": {
           "nombre": "Goku (Báculo)",

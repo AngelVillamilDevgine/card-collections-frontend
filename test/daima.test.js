@@ -12,7 +12,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {
-  COLLECTIONS, withVariants, variantsFor, albumTally, countsInTally, cardLabel, cardDetail,
+  COLLECTIONS, withVariants, variantsFor, albumTally, countsInTally, isExportable, cardLabel, cardDetail,
   plainNumberRun, closestToComplete, completionBy, bulkTargets, bulkPlan, slotKey,
 } from '../src/collections.js'
 
@@ -77,6 +77,8 @@ test('las limitadas son nueve, LE1 a LE9, con su nombre', () => {
 test('las limitadas se marcan pero NO cuentan: ni en el avance, ni en el festejo, ni en el «te falta»', () => {
   const limited = byId('dai-limitadas')
   assert.equal(countsInTally(limited), false)
+  /* No contar no las saca del exportar: son cartas que se cambian. */
+  assert.ok(album.every(isExportable), 'en Daima todo se exporta, las limitadas incluidas')
   for (const exp of album.filter((e) => e.id !== 'dai-limitadas')) assert.equal(countsInTally(exp), true, exp.id)
 
   const allLimited = Object.fromEntries(limited.cardNumbers.map((n) => [slotKey(limited.id, n), 1]))

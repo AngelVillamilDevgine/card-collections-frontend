@@ -15,7 +15,7 @@ import {
   parseNumberList, bulkTargets, bulkPlan, expansionRangeText,
   COLLECTIONS, DEFAULT_COLLECTION, readCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, albumNames, cardLabel, cardDetail, listLabel, albumPercent,
   withVariants, variantsFor, slotKey, slotsOf, missingVariantsOf, albumTally, closestToComplete, drawableVariants, pointsToASlot, numbersOf,
-  slotOf, slotName, orphanName, completionBy, countsInTally, expansionForNumber, plainNumberRun, finishGuide, holeOwned,
+  slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, expansionForNumber, plainNumberRun, finishGuide, holeOwned,
 } from '../src/collections.js'
 import { columnStyleOf, tintOf } from '../src/color.js'
 
@@ -697,6 +697,30 @@ test('countsInTally: sólo un `contabiliza: false` explícito saca a una expansi
   assert.equal(countsInTally(null), true, 'sin expansión no revienta')
 })
 
+test('isExportable: no contar para el avance NO saca del exportar; eso lo dice `exporta: false`', () => {
+  assert.equal(isExportable({ id: 'exp-1' }), true, 'sin el campo, se exporta')
+  assert.equal(isExportable({ id: 'ley-unicas', contabiliza: false }), true, 'no cuenta, pero es una carta que se cambia')
+  assert.equal(isExportable({ id: 'manuales', contabiliza: false, exporta: false }), false)
+  assert.equal(isExportable(null), true, 'sin expansión no revienta')
+})
+
+test('contra los catálogos DE VERDAD: tres expansiones no cuentan, y sólo los Manuales no se exportan', () => {
+  /* El seguro de las dos preguntas: si alguien le saca el `exporta` a los manuales, vuelven al
+     «ME FALTAN» de Cromeros; si se lo pone a las únicas o a las limitadas, desaparecen del
+     exportar y de la planilla de variantes, que es donde se cambian. */
+  const uncounted = []
+  const hidden = []
+  for (const { file } of COLLECTIONS) {
+    const raw = JSON.parse(fs.readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'))
+    for (const e of raw.expansiones) {
+      if (!countsInTally(e)) uncounted.push(e.id)
+      if (!isExportable(e)) hidden.push(e.id)
+    }
+  }
+  assert.deepEqual(uncounted, ['manuales', 'ley-unicas', 'dai-limitadas'])
+  assert.deepEqual(hidden, ['manuales'])
+})
+
 test('albumTally: lo que no contabiliza no entra ni al total ni a lo tenido', () => {
   const cards = makeExpansion({ id: 'a', desde: 1, hasta: 2 })
   const manuals = makeExpansion({ id: 'man', desde: 1, hasta: 10, contabiliza: false })
@@ -1000,8 +1024,11 @@ test('bulkPlan en Cromeros no cambia: no hay variantes, así que nada se salta',
   assert.equal(plan.toMark.length, 1946)
 })
 
-test('bulkTargets en Leyenda: el álbum entero son los 1243 huecos, y el tramo usa sólo números pelados', () => {
-  assert.equal(bulkTargets(leyenda, { scope: 'all' }).targets.length, 1243)
+test('bulkTargets en Leyenda: el álbum entero son los 1225 huecos que cuentan, y el tramo usa sólo números pelados', () => {
+  /* Sin las 18 únicas, que desde el 2026-12-09 no cuentan. Igual se saltaban: todas tienen variantes. */
+  const whole = bulkTargets(leyenda, { scope: 'all' }).targets
+  assert.equal(whole.length, 1225)
+  assert.ok(!whole.some((t) => t.exp.id === 'ley-unicas'))
   const range = bulkTargets(leyenda, { scope: 'range', from: '1070', to: '1100' })
   /* 1070 a 1078 y 1088 a 1100: la 1079 a 1087 no está publicada y no se inventa. */
   assert.equal(range.targets.length, 9 + 13)

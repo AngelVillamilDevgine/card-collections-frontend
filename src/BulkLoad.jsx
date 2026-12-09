@@ -73,7 +73,8 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
   const chosen = hasCondition ? condition : null
   const run = useMemo(() => plainNumberRun(catalog), [catalog])
   const hasVariants = useMemo(() => catalog.some((exp) => exp.grupos?.length), [catalog])
-  /* Lo que se marca pero no cuenta (los Manuales de Cromeros, las Limitadas de Daima), por su
+  /* Lo que se marca pero no cuenta (los Manuales de Cromeros, las Cartas únicas de Leyenda,
+     las Limitadas de Daima), por su
      nombre: decía «sin los manuales» escrito a mano, y en otra colección no son manuales. */
   const uncounted = useMemo(() => catalog.filter((exp) => !countsInTally(exp)).map((exp) => exp.nombre), [catalog])
   /* Con un número que se repite entre expansiones, escribir «5» no dice de cuál: sólo se acepta
