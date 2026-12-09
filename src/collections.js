@@ -581,10 +581,9 @@ export function drawableVariants(expansions, quantities) {
    Leyenda — Angel: «no hacen falta para completar al 100% la colección». El texto exportado
    NO sale de acá: es otra pregunta, `isExportable`, más abajo.
 
-   Lo que NO excluye, a propósito: `dashboardCollections` manda el id igual, porque sin él
-   el panel anuncia los manuales marcados como «de un catálogo viejo» — filas legítimas
-   con cartel de borrar. Ahí los manuales cuentan como un hueco más de la columna «Álbum»,
-   que por definición es «todo lo que hay para marcar». */
+   EL PANEL TAMPOCO LAS CUENTA, desde el 2026-12-09: ver `panelCollections`. Hasta ese día
+   ahí los manuales eran «un hueco más de todo lo que hay para marcar», y el mismo álbum daba un
+   porcentaje en la app y otro en el panel. */
 export const countsInTally = (exp) => exp?.contabiliza !== false
 
 /* ¿SE OFRECE AL EXPORTAR? Es OTRA pregunta que la de arriba, y estuvo pegada a ella hasta el
@@ -619,6 +618,34 @@ export function albumTally(catalog, quantities) {
     }
   }
   return { total, owned }
+}
+
+/* LO QUE EL PANEL NECESITA SABER DE LOS CATÁLOGOS, y que el servidor no puede saber: de cada
+   colección, el nombre, cuántos huecos CUENTAN, qué prefijos de clave son suyos y cuáles de
+   ésos se marcan pero no cuentan.
+
+   EL PORCENTAJE DEL PANEL ES EL MISMO QUE VE LA PERSONA EN SU ENCABEZADO. Angel, 2026-12-09:
+   «si alguien tiene toda la numeración tiene 100%, las únicas de leyenda son aparte, y no suman
+   al porcentaje». Vale igual para los manuales de Cromeros y las limitadas de Daima.
+
+   Los ids de lo que no cuenta se mandan IGUAL (`expansionIds`): sin ellos el panel anuncia
+   esas filas como «de un catálogo viejo», con cartel de borrar. Y se le dice al servidor cuáles
+   son (`uncountedIds`) para que no las sume al numerador: con el total sin ellas y el
+   numerador con ellas, alguien a una carta de terminar saldría con 100%. */
+export function panelCollections(catalogs) {
+  const result = []
+  for (const c of COLLECTIONS) {
+    const col = catalogs?.[c.id]
+    if (!col) continue
+    result.push({
+      id: c.id,
+      name: c.name,
+      total: albumTally(col.expansiones, {}).total,
+      expansionIds: col.expansiones.map((e) => e.id),
+      uncountedIds: col.expansiones.filter((e) => !countsInTally(e)).map((e) => e.id),
+    })
+  }
+  return result
 }
 
 /* QUÉ EXPANSIÓN TENÉS MÁS CERCA DE COMPLETAR, si te falta poco.

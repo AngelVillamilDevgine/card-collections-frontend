@@ -264,9 +264,16 @@ export async function fetchAccount() {
 /* `expansionIdsByCollection` es {idDeColeccion: [ids de sus expansiones]}. Va en la dirección y no en
    el cuerpo porque esto es un GET, y el catálogo lo conoce el front: el servidor no puede
    saber qué prefijo es de qué colección sin que se lo digan. Si no se manda, el panel
-   contesta igual pero sin partir por colección. */
-export const fetchAdminSummary = (expansionIdsByCollection) =>
-  request('/admin/resumen' + (expansionIdsByCollection ? `?cols=${encodeURIComponent(JSON.stringify(expansionIdsByCollection))}` : ''))
+   contesta igual pero sin partir por colección.
+
+   `uncountedIds` son las expansiones que se marcan pero no cuentan (los manuales, las únicas
+   de Leyenda, las limitadas de Daima): van en `aparte` para que el servidor no las sume al
+   porcentaje. Un servidor de antes ignora el parámetro. */
+export const fetchAdminSummary = (expansionIdsByCollection, uncountedIds = []) =>
+  request('/admin/resumen' + (expansionIdsByCollection
+    ? `?cols=${encodeURIComponent(JSON.stringify(expansionIdsByCollection))}` +
+      (uncountedIds.length ? `&aparte=${encodeURIComponent(JSON.stringify(uncountedIds))}` : '')
+    : ''))
 
 /* ---------------------------------- colección ---------------------------------- */
 

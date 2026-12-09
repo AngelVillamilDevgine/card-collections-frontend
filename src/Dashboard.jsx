@@ -598,7 +598,9 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
     const expansionIdsByCollection = collections?.length
       ? Object.fromEntries(collections.map((c) => [c.id, c.expansionIds]))
       : null
-    fetchAdminSummary(expansionIdsByCollection)
+    /* Y cuáles de esas expansiones se marcan pero no cuentan, para que el servidor no las sume
+       al porcentaje de nadie: ver `panelCollections`. */
+    fetchAdminSummary(expansionIdsByCollection, (collections ?? []).flatMap((c) => c.uncountedIds ?? []))
       .then(setSummary)
       .catch((e) => (e?.sessionExpired ? onSessionExpired?.() : setError(e.message)))
   }, [])

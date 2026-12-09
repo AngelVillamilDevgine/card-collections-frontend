@@ -55,7 +55,7 @@ import { pathFor, syncPath, settleUrl, routeHash, hrefFor, atLogin, openLogin, u
 import { whatIsStale, staleText } from './health'
 import { ErrorBoundary } from './ErrorBoundary'
 import { whatsappTo, suggestionText } from './contact'
-import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, expansionForNumber, plainNumberRun } from './collections'
+import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, panelCollections, expansionForNumber, plainNumberRun } from './collections'
 import ConnectionTrouble, { AUTO_RETRY_SECONDS } from './ConnectionTrouble'
 import {
   saveBatch,
@@ -1896,34 +1896,13 @@ export default function App() {
     return { ...tally, byFilter, ...conditionCounts }
   }, [catalog, drawableByExpansion, conditions, quantities])
 
-  /* La columna «Álbum» del panel es cuánto lleva cada uno de TODO lo que hay para
-     marcar, no de la colección que yo esté mirando: `g.cartas` cuenta las filas de esa
-     persona, que son las dos colecciones juntas. Con `summary.total` dividiría 1936
-     cartas por los 1097 huecos de Leyenda y daría 176%. */
-  /* LO QUE EL PANEL NECESITA SABER DE LOS CATÁLOGOS, y que el servidor no puede saber.
-     Cada colección con su nombre, cuántos huecos tiene y qué prefijos de clave son suyos.
-     Sin esto la columna «Álbum» divide por la suma de los dos: el que tiene Cromeros
-     entero —1936 de 1936— se dibujaba con 64%.
-
-     Acá los Manuales van ADENTRO a propósito, id y total, aunque no contabilicen en la
-     app: sin el id, el panel anuncia los manuales marcados como «de un catálogo viejo»
-     con cartel de borrar; y con el id pero sin el total, el numerador puede pasar al
-     denominador y alguien a una carta de terminar sale con 100%. La columna «Álbum» es
-     «todo lo que hay para marcar», y los manuales se marcan. */
-  const dashboardCollections = useMemo(() => {
-    const result = []
-    for (const c of COLLECTIONS) {
-      const col = catalogs?.[c.id]
-      if (!col) continue
-      result.push({
-        id: c.id,
-        name: c.name,
-        total: col.expansiones.reduce((a, e) => a + e.cardNumbers.length, 0),
-        expansionIds: col.expansiones.map((e) => e.id),
-      })
-    }
-    return result
-  }, [catalogs])
+  /* LO QUE EL PANEL NECESITA SABER DE LOS CATÁLOGOS, y que el servidor no puede saber: cada
+     colección con su nombre, cuántos huecos CUENTAN, qué prefijos de clave son suyos y cuáles
+     se marcan pero no cuentan. Sin partir por colección, el que tiene Cromeros entero se
+     dibujaba con 64%; y contando lo que va aparte (los manuales, las únicas de Leyenda, las
+     limitadas de Daima), el mismo álbum daba un porcentaje acá y otro en el panel. La cuenta
+     vive en `panelCollections`, para poder probarla contra los catálogos de verdad. */
+  const dashboardCollections = useMemo(() => panelCollections(catalogs), [catalogs])
 
   /* La expansión que tenés más cerca de terminar, si te falta poco. */
   const almostDone = useMemo(
