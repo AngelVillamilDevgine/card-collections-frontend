@@ -261,6 +261,25 @@ button { cursor: pointer; }
   .album-name { font-size: 10.5px; }
   .album-tally { font-size: 9px; }
 }
+/* CON CUATRO ÁLBUMES (`.many`, desde que entró Daima) «Serie Dorada» no entra en un cuarto del
+   riel de un teléfono: a 412 px le tocan 81 de texto y pide 84, y a 320 le tocan 58. Achicar la
+   letra hasta que entre la deja en 9 px. Va el rótulo corto («Dorada»), el mismo recurso de los
+   filtros de la barra de abajo: los dos rótulos están en el DOM y acá se enciende el que entra.
+   Con tres o menos (alguien ocultó una en «Colecciones») sigue el nombre entero, como siempre. */
+.album-short { display: none; }
+@media (max-width: 560px) {
+  .album-switch.many .album-long { display: none; }
+  .album-switch.many .album-short { display: inline; }
+  .album-switch.many .album-pill { padding: 5px 3px; }
+}
+@media (max-width: 400px) {
+  .album-switch.many .album-name { font-size: 12px; }
+}
+@media (max-width: 340px) {
+  .album-switch.many .album-pill { padding: 5px 2px; }
+  .album-switch.many .album-name { font-size: 11px; }
+  .album-switch.many .album-tally { font-size: 9px; }
+}
 /* El avance de CADA álbum, que es lo que convierte al selector en algo que informa: con
    dos colecciones, «cómo voy en la otra» obligaba a cambiar de álbum para contestarlo.
    `tabular-nums` para que el número no baile al ir sumando cartas. */

@@ -13,7 +13,12 @@
 export const COLLECTIONS = [
   { id: 'cromeros', name: 'Cromeros', file: 'data/expansiones.json' },
   { id: 'leyenda', name: 'Leyenda', file: 'data/leyenda.json' },
-  { id: 'serie-dorada', name: 'Serie Dorada', file: 'data/serie-dorada.json' },
+  /* `shortName` es el rótulo del selector cuando hay CUATRO píldoras en un teléfono: «Serie
+     Dorada» entera no entra en un cuarto del riel (ver `.album-switch.many`). En todo lo demás
+     —la barra lateral, el Mercado, el panel, la pantalla de entrada— va el nombre completo. */
+  { id: 'serie-dorada', name: 'Serie Dorada', shortName: 'Dorada', file: 'data/serie-dorada.json' },
+  /* Dragon Ball Daima, de Panini (2026). Sin estado y con variantes, como Leyenda. */
+  { id: 'daima', name: 'Daima', file: 'data/daima.json' },
 ]
 
 export const DEFAULT_COLLECTION = 'cromeros'

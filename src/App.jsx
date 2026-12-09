@@ -2480,7 +2480,7 @@ export default function App() {
               /* Las dos variables que ubican la pastilla que se desliza: cuántos
                  segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
                  que una tercera colección no pida tocar la hoja — ver `.album-switch`. */
-              <div className="album-switch" role="group" aria-label="Qué colección estoy mirando"
+              <div className={`album-switch${availableCollections.length > 3 ? ' many' : ''}`} role="group" aria-label="Qué colección estoy mirando"
                    style={{
                      '--album-count': availableCollections.length,
                      '--album-index': Math.max(0, availableCollections.findIndex((c) => c.id === shownCollectionId)),
@@ -2496,7 +2496,13 @@ export default function App() {
                       aria-pressed={active}
                       onClick={() => pickCollection(c.id)}
                     >
-                      <span className="album-name">{c.name}</span>
+                      {/* Los dos rótulos van siempre y el CSS enciende el que entra, igual que en
+                          los filtros: con cuatro píldoras en un teléfono va el corto. El que no
+                          se ve va con `display: none`, así que el lector lee uno solo. */}
+                      <span className="album-name">
+                        <span className="album-long">{c.name}</span>
+                        <span className="album-short">{c.shortName ?? c.name}</span>
+                      </span>
                       {tally && (
                         /* LO QUE FALTA, no lo que tenés, y es para no decir dos veces lo
                            mismo: el avance grande de acá al lado ya dice «0 de 1936

@@ -627,7 +627,7 @@ test('albumNames: los nombra en prosa y sale de la lista, no escrito a mano', ()
   /* La bajada de la pantalla de entrada decía «Cartas Cromeros · 2007–2008» y quedó sin
      cambiar el día que entró Leyenda. Sacándolo de acá, agregar una tercera no lo deja
      viejo. */
-  assert.equal(albumNames(), 'Cromeros, Leyenda y Serie Dorada')
+  assert.equal(albumNames(), 'Cromeros, Leyenda, Serie Dorada y Daima')
   for (const c of COLLECTIONS) assert.ok(albumNames().includes(c.name), `${c.name} no aparece`)
 })
 
@@ -799,7 +799,7 @@ test('Serie Dorada: dos expansiones de 116 con condicion y su caja, y sus ids no
   }
   /* Los ids de las tres colecciones tienen que ser disjuntos Y ninguno puede ser otro mas un
      sufijo de variante (`ley-6` / `ley-6-dor`): el panel compara por prefijo. */
-  const ids = ['expansiones', 'leyenda', 'serie-dorada'].flatMap((f) =>
+  const ids = ['expansiones', 'leyenda', 'serie-dorada', 'daima'].flatMap((f) =>
     JSON.parse(fs.readFileSync(new URL('../public/data/' + f + '.json', import.meta.url), 'utf8')).expansiones.map((e) => e.id))
   assert.equal(new Set(ids).size, ids.length)
   for (const a of ids) for (const b of ids) if (a !== b) assert.ok(!b.startsWith(a + '-'), a + ' es prefijo de ' + b)

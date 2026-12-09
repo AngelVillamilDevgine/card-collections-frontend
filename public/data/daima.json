@@ -1,0 +1,87 @@
+{
+  "coleccion": "Dragon Ball Daima - Trading Card Collection",
+  "editorial": "Panini",
+  "anios": "2026",
+  "condicion": false,
+  "notas": [
+    "DRAGON BALL DAIMA - TRADING CARD COLLECTION, de Panini (Europa, 2026). La pidio Angel el 2026-12-09. Son 207 cartas numeradas, corrida exacta del 1 al 207: lo dice la lista oficial de Panini (su pagina de cartas faltantes, producto 005274B, va del 001 al 207 sin huecos ni letras).",
+    "LOS TRAMOS: 1 a 100 base, 101 a 135 puzzle (cinco imagenes de 2, 6, 9, 9 y 9 cartas), 136 a 198 episodios y momentos (20 cartas de episodio, que son la 136, 139, 142... hasta la 193, y 43 de momentos) y 199 a 207 lenticulares 3D. dragonball.center y Swapio coinciden numero por numero.",
+    "LAS VARIANTES: solo las 100 base. Cada una existe en tres versiones: Normal (sin brillo), Crystal Shard y Rainbow Spoke. Son 200 paralelas, que no suman huecos. Las otras 107 cartas tienen una sola version. Las fuentes no coinciden en la probabilidad (Crystal Shard: 1 por sobre o 1 cada 2; Rainbow Spoke: 1 cada 6 sobres) ni en el nombre (algunas escriben Crystal Sharp): no se cargo ninguna de las dos cosas.",
+    "LAS LIMITADAS (LE1 a LE9) van fuera de numeracion y NO CUENTAN para completar el album (Angel, 2026-12-09: no hacen falta para el 100%). Se marcan igual. Como se consiguen depende del pais: en Espana el megapack trae la 1 y la 2; en Francia la 3 fue exclusiva web. Los nombres son descripciones nuestras de quien aparece, armadas con dragonball.center, cromosrepes y Swapio: si alguno no coincide con la carta, se corrige aca.",
+    "LO QUE NO SE CARGO: nombres carta por carta (solo los tiene Swapio, en ingles y por personaje), fotos, ni el acabado del tramo 136-198 (las fuentes no se ponen de acuerdo en cuales son transparentes y cuales brillantes). Last Sticker lista 416 cartas, que es 207 + 200 paralelas + 9 limitadas.",
+    "'condicion': false apaga la pregunta de buen estado / perfecta / para reemplazar: como en Leyenda, lo que se pregunta es la variante.",
+    "Los ids (dai-...) y los de las variantes (nor, cry, rai) son nuestros y NO SE TOCAN: entran en la clave de cada carta guardada. El 'corto' de cada variante son las tres primeras letras del nombre, en mayuscula.",
+    "Podes editar este archivo para corregir rangos o nombres sin recompilar la app."
+  ],
+  "expansiones": [
+    {
+      "id": "dai-base",
+      "nombre": "Cartas base",
+      "corto": "DAI",
+      "color": "#e36a1e",
+      "desde": 1,
+      "hasta": 100,
+      "grupos": [
+        {
+          "variantes": [
+            { "id": "nor", "corto": "NOR", "nombre": "Normal" },
+            { "id": "cry", "corto": "CRY", "nombre": "Crystal Shard" },
+            { "id": "rai", "corto": "RAI", "nombre": "Rainbow Spoke" }
+          ],
+          "cartas": [
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+            21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+            41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+            61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80,
+            81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dai-puzzle",
+      "nombre": "Puzzle",
+      "corto": "DAI",
+      "color": "#1f9e8f",
+      "desde": 101,
+      "hasta": 135
+    },
+    {
+      "id": "dai-episodios",
+      "nombre": "Episodios y momentos",
+      "corto": "DAI",
+      "color": "#7a4bb5",
+      "desde": 136,
+      "hasta": 198
+    },
+    {
+      "id": "dai-3d",
+      "nombre": "Lenticulares 3D",
+      "corto": "DAI",
+      "color": "#2f6bd0",
+      "desde": 199,
+      "hasta": 207
+    },
+    {
+      "id": "dai-limitadas",
+      "nombre": "Limitadas",
+      "corto": "LE",
+      "prefijo": "LE",
+      "color": "#c9a227",
+      "desde": 1,
+      "hasta": 9,
+      "contabiliza": false,
+      "detalle": {
+        "1": { "nombre": "Goku niño SSJ4" },
+        "2": { "nombre": "Goku y Vegeta niños" },
+        "3": { "nombre": "Goku y Vegeta niños SSJ" },
+        "4": { "nombre": "Goku SSJ4 y Vegeta SSJ3" },
+        "5": { "nombre": "Marba, Majin Kuu, Arinsu y Majin Duu" },
+        "6": { "nombre": "Kaioshin, Panzy, Glorio y Goku" },
+        "7": { "nombre": "Piccolo, Bulma y Vegeta niños" },
+        "8": { "nombre": "Degesu y Gomah" },
+        "9": { "nombre": "Los tres Tamagami" }
+      }
+    }
+  ]
+}

@@ -15,7 +15,7 @@ import { tintOf, inkOn, contrastRatio } from '../src/color.js'
 import { THEME_STORAGE_KEY, SURFACE, readTheme } from '../src/theme.js'
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
-const catalogColors = ['expansiones.json', 'leyenda.json', 'serie-dorada.json']
+const catalogColors = ['expansiones.json', 'leyenda.json', 'serie-dorada.json', 'daima.json']
   .flatMap((file) => JSON.parse(read(`public/data/${file}`)).expansiones.map((e) => e.color))
   .filter(Boolean)
 

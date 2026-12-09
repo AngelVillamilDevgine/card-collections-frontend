@@ -73,7 +73,9 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
   const chosen = hasCondition ? condition : null
   const run = useMemo(() => plainNumberRun(catalog), [catalog])
   const hasVariants = useMemo(() => catalog.some((exp) => exp.grupos?.length), [catalog])
-  const hasUncounted = useMemo(() => catalog.some((exp) => !countsInTally(exp)), [catalog])
+  /* Lo que se marca pero no cuenta (los Manuales de Cromeros, las Limitadas de Daima), por su
+     nombre: decía «sin los manuales» escrito a mano, y en otra colección no son manuales. */
+  const uncounted = useMemo(() => catalog.filter((exp) => !countsInTally(exp)).map((exp) => exp.nombre), [catalog])
   /* Con un número que se repite entre expansiones, escribir «5» no dice de cuál: sólo se acepta
      elegida UNA expansión. */
   const exceptAllowed = !(scope === 'all' && !run)
@@ -202,7 +204,7 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
             )}
 
             {scope === 'all' && (
-              <p className="bulk-all">Se van a marcar <b>todas las cartas del álbum</b> que todavía no tengas marcadas{hasUncounted ? ' (sin los manuales)' : ''}.</p>
+              <p className="bulk-all">Se van a marcar <b>todas las cartas del álbum</b> que todavía no tengas marcadas{uncounted.length ? ` (sin ${uncounted.join(' ni ')})` : ''}.</p>
             )}
 
             {exceptAllowed ? (

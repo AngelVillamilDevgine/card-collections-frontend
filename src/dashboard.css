@@ -440,7 +440,8 @@ body:has(.panel-page) {
    cuadros del cierre. No es «un color por métrica»: son los DOS álbumes, y la landing ya
    estableció qué color es cada época. OJO: va por posición (par = segunda colección),
    porque el orden sale de COLLECTIONS y es estable. La tercera, Serie Dorada, vuelve al
-   dorado a propósito (es la dorada); una cuarta pediría su renglón acá.
+   dorado a propósito (es la dorada), y la cuarta, Daima, cae en el azul: es de 2026, del
+   mismo clima que Leyenda. Una quinta que no calce en ninguno de los dos pediría su renglón acá.
    Y va sobre `.collections`, NO sobre `.group` a secas: puesta ahí teñía de azul renglón
    por medio al reparto por aparato, donde el azul no quiere decir nada. */
 .stats .group.collections .row:nth-child(even) .fill { background: var(--p-blue); }
