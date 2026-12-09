@@ -341,9 +341,11 @@ test('lo que sumó el APK 8.0 del tracker, carta por carta', () => {
     const got = offeredIds(expId, n)
     for (const id of ids) assert.ok(got.includes(id), `${expId}:${n} no ofrece ${id} (ofrece ${got})`)
   }
-  /* Mazo inicial: Holo glitter y Tornasolado en 36 cartas. */
+  /* Mazo inicial: Holo glitter en 36 cartas. El Tornasolado también entró en las 36, y el APK 8.5
+     lo dejó sólo en las 18 primeras (ver el test que sigue). */
   for (const n of [22, 42, 45, 55, 56, 59, 63, 91, 93, 99, 130, 131, 132, 134, 135, 143, 154, 155,
-    33, 36, 66, 78, 88, 102, 103, 119, 133, 136, 148, 149, 150, 152, 153, 160, 171, 175]) has('ley-inicial', n, 'hol', 'tor')
+    33, 36, 66, 78, 88, 102, 103, 119, 133, 136, 148, 149, 150, 152, 153, 160, 171, 175]) has('ley-inicial', n, 'hol')
+  for (const n of [22, 42, 45, 55, 56, 59, 63, 91, 93, 99, 130, 131, 132, 134, 135, 143, 154, 155]) has('ley-inicial', n, 'tor')
   /* Personajes: Rose y Tornasolado en 18, Azul y Rojo en 15, y Rojo solo en tres. */
   for (const n of [947, 957, 958, 975, 976, 977, 981, 993, 994, 1013, 1014, 1019, 1025, 1029, 1030, 1051, 1064, 1065])
     has('ley-personajes', n, 'ros', 'tor')
@@ -352,6 +354,24 @@ test('lo que sumó el APK 8.0 del tracker, carta por carta', () => {
   for (const n of [1053, 1055, 1056]) has('ley-personajes', n, 'roj')
   /* Las ocho especiales de caja: colores nuevos. */
   has('ley-inicial', 11, 'ver', 'pla', 'dor', 'ros', 'azu', 'tur', 'fuc', 'cel', 'vio', 'gri', 'cya')
+})
+
+/* LO QUE CORRIGIÓ EL APK 8.5 (2026-12-09). En Leyenda no sumó nada; dejó de listar el Tornasolado
+   en 18 de las 36 del Mazo inicial, y el Azul Viento y el Cyan en tres de Personajes. Angel mandó
+   sacar el Tornasolado y el Cyan: en producción no había ninguna marca en esos casilleros. EL AZUL
+   VIENTO DE ESAS TRES SE QUEDA: dos cuentas lo tienen marcado, y lo que marcó un usuario pesa más
+   que el tracker. Va el juego EXACTO de cada carta, no «no ofrece tal»: así también salta si la
+   próxima comparación con el tracker le saca o le agrega otra cosa. */
+test('lo que corrigió el APK 8.5: el Tornasolado del Mazo inicial y el Cyan de tres de Personajes', () => {
+  const offeredIds = (expId, n) => variantsFor(appExpansion(expId), n).map((v) => v.id).sort()
+  for (const n of [33, 36, 66, 78, 88, 102, 103, 119, 133, 136, 148, 149, 150, 152, 153, 160, 171, 175])
+    assert.deepEqual(offeredIds('ley-inicial', n), ['azu', 'com', 'dor', 'gli', 'hol', 'nar', 'pla', 'roj', 'ros', 'ver'], `la ${n}`)
+  for (const n of [22, 42, 45, 55, 56, 59, 63, 91, 93, 99, 130, 131, 132, 134, 135, 143, 154, 155])
+    assert.deepEqual(offeredIds('ley-inicial', n), ['azu', 'com', 'dor', 'fuc', 'gli', 'hol', 'nar', 'pla', 'roj', 'ros', 'tor', 'tur'], `la ${n}`)
+  for (const n of [1053, 1055, 1056])
+    assert.deepEqual(offeredIds('ley-personajes', n), ['avi', 'azu', 'dor', 'fuc', 'hol', 'nar', 'pla', 'roj', 'ver'], `la ${n}`)
+  /* El Cyan sigue existiendo en Personajes: en las otras 18 hay marcas de verdad. */
+  assert.ok(offeredIds('ley-personajes', 957).includes('cya'), 'la 957 perdió el Cyan')
 })
 
 test('Guerreros Legendarios 1: 136 cartas, 43 con variantes y las seis «de caja» sin ninguna', () => {
