@@ -1199,6 +1199,27 @@ function UsersPage({ d, collections, onSessionExpired }) {
   )
 }
 
+/* UNA PUERTA A OTRA PANTALLA DEL PANEL: la tarjeta entera es el botón, con el dibujo grande en
+   su cuadro teñido, el nombre y la flecha. El dibujo llega como `children` (los trazos de un
+   SVG de 24 × 24): es decoración, lo que se lee es el nombre. */
+function Door({ name, onClick, children }) {
+  return (
+    <button type="button" className="panel-door" onClick={onClick}>
+      <span className="panel-door-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {children}
+        </svg>
+      </span>
+      <span className="panel-door-name">{name}</span>
+      <svg className="panel-door-go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </button>
+  )
+}
+
 function DashboardBody({ d, collections, period, onOpenUsers, onOpenButtons, onSessionExpired }) {
   const { usuarios: u, cartas: cardTotals } = d
 
@@ -1305,42 +1326,34 @@ function DashboardBody({ d, collections, period, onOpenUsers, onOpenButtons, onS
           «tengo una lista de usuarios, lo cual es medio falopa; me gustaría que me
           redirija a otra pantalla, así puedo agregarle filtros».
 
-          Lo que queda es el resumen —que es dato, y el que está mirando los números lo
-          necesita— con el botón al lado. Los tres números salen de los TOTALES del
-          servidor y no de contar las filas: la tabla puede venir cortada y entonces
-          contarla mentiría. Es el #97 al revés. */}
-      <section className="panel-card">
-      <h4>Uno por uno</h4>
-      <p className="summary-table">
-        {u.total} cuentas · {u.conCartas} con cartas · <b>{u.conApp} entran desde la app</b>
-      </p>
-      <p className="panel-go">
-        <button type="button" className="panel-go-btn" onClick={onOpenUsers}>
-          Ver las cuentas una por una
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </button>
-        <i>con filtros por provincia, cartas, WhatsApp y nombre</i>
-      </p>
-      </section>
+          Quedó un rato el resumen (cuentas, con cartas, desde la app) con el botón al lado:
+          eran los mismos números de «Totales históricos», repetidos. */}
+      {/* Y HOY ESA PUERTA ES UN ÍCONO CON SU NOMBRE, igual que la de «Botones» (cuánto se usa
+          cada botón de la app: otra pantalla, y sus números se piden recién al abrirla). Fueron
+          dos tarjetas, cada una con su título, un renglón de resumen o de aclaración y un botón.
+          Angel (2026-12-10): «son dos boxes llenos de info al pedo; con dos íconos grandes o
+          boxes mejor diseñados, que uno sea de usuarios y otro de botones, yo entiendo perfecto,
+          no hace falta tanto».
 
-      {/* LA PUERTA A «BOTONES»: cuánto se usa cada botón de la app. Es otra pantalla, como la de
-          las cuentas, y sus números se piden recién al abrirla. */}
-      <section className="panel-card">
-      <h4>Botones</h4>
-      <p className="panel-go">
-        <button type="button" className="panel-go-btn" onClick={onOpenButtons}>
-          Ver cuánto se usa cada botón
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </button>
-        <i>del más usado al menos usado, con los que no toca nadie</i>
-      </p>
-      </section>
+          Lo que decían de más ya está en otro lado: las cuentas, las que cargaron y las que
+          entran desde la app son tres de los cuatro «Totales históricos» de arriba, y qué trae
+          cada pantalla se ve al entrar. Cada puerta se llama como la pantalla a la que lleva
+          (`PANEL_TITLES`, en `App.jsx`). */}
+      <div className="panel-doors">
+        <Door name="Usuarios" onClick={onOpenUsers}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </Door>
+        <Door name="Botones" onClick={onOpenButtons}>
+          <path d="M14 4.1 12 6" />
+          <path d="m5.1 8-2.9-.8" />
+          <path d="m6 12-1.9 2" />
+          <path d="M7.2 2.2 8 5.1" />
+          <path d="M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z" />
+        </Door>
+      </div>
 
       {/* LA SALUD DEL FIERRO, AL FONDO — Angel: «ese cuadro con datos de la vm no va
           ahí». Es información de operación, no del producto, así que cierra el panel en
