@@ -1741,15 +1741,6 @@ button { cursor: pointer; }
   letter-spacing: .04em;
   line-height: 1.3;
 }
-/* LO QUE VA EN EL LUGAR DEL TÍTULO cuando la pantalla no tiene uno: el selector de álbum del
-   inicio. En el teléfono ocupa el ancho entero —es lo más parecido a una pestaña que tiene la
-   app, y estirado queda alineado con la barra de avance de abajo—; de ahí para arriba, lo suyo. */
-.page-lead { display: flex; flex: 0 1 auto; min-width: 0; }
-.page-lead > * { min-width: 0; }
-@media (max-width: 560px) {
-  .page-lead { flex: 1 1 100%; }
-  .page-lead > * { flex: 1 1 auto; }
-}
 /* LOS BOTONES DE LA PANTALLA. Envuelven de a uno entero si no entran. */
 .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 /* EL BOTÓN DE ENCABEZADO, UNO PARA TODA LA APP: «Agregar por número», «Carga masiva»,
@@ -2007,9 +1998,19 @@ html:has(.full-page) { scrollbar-gutter: auto; }
 /* El renglón de la cuenta mide lo que mide su número (32 px): con el interlineado de la página
    le quedaban 13 px de aire de más, que en escritorio ya se le sacaban y en el teléfono no. */
 .progress .tally { margin-top: 0; line-height: 1.1; }
+/* EL SELECTOR DE ÁLBUM, debajo del encabezado (2026-12-10): es al inicio lo que las pestañas al
+   Mercado y los períodos al Panel. Estuvo unas horas EN EL LUGAR del título, cuando el inicio
+   no tenía uno; con «Inicio» arriba, baja acá. En el teléfono ocupa el ancho entero —estirado
+   queda alineado con la cinta de arriba y con la barra de avance de abajo—; de ahí para arriba,
+   lo suyo. Con una sola colección a la vista no se dibuja (ni esta caja). */
+.album-bar { display: flex; margin: 0 0 16px; }
+.album-bar > * { min-width: 0; }
+@media (max-width: 560px) {
+  .album-bar > * { flex: 1 1 auto; }
+}
 /* EN EL TELÉFONO LOS BOTONES DE LA COLECCIÓN OCUPAN EL ANCHO, repartido entre los que haya, y
-   no quedan sueltos a la izquierda: van en su renglón, debajo del selector, y así terminan donde
-   terminan el selector de arriba y la barra de avance de abajo. Es lo que Angel pidió para el
+   no quedan sueltos a la izquierda: van en su renglón, debajo del título, y así terminan donde
+   terminan la cinta, el selector y la barra de avance de abajo. Es lo que Angel pidió para el
    selector y para los botones del Mercado («sueltos se ven descentrados»). Debajo de 360 px
    «Agregar por número» y «Carga masiva» no entraban juntos y quedaban uno debajo del otro: ahí
    pierden algo de relleno y entran (medido de 300 a 560). */

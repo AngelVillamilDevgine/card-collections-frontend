@@ -168,7 +168,7 @@ test('el ancho y la canaleta del contenido están UNA vez: los usan la barra de 
    tiene que parecer hecha por un mismo diseñador». Hasta ese día el Mercado y el Panel
    escribían a mano el enlace de volver y el renglón del título, y el inicio tenía otra cosa.
    Lo que no puede volver: una pantalla que arme el suyo, o dos dibujos de botón de encabezado. */
-const HEAD_CLASSES = ['page-head', 'page-head-row', 'page-title', 'page-title-icon', 'page-title-text', 'page-tag', 'page-lead', 'page-actions', 'page-head-holo', 'back-link']
+const HEAD_CLASSES = ['page-head', 'page-head-row', 'page-title', 'page-title-icon', 'page-title-text', 'page-tag', 'page-actions', 'page-head-holo', 'back-link']
 test('el encabezado de cada pantalla es PageHead: nadie más escribe sus clases, y el botón de encabezado es uno', () => {
   const head = withoutJsComments(read('PageHead.jsx'))
   for (const name of HEAD_CLASSES) assert.match(head, new RegExp(`["' ]${name}["' ]`), `PageHead no dibuja «${name}»`)
@@ -186,6 +186,17 @@ test('el encabezado de cada pantalla es PageHead: nadie más escribe sus clases,
   assert.equal(uses('App.jsx'), 2, 'App.jsx: el inicio y la cáscara del panel')
   assert.equal(uses('Market.jsx'), 1)
   assert.equal(uses('Dashboard.jsx'), 1)
+  /* EL INICIO TIENE TÍTULO, como las otras. Unas horas no tuvo: en su lugar iba el selector de
+     álbum (`lead`), y Angel: «el home quedó raro, ¿le podés agregar el título de Inicio?».
+     El selector va en su caja, debajo del encabezado, y PageHead ya no acepta nada en el lugar
+     del título. */
+  const app = withoutJsComments(read('App.jsx'))
+  const home = tagProps(app, 'PageHead')[0]
+  assert.match(home, /\btitle="Inicio"/, 'el encabezado del inicio dice «Inicio»')
+  assert.match(home, /\bicon="home"/, 'y lleva la casita del menú')
+  assert.doesNotMatch(head, /\blead\b|page-lead/, 'PageHead volvió a aceptar algo en el lugar del título')
+  assert.match(app, /\{albumSwitch && <div className="album-bar">\{albumSwitch\}<\/div>\}/, 'el selector de álbum va en su caja, debajo del encabezado')
+  assert.ok(app.indexOf('className="album-bar"') > app.indexOf('<PageHead') && app.indexOf('className="album-bar"') < app.indexOf('className="progress"'), 'el selector va entre el encabezado y el avance')
 
   /* El renglón mide lo mismo haya o no botones, y envuelve: por eso no hay cortes por pantalla. */
   const css = read('styles.css')

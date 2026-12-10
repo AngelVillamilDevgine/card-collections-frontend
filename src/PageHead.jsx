@@ -37,8 +37,6 @@ import { SectionIcon } from './Sidebar'
  *     `buttons`), que va a la izquierda del título en su cuadro teñido. Es un nombre y no un
  *     dibujo para que sea EL MISMO con el que se la ofrece en el menú o en su puerta: los dos
  *     lados se lo piden a `SectionIcon`. Va con el título: sin título a la vista no se dibuja.
- *   · `lead`: lo que va EN EL LUGAR del título cuando la pantalla no tiene uno. Hoy, el
- *     selector de álbum del inicio, que dice lo mismo que diría un título («qué estoy mirando»).
  *   · `actions`: los botones de esa pantalla, a la derecha. Si no entran al lado, bajan enteros.
  *     Van con la clase `page-action` (y `primary` el principal), que es de la hoja principal.
  *
@@ -48,11 +46,11 @@ import { SectionIcon } from './Sidebar'
 export default function PageHead({
   backLabel, onBack, backUse,
   title, tag, icon, titleRef, titleAs: Title = 'h1', titleHidden = false,
-  lead, actions,
+  actions,
 }) {
   const back = Boolean(backLabel && onBack)
   const shownTitle = title && !titleHidden
-  const row = Boolean(shownTitle || lead || actions)
+  const row = Boolean(shownTitle || actions)
   if (!back && !row && !title) return null
   return (
     <div className="page-head">
@@ -68,7 +66,7 @@ export default function PageHead({
       {title && titleHidden && <Title className="sr-only" tabIndex={-1} ref={titleRef}>{title}</Title>}
       {row && (
         <div className="page-head-row">
-          {shownTitle ? (
+          {shownTitle && (
             <Title className="page-title" tabIndex={titleRef ? -1 : undefined} ref={titleRef}>
               {icon && <span className="page-title-icon" aria-hidden="true"><SectionIcon section={icon} size={22} /></span>}
               {/* El nombre y su etiqueta van juntos en una caja: si la etiqueta no entra al lado,
@@ -78,7 +76,7 @@ export default function PageHead({
                 {tag && <em className="page-tag">{tag}</em>}
               </span>
             </Title>
-          ) : lead ? <div className="page-lead">{lead}</div> : null}
+          )}
           {actions && <div className="page-actions">{actions}</div>}
         </div>
       )}

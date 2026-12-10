@@ -2482,8 +2482,7 @@ export default function App() {
      del 2026-12-09 estuvo además en la barra de arriba, de escritorio para arriba, en el lugar
      del logo; Angel eligió sacarlo de ahí («en el contenido, barra vacía»): la barra de arriba
      es la de la plantilla UKO, que a la izquierda no lleva nada. */
-  /* Con una sola colección a la vista no hay selector: el encabezado dice su nombre. */
-  const albumName = availableCollections.find((c) => c.id === shownCollectionId)?.name ?? null
+  /* Con una sola colección a la vista no hay selector, y no se dibuja nada en su lugar. */
   const albumSwitch = availableCollections.length > 1 && (
     /* Las dos variables que ubican la pastilla que se desliza: cuántos
        segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
@@ -2587,23 +2586,25 @@ export default function App() {
           un lugar diferente». Era una franja blanca con su propia grilla; hoy va sobre el
           papel, en la misma columna y a la misma altura que el del Mercado y el del Panel.
 
-            · DONDE LAS OTRAS LLEVAN EL TÍTULO VA EL SELECTOR DE ÁLBUM (`lead`), que dice lo
-              mismo que diría un título —qué estoy mirando— y además deja cambiarlo. El
-              subtítulo de prosa («Mi colección · Cartas Cromeros · 2007–2008») se fue cuando
-              entró el selector. Con UNA sola colección a la vista no hay selector, y ahí va
-              su nombre como título (un `h2`: el `h1` de esta página es el logo de la barra).
-              Va acá y NO en la barra de filtros, por lo mismo que el botón del panel: en el
-              teléfono esa barra son lugares de ancho igual.
+            · EL TÍTULO ES «INICIO», con la casita del menú a su izquierda, como «Mercado» y
+              «Los números». Unas horas el encabezado no tuvo título: en su lugar iba el
+              selector de álbum, y con la cinta debajo quedaba un renglón de botones sin nombre.
+              Angel: «el home quedó raro, ¿le podés agregar el título de Inicio?». Es un `h2`:
+              el `h1` de esta página es el logo de la barra.
             · A LA DERECHA, LOS BOTONES DE LA COLECCIÓN (`actions`): los mismos `page-action`
-              que «Crear publicación» en el Mercado. Si no entran al lado del selector bajan
+              que «Crear publicación» en el Mercado. Si no entran al lado del título bajan
               enteros a su renglón; en el teléfono quedan debajo.
 
-          Debajo, el avance: cuánto llevo, y su barra de lado a lado. */}
+          DEBAJO DE LA CINTA, EL SELECTOR DE ÁLBUM: es a esta pantalla lo que las pestañas al
+          Mercado y los períodos al Panel —qué parte estoy mirando—. Va acá y NO en la barra de
+          filtros, por lo mismo que el botón del panel: en el teléfono esa barra son lugares de
+          ancho igual. Con UNA sola colección a la vista no hay selector y no va nada.
+
+          Y después el avance: cuánto llevo, y su barra de lado a lado. */}
       <div className="masthead">
         <div className="column">
           <PageHead
-            lead={albumSwitch}
-            title={albumSwitch ? null : albumName}
+            title="Inicio"
             titleAs="h2" icon="home"
             actions={album ? (
               <>
@@ -2663,6 +2664,7 @@ export default function App() {
               </>
             ) : null}
           />
+          {albumSwitch && <div className="album-bar">{albumSwitch}</div>}
           <div className="progress">
             {/* TRES BANDAS Y NO UN MONTÓN: el avance arriba, la barra, y debajo lo
                 secundario. Eran cuatro datos en una sola línea que además se partía
