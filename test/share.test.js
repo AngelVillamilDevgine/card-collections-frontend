@@ -35,6 +35,23 @@ test('la tarjeta lleva la foto de portada, el título y el precio', () => {
   assert.equal(meta(html, 'og:title'), sharePage({ ...LISTING, negotiable: false }).match(/og:title" content="([^"]*)"/)[1] + ' (negociable)')
 })
 
+/* UNA VENDIDA CONSERVA SU TARJETA (2026-12-10): sigue a la vista, así que su enlace se sigue
+   abriendo. La tarjeta lo dice adelante de todo, y sólo con un `true` de verdad. */
+test('la tarjeta de una vendida dice «Vendido», y sigue llevando a esa publicación', () => {
+  const html = sharePage({ ...LISTING, sold: true })
+  assert.equal(meta(html, 'og:title'), 'Vendido · Carta 1088 Verde Matrix · Guerreros Legendarios 1 · Leyenda · $ 15.000')
+  assert.equal(meta(html, 'og:image'), LISTING.cover)
+  assert.match(meta(html, 'og:description'), /ya se vendió/)
+  assert.equal(meta(html, 'og:url'), 'https://cromeros.com.ar/p?n=12')
+  assert.match(html, /<meta http-equiv="refresh" content="0; url=\/collection#mercado\/p\/12">/)
+  /* Sin el campo —una API de antes— o con otra cosa, es la tarjeta de siempre. */
+  for (const sold of [undefined, false, null, 'true', 1]) {
+    const usual = sharePage({ ...LISTING, sold })
+    assert.equal(usual, sharePage(LISTING), String(sold))
+    assert.doesNotMatch(meta(usual, 'og:description'), /vendió/)
+  }
+})
+
 test('a la persona la manda a esa publicación adentro de la app, sin una línea de JavaScript', () => {
   const html = sharePage(LISTING)
   assert.match(html, /<meta http-equiv="refresh" content="0; url=\/collection#mercado\/p\/12">/)
@@ -180,6 +197,16 @@ test('la tarjeta del catálogo dice de quién es, cuántas tiene y lleva la port
   assert.ok(!/<script/i.test(html))
   /* Con el número como texto —así llega de la dirección— es lo mismo. */
   assert.equal(sellerPage('7', HIS), html)
+})
+
+test('la portada del catálogo es la de la más nueva EN VENTA: una vendida no va primera', () => {
+  const sold = { ...HIS[0], status: 'sold' }, onSale = { ...HIS[1], status: 'approved' }
+  const html = sellerPage(7, [sold, onSale])
+  assert.equal(meta(html, 'og:image'), onSale.photos[0].url)
+  assert.match(meta(html, 'og:description'), /^2 publicaciones en el Mercado/, 'las vendidas están a la vista: se cuentan')
+  /* Si son todas vendidas, la más nueva. Y sin estado (una API de antes), la primera, como siempre. */
+  assert.equal(meta(sellerPage(7, [sold, { ...HIS[1], status: 'sold' }]), 'og:image'), sold.photos[0].url)
+  assert.equal(meta(sellerPage(7, HIS), 'og:image'), HIS[0].photos[0].url)
 })
 
 test('sin nombre o sin provincia la tarjeta sigue teniendo sentido, y sin foto va el ícono', () => {

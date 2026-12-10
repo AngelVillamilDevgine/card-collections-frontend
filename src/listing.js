@@ -119,13 +119,17 @@ const STATUS_LABELS = {
   pending: 'En revisión',
   approved: 'Publicada',
   paused: 'Pausada',
-  sold: 'Vendida',
+  sold: 'Vendido',
   rejected: 'No aprobada',
 }
 
 /* «Vencida» no es un estado guardado: es una publicada a la que se le pasó el plazo. El
    servidor ya no la muestra en el feed; a su dueño hay que decírselo, porque para él sigue
-   figurando como publicada. */
+   figurando como publicada.
+   Y el cartel de una vendida dice «VENDIDO», no «Vendida» como los otros (que hablan de la
+   publicación): es lo que se vendió —una carta, un lote, una caja—, es el único que ven todos,
+   y es la palabra que pidió Angel. Una vendida a la que se le pasó el plazo sigue siendo
+   vendida: lo vendido no vence. */
 export function statusOf(listing) {
   if (listing.status === 'approved' && listing.expired) return { id: 'expired', label: 'Vencida' }
   return { id: listing.status, label: STATUS_LABELS[listing.status] ?? listing.status }
@@ -173,8 +177,19 @@ export const sellerUrl = (sellerId) => sellerLink(sellerId)
 export const sellerTitle = (seller, mine = false) =>
   (mine ? 'Mis publicaciones' : `Publicaciones de ${seller?.name?.trim() || 'un coleccionista'}`)
 export const sellerShareText = (seller, mine = false) => `${sellerTitle(seller, mine)} en el Mercado de Cromeros`
-/* Sólo se comparte lo que cualquiera puede abrir: el enlace de una pausada no muestra nada. */
+/* Sólo se ofrece compartir lo que está EN VENTA: el enlace de una pausada no muestra nada, y
+   el de una vendida sí se abre —con su tarjeta, que dice «Vendido»—, pero el botón es para
+   vender. */
 export const canShare = (listing) => listing.status === 'approved' && !listing.expired
+
+/* LO VENDIDO SIGUE A LA VISTA (2026-12-10). Angel: «cuando marco algo como vendido no quiero que
+   deje de mostrarse, sólo que se agregue un chip que diga vendido sobre la miniatura de la card
+   en la parte de la imagen». Hasta ese día una vendida salía del feed, como una pausada. Hoy el
+   servidor la sigue mandando —en el feed, en el catálogo de su vendedor y por su enlace, con
+   sesión y sin ella— y acá se la reconoce por su estado.
+   `isOnView` es lo que ve cualquiera: la misma regla que `ON_VIEW` en el backend (market.js). */
+export const isSold = (listing) => listing.status === 'sold'
+export const isOnView = (listing) => isSold(listing) || canShare(listing)
 
 /* «2 dic»: el día en que salió. Sin año: una publicación dura treinta días. */
 export function publishedOn(listing) {

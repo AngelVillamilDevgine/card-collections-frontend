@@ -7,7 +7,7 @@ import {
 } from './api'
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
-  shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText,
+  shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView,
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -97,14 +97,15 @@ function useMarketRoute(signal) {
   return [route, go, back]
 }
 
-/* Qué le dice cada estado a su dueño. A los demás no les hace falta: sólo ven las publicadas. */
+/* Qué le dice cada estado a su dueño. A los demás no les hace falta: sólo ven las publicadas
+   y las vendidas, y de una vendida se les dice que se vendió (ver `ListingDetail`). */
 const OWNER_NOTES = {
   draft: 'Es un borrador: sólo vos lo ves.',
   pending: 'Está esperando revisión. Cuando se apruebe aparece en el Mercado.',
   approved: 'Está a la vista de todos durante 30 días.',
   expired: 'Pasaron los 30 días y ya no se muestra. Renovala para que vuelva.',
   paused: 'Está pausada: nadie más la ve hasta que la vuelvas a publicar.',
-  sold: 'La marcaste como vendida. Ya no se muestra.',
+  sold: 'Lo marcaste como vendido: sigue a la vista de todos, con el cartel «Vendido». Si no querés que se vea más, borrala.',
   rejected: 'No se aprobó. Podés borrarla y publicarla de nuevo.',
 }
 
@@ -113,7 +114,7 @@ const ACTION_LABELS = {
   pause: 'Pausar',
   resume: 'Volver a publicar',
   renew: 'Renovar 30 días',
-  sold: 'Marcar como vendida',
+  sold: 'Marcar como vendido',
   delete: 'Borrar',
   approve: 'Aprobar',
   reject: 'No aprobar',
@@ -122,7 +123,7 @@ const ACTION_LABELS = {
 /* Lo que no tiene vuelta atrás pregunta antes, diciendo qué va a pasar. */
 const CONFIRMATIONS = {
   delete: { question: '¿Borrar esta publicación? Se va con sus fotos y no se puede deshacer.', yes: 'Sí, borrar' },
-  sold: { question: '¿Ya la vendiste? Deja de mostrarse y no se puede volver a publicar.', yes: 'Sí, la vendí' },
+  sold: { question: '¿Ya lo vendiste? Sigue a la vista con el cartel «Vendido», y no se puede volver a poner en venta.', yes: 'Sí, lo vendí' },
   reject: { question: '¿No aprobarla? Su dueño la va a ver como «No aprobada».', yes: 'No aprobar' },
 }
 
@@ -239,7 +240,11 @@ function ListingCard({ listing, showStatus, onOpen }) {
     <button data-use="market.card" className="market-card" onClick={() => onOpen(listing)}>
       <span className="market-card-photo">
         {cover ? <img src={cover} alt="" loading="lazy" /> : <MarketIcon size={28} />}
-        {showStatus && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
+        {/* EL CARTEL «VENDIDO» VA SIEMPRE, EN CUALQUIER LISTA (2026-12-10). Angel: «cuando marco
+            algo como vendido no quiero que deje de mostrarse, sólo que se agregue un chip que
+            diga vendido sobre la miniatura». Los otros estados sólo le importan a su dueño, y
+            por eso van sólo en «Las mías» y en la revisión (`showStatus`). */}
+        {(showStatus || isSold(listing)) && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
       </span>
       <span className="market-card-text">
         <span className="market-card-title">{listing.title}</span>
@@ -259,6 +264,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
   const status = statusOf(listing)
+  const sold = isSold(listing)
   const photo = listing.photos[shown] ?? listing.photos[0]
   const facts = [
     kindLabel(listing.kind),
@@ -273,6 +279,8 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
     ...(reviewing ? ['approve', 'reject'] : []),
     ...(listing.mine ? ownerActions(listing) : admin ? ['delete'] : []),
   ]
+  /* Se le escribe al vendedor por lo que está EN VENTA. Por una vendida no: el botón le
+     mandaría un «¿sigue disponible?» por algo que ya dijo que vendió. */
   const canContact = !listing.mine && listing.status === 'approved' && !!listing.seller.whatsapp
 
   const [shared, share] = useShare()
@@ -301,12 +309,16 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
       </div>
 
       <div className="market-detail-info">
-        {(listing.mine || reviewing) && (
+        {/* EN QUÉ ANDA: a su dueño (y al admin que revisa) siempre. A los demás, sólo si se
+            vendió, que es lo único de su estado que les cambia algo: el mismo cartel de la
+            miniatura, y una línea que lo dice. */}
+        {(listing.mine || reviewing || sold) && (
           <p className="market-detail-state">
             <em className={`market-status market-status-${status.id}`}>{status.label}</em>
-            {listing.mine && <span>{listing.status === 'draft' && !listing.photos.length
+            {listing.mine ? <span>{listing.status === 'draft' && !listing.photos.length
               ? 'Quedó sin fotos, así que no se puede publicar. Borrala y creala de nuevo.'
-              : OWNER_NOTES[status.id]}</span>}
+              : OWNER_NOTES[status.id]}</span>
+              : sold && <span>Esta publicación ya se vendió.</span>}
           </p>
         )}
         <h2>{listing.title}</h2>
@@ -328,16 +340,19 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
           {publishedOn(listing) && <> · {publishedOn(listing)}</>}
           {listing.seller.account && <><br />Cuenta: {listing.seller.account}</>}
         </p>
-        {/* A todo lo que ese vendedor tiene a la vista: su catálogo. En una publicada y ajena;
-            la propia se maneja desde «Las mías», y de una que espera revisión no hay catálogo
-            que mostrar todavía. */}
-        {onSeller && !listing.mine && canShare(listing) && (
+        {/* A todo lo que ese vendedor tiene a la vista: su catálogo. En una ajena que está a
+            la vista —publicada o vendida: de una vendida es justo lo que sirve, ver qué más
+            tiene—; la propia se maneja desde «Las mías», y de una que espera revisión no hay
+            catálogo que mostrar todavía. */}
+        {onSeller && !listing.mine && isOnView(listing) && (
           <button data-use="market.listing.seller" type="button" className="market-link" onClick={() => onSeller(listing.seller)}>
             Ver todo lo que publica
           </button>
         )}
 
-        {guest && (
+        {/* Sin sesión, el llamador a entrar va por lo que está en venta: en una vendida,
+            entrar no da a quién escribirle. */}
+        {guest && !sold && (
           <JoinCall onLogin={onLogin}><b>¿Te interesa?</b> Entrá a tu cuenta para escribirle al vendedor.</JoinCall>
         )}
 
@@ -622,7 +637,7 @@ export default function Market({
   if (sellerListing) knownSeller.current = { ...sellerListing.seller, mine: sellerListing.mine }
   const seller = sellerMode && knownSeller.current?.id === routeSeller ? knownSeller.current : null
   /* En «Las mías», el enlace del catálogo propio: hace falta tener algo a la vista. */
-  const ownShared = !guest && !sellerMode && view === 'feed' && shownTab === 'mine' ? list?.find((l) => l.mine && canShare(l)) : null
+  const ownShared = !guest && !sellerMode && view === 'feed' && shownTab === 'mine' ? list?.find((l) => l.mine && isOnView(l)) : null
 
   return (
     <div className={`market-page full-page${guest ? ' market-guest' : ''}`}>

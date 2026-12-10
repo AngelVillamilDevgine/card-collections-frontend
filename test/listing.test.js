@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import { COLLECTIONS, withVariants, variantsFor, numbersOf } from '../src/collections.js'
 import {
   TITLE_MAX, PRICE_MAX, parsePrice, formatPrice, cardTitle, buildListing, statusOf, ownerActions, contactUrl,
+  isSold, isOnView,
 } from '../src/listing.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
@@ -174,6 +175,43 @@ test('una publicada a la que se le pasó el plazo es «Vencida», y sólo ésa',
   assert.equal(statusOf({ status: 'pending', expired: false }).label, 'En revisión')
 })
 
+/* LO VENDIDO SIGUE A LA VISTA (2026-12-10). Angel: «cuando marco algo como vendido no quiero que
+   deje de mostrarse, sólo que se agregue un chip que diga vendido sobre la miniatura de la card
+   en la parte de la imagen». El servidor la sigue mandando; acá se prueba lo que la pantalla
+   hace con ella: que el cartel salga en CUALQUIER lista, que diga «Vendido», y que nada le
+   prometa a nadie que «deja de mostrarse». */
+test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista, y no se le escribe al vendedor por eso', () => {
+  assert.deepEqual(statusOf({ status: 'sold', expired: false }), { id: 'sold', label: 'Vendido' })
+  assert.equal(statusOf({ status: 'sold', expired: true }).id, 'sold', 'una vendida no pasa a «Vencida»: lo vendido no vence')
+  assert.equal(isSold({ status: 'sold' }), true)
+  for (const status of ['draft', 'pending', 'approved', 'paused', 'rejected']) assert.equal(isSold({ status }), false, status)
+  /* Lo que ve cualquiera: la misma regla que ON_VIEW en el backend. */
+  for (const listing of [{ status: 'approved', expired: false }, { status: 'sold', expired: false }, { status: 'sold', expired: true }])
+    assert.equal(isOnView(listing), true, JSON.stringify(listing))
+  for (const listing of [{ status: 'approved', expired: true }, { status: 'pending' }, { status: 'paused' }, { status: 'draft' }, { status: 'rejected' }])
+    assert.equal(isOnView(listing), false, JSON.stringify(listing))
+
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  /* La tarjeta: el cartel va si la lista muestra estados O si está vendida. */
+  assert.match(market, /\{\(showStatus \|\| isSold\(listing\)\) && <em className=\{`market-status market-status-\$\{status\.id\}`\}>/, 'el cartel «Vendido» no sale en el feed')
+  /* La publicación abierta: el estado se le muestra a cualquiera si se vendió, con su línea. */
+  assert.match(market, /\{\(listing\.mine \|\| reviewing \|\| sold\) && \(/)
+  assert.match(market, /sold && <span>Esta publicación ya se vendió\.<\/span>/)
+  /* Por una vendida no se ofrece el WhatsApp ni el llamador a entrar; sí lo demás del vendedor. */
+  assert.match(market, /const canContact = !listing\.mine && listing\.status === 'approved' && /)
+  assert.match(market, /\{guest && !sold && \(/)
+  assert.match(market, /\{onSeller && !listing\.mine && isOnView\(listing\) && \(/)
+  /* Y a su dueño ya no se le dice que deja de mostrarse. */
+  const soldTexts = market.split('\n').filter((line) => /^\s*sold: /.test(line))
+  assert.equal(soldTexts.length, 3, 'la nota, el botón y la pregunta de «vendido»')
+  for (const line of soldTexts) assert.doesNotMatch(line, /[Dd]eja de mostrarse|no se muestra/, line.trim())
+  assert.ok(soldTexts.some((line) => /Sigue a la vista|sigue a la vista/.test(line)))
+  /* El cartel tiene su dibujo: en tinta llena, que se lee sobre cualquier foto. */
+  const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
+  assert.match(css, /\.market-status-sold \{[^}]*background: var\(--ink\);[^}]*color: var\(--white\);/)
+  assert.match(css, /\.market-card-photo \.market-status \{ position: absolute;/)
+})
+
 test('a cada estado, lo que su dueño puede hacer: son los movimientos que acepta el servidor', () => {
   const of = (status, extra = {}) => ownerActions({ status, expired: false, photos: [{ id: 1 }], ...extra })
   assert.deepEqual(of('draft'), ['publish', 'delete'])
@@ -184,6 +222,7 @@ test('a cada estado, lo que su dueño puede hacer: son los movimientos que acept
   assert.deepEqual(of('approved', { expired: true }), ['renew', 'sold', 'delete'])
   assert.deepEqual(of('paused'), ['resume', 'sold', 'delete'])
   assert.deepEqual(of('sold'), ['delete'])
+  assert.deepEqual(of('sold', { expired: true }), ['delete'])
   assert.deepEqual(of('rejected'), ['delete'])
 })
 

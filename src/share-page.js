@@ -92,13 +92,21 @@ const marketPage = () => page({
 })
 
 /* `listing` es lo que contesta `GET /api/market/share/:id` —{ id, title, price, negotiable,
-   cover }— o null si esa publicación no está a la vista. */
+   sold, cover }— o null si esa publicación no está a la vista.
+   UNA VENDIDA CONSERVA SU TARJETA (2026-12-10): sigue a la vista, así que su enlace se sigue
+   abriendo, y la tarjeta lo dice adelante de todo («Vendido · …»). Sólo con un `true` de
+   verdad: una API de antes, que no manda el campo, da la tarjeta de siempre. */
 export function sharePage(listing) {
   const id = listing && Number.isInteger(listing.id) && listing.id > 0 ? listing.id : null
   if (!id) return marketPage()
+  const sold = listing.sold === true
   return page({
-    title: `${listing.title} · ${pesos(listing.price)}${listing.negotiable ? ' (negociable)' : ''}`,
-    description: 'Mirá esta publicación en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.',
+    title: sold
+      ? `Vendido · ${listing.title} · ${pesos(listing.price)}`
+      : `${listing.title} · ${pesos(listing.price)}${listing.negotiable ? ' (negociable)' : ''}`,
+    description: sold
+      ? 'Esta publicación ya se vendió. Mirá lo que hay en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.'
+      : 'Mirá esta publicación en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.',
     image: safeImage(listing.cover),
     url: shareLink(id),
     target: `/collection#mercado/p/${id}`,
@@ -123,10 +131,14 @@ export function sellerPage(sellerId, listings) {
   const text = (value) => (typeof value === 'string' ? value.trim() : '')
   const who = text(own[0].seller.name) || 'un coleccionista'
   const where = text(own[0].seller.province)
+  /* La portada es la de la más nueva que está EN VENTA: desde que lo vendido sigue a la vista,
+     la más nueva puede ser una vendida, y no es lo que hay que mostrar primero. Si son todas
+     vendidas, la más nueva. */
+  const front = own.find((l) => l.status !== 'sold') ?? own[0]
   return page({
     title: `Publicaciones de ${who}${where ? ` · ${where}` : ''}`,
     description: `${own.length === 1 ? '1 publicación' : `${own.length} publicaciones`} en el Mercado de cromeros.com.ar: cartas, lotes y sobres de Dragon Ball Z.`,
-    image: safeImage(own[0].photos?.[0]?.url),
+    image: safeImage(front.photos?.[0]?.url),
     url: sellerLink(id),
     target: `/collection#mercado/v/${id}`,
     alt: `Publicaciones de ${who}`,

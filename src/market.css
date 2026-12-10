@@ -216,6 +216,10 @@
 .market-status-paused { border-color: var(--owned-line); background: var(--owned-bg); color: var(--owned-ink); }
 .market-status-expired,
 .market-status-rejected { border-color: var(--replace-line); background: var(--replace-bg); color: var(--replace-ink); }
+/* «VENDIDO» ES EL ÚNICO CARTEL QUE VEN TODOS (2026-12-10): va sobre la foto en cualquier lista
+   —una vendida sigue a la vista—, así que va en tinta llena, para leerse sobre cualquier imagen
+   y no confundirse con los avisos de arriba, que son para el dueño. */
+.market-status-sold { border-color: var(--ink); background: var(--ink); color: var(--white); }
 
 /* UNA PUBLICACIÓN: la foto y, al lado o debajo, todo lo demás. */
 .market-detail { display: grid; gap: 20px; }

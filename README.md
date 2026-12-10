@@ -58,6 +58,13 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   provincia, y el formulario avisa que en la publicación se van a ver.
 - Las publicaciones de una cuenta común esperan a que el administrador las apruebe. A él, el
   botón del Mercado le muestra cuántas esperan.
+- **Lo vendido sigue a la vista.** Marcar una publicación como vendida no la saca: queda donde
+  estaba —en el feed, en el catálogo de su vendedor y por su enlace, con sesión y sin ella—
+  con el cartel **«Vendido»** sobre la foto, y abierta dice que ya se vendió. Por una vendida
+  no se ofrece el WhatsApp, ni el llamador a entrar, ni «Compartir»; su enlace se sigue
+  abriendo y la vista previa dice «Vendido · …». No vence y no se puede volver a poner en
+  venta: para que no se vea más, su dueño la borra. Qué está a la vista lo decide la API;
+  acá es `isSold` / `isOnView`, en `src/listing.js`.
 - **Cada publicación tiene su dirección, `/p?n=<número>`**: es la que queda en la barra del
   navegador mientras se la mira y la que da el botón **Compartir**. La atiende una función de
   Cloudflare Pages (`functions/p/`, lo único del sitio que no es un archivo estático):
