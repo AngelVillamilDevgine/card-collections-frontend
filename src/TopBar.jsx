@@ -28,17 +28,20 @@
  * NO LLEVA «VOLVER» (Angel: «ese botón de volver que tiene la nav superior es horrible»): de
  * una vista de adentro se sale con el enlace del cuerpo (`.back-link`).
  *
- * `width` y `gutter` son el ancho y la canaleta del cuerpo de ESA pantalla: lo de adentro de la
- * barra queda alineado con el contenido de abajo, que es también lo que hace la plantilla (su
- * barra vive adentro del contenedor del contenido). Los ata `styles.test.js`.
+ * LO DE ADENTRO QUEDA ALINEADO CON EL CONTENIDO DE ABAJO, que es también lo que hace la
+ * plantilla (su barra vive adentro del contenedor del contenido). No recibe ningún ancho: la
+ * barra y el cuerpo de todas las pantallas comparten el marco de la app (`--page-width` y
+ * `--page-gutter`, en `styles.css`). Hasta el 2026-12-10 cada pantalla le pasaba el suyo
+ * (`width`, `gutter`), porque eran tres distintos; Angel: «el ancho cambia (…) queda todo
+ * diferente». Lo ata `styles.test.js`.
  *
  * Vive en el bundle principal y sus estilos en `styles.css` (`.topbar…`), no en la hoja de
  * ninguna sección: la usan pantallas que viajan aparte, y la cáscara que se muestra mientras
  * una de ésas todavía no llegó tiene que poder dibujarla. */
-export default function TopBar({ width = 920, gutter = 16, start, brand, account, children }) {
+export default function TopBar({ start, brand, account, children }) {
   return (
     <header className="topbar">
-      <div className="topbar-inner" style={{ '--topbar-width': `${width}px`, '--topbar-gutter': `${gutter}px` }}>
+      <div className="topbar-inner">
         {start}
         {brand}
         {(children || account) && (

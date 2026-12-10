@@ -11,6 +11,7 @@ import {
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
+import PageHead from './PageHead'
 import { routeHash, hrefFor } from './routes'
 import './market.css'
 
@@ -621,63 +622,51 @@ export default function Market({
 
   return (
     <div className={`market-page full-page${guest ? ' market-guest' : ''}`}>
-      {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), alineada a la columna de este
-          contenido, y es IGUAL a la del inicio y a la del Panel (2026-12-09): el botón del menú
+      {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), y es IGUAL a la del inicio y a la
+          del Panel (2026-12-09), en el mismo marco (2026-12-10): el botón del menú
           (`topbarStart`, que se dibuja debajo de 1024 px) y, a la derecha, el tema y la cuenta
           (`topbarAccount`), que arma la app. El título y «Crear publicación» viven en el
           cuerpo, más abajo: la barra de la plantilla no lleva título.
           SIN SESIÓN no hay menú ni cuenta: a la izquierda va el logo —es la única marca en
           pantalla para quien llegó por un enlace— y a la derecha, «Entrar». */}
-      <TopBar start={guest ? null : topbarStart} width={920} gutter={16} account={guest ? null : topbarAccount}
+      <TopBar start={guest ? null : topbarStart} account={guest ? null : topbarAccount}
               brand={guest ? <div className="topbar-brand"><img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" /></div> : null}>
-        {guest && <button data-use="market.bar.login" className="market-create market-enter" onClick={() => onLogin(false)}>Entrar</button>}
+        {guest && <button data-use="market.bar.login" className="page-action primary" onClick={() => onLogin(false)}>Entrar</button>}
       </TopBar>
 
-      {/* Lo que scrollea es ESTO y no la página: la barra queda quieta arriba, de borde a borde. */}
-      <div className="market-scroll" ref={page}>
-      <div className="market-body">
-        {/* PARA SALIR DE UNA VISTA DE ADENTRO: de una publicación o del formulario, al Mercado;
-            del catálogo de un vendedor, al Mercado entero. Era el «Volver» de la barra de
-            arriba, que Angel mandó sacar («es horrible»); acá dice a dónde lleva. Deshace UN
-            paso (`back`), igual que Atrás. La clase es de la hoja principal: la comparte
-            con el Panel. */}
-        {(view !== 'feed' || sellerMode) && (
-          <button data-use="market.back" type="button" className="back-link" onClick={back}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-            {sellerMode ? 'Todo el Mercado' : 'Volver al Mercado'}
-          </button>
-        )}
-        {/* EL TÍTULO DE LA PANTALLA VA ACÁ, EN EL CUERPO, y no en la barra de arriba (2026-12-09):
-            Angel eligió la barra limpia de la plantilla. Recibe el foco al cambiar de vista —es
-            lo que anuncia el cambio a un lector de pantalla—, y por eso existe también en una
-            publicación, donde no se ve: ahí el título a la vista es el de la publicación.
-            «Crear publicación» va a su derecha, en el feed. El cartelito «Beta» (Angel, al
-            lanzarlo) va pegado al nombre; si no entra al lado, baja debajo. Las clases son de
-            la hoja principal: las comparte el Panel. */}
-        {view === 'detail' ? (
-          <h1 className="sr-only" tabIndex={-1} ref={title}>Publicación</h1>
-        ) : (
-          <div className="page-head">
-            <h1 className="page-title" tabIndex={-1} ref={title}>
-              {view === 'form' ? 'Publicar' : 'Mercado'}
-              {view === 'feed' && <em className="page-tag">Beta</em>}
-            </h1>
-            {!guest && view === 'feed' && (
-              <button data-use="market.create" className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                {/* En angosto queda «Crear»: entero, a 320 px no entra al lado del título (el
-                    nombre completo lo sigue diciendo el aria-label). */}
-                <span>Crear<span className="market-create-rest"> publicación</span></span>
-              </button>
-            )}
-          </div>
-        )}
+      {/* Lo que scrollea es ESTO y no la página: la barra queda quieta arriba, de borde a borde.
+          La cáscara (`full-page`, `page-scroll`, `page-body`) es la de toda la app. */}
+      <div className="page-scroll" ref={page}>
+      <div className="page-body market-body">
+        {/* EL ENCABEZADO ES EL DE TODAS LAS PANTALLAS (`PageHead`, 2026-12-10):
+              · PARA SALIR DE UNA VISTA DE ADENTRO: de una publicación o del formulario, al
+                Mercado; del catálogo de un vendedor, al Mercado entero. Era el «Volver» de la
+                barra de arriba, que Angel mandó sacar («es horrible»); acá dice a dónde lleva.
+                Deshace UN paso (`back`), igual que Atrás.
+              · EL TÍTULO recibe el foco al cambiar de vista —es lo que anuncia el cambio a un
+                lector de pantalla—, y por eso existe también en una publicación, donde no se
+                ve (`titleHidden`): ahí el título a la vista es el de la publicación. El
+                cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre.
+              · «CREAR PUBLICACIÓN» va a su derecha, en el feed. */}
+        <PageHead
+          backLabel={view !== 'feed' || sellerMode ? (sellerMode ? 'Todo el Mercado' : 'Volver al Mercado') : null}
+          onBack={back} backUse="market.back"
+          title={view === 'detail' ? 'Publicación' : view === 'form' ? 'Publicar' : 'Mercado'}
+          titleHidden={view === 'detail'}
+          tag={view === 'feed' ? 'Beta' : null}
+          titleRef={title}
+          actions={!guest && view === 'feed' ? (
+            <button data-use="market.create" className="page-action primary" aria-label="Crear publicación" onClick={() => openView('nueva')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              {/* En angosto queda «Crear»: entero, a 320 px no entra al lado del título (el
+                  nombre completo lo sigue diciendo el aria-label). */}
+              <span>Crear<span className="market-create-rest"> publicación</span></span>
+            </button>
+          ) : null}
+        />
         {view === 'form' && (
           <MarketForm collections={collections} catalogs={catalogs} profileOpen={profileOpen}
                       onEditProfile={onEditProfile} onSessionExpired={onSessionExpired}

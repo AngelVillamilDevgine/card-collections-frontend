@@ -115,15 +115,9 @@ body:has(.panel-page) {
   --p-dev-android: #b8770a; --p-dev-iphone: #2f6fd0; --p-dev-windows: #0f8f7e;
   --p-dev-mac: #8e4fb0; --p-dev-ipad: #6b6258; --p-dev-linux: #d2552b;
   --p-dev-chromeos: #4f8f2f; --p-dev-tv: #c7417f; --p-dev-consola: #5f6b82; --p-dev-otro: #8d8a7c;
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  /* UNA COLUMNA: la barra de arriba —la de toda la app (`TopBar`, sus estilos están en
-     `styles.css`)— y, debajo, lo que scrollea. La barra va AFUERA de lo que scrollea: así
-     llega de borde a borde y la barra de scroll arranca debajo de ella. */
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  /* La cáscara de la página (que ocupa la pantalla, la barra afuera de lo que scrollea, la
+     barra lateral a la vista en escritorio) es la de toda la app: `.full-page`, en
+     `styles.css`. Acá va sólo lo propio: los colores. */
   background: var(--p-bg);
   color: var(--p-text);
 }
@@ -157,23 +151,10 @@ body:has(.panel-page) {
   --p-dev-mac: #c78fd6; --p-dev-ipad: #f3ead7; --p-dev-linux: #f08a5d;
   --p-dev-chromeos: #9ed27e; --p-dev-tv: #f28ab2; --p-dev-consola: #b8c1d1; --p-dev-otro: #8d8a7c;
 }
-.panel-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  /* Para que mida lo mismo por dentro que la barra de arriba, haya o no qué scrollear: es lo
-     que alinea el contenido de la barra con el del cuerpo (ver `.full-page > .topbar`). */
-  scrollbar-gutter: stable;
-  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
-}
-/* DE ESCRITORIO PARA ARRIBA LA BARRA LATERAL QUEDA A LA VISTA, igual que en el Mercado
-   (2026-12-02): el panel es una sección más de la app, no algo que la tapa. Tapándola, era la
-   única pantalla sin menú y con otra cabecera. Va debajo de la barra lateral (10). El telón
-   de sus modales se corre lo mismo, para que el modal quede centrado sobre el panel. */
+/* Lo que scrollea es `.page-scroll`, de `styles.css` (`.panel-scroll` queda como nombre para
+   frenarlo con un modal abierto, más abajo). El telón de los modales se corre lo mismo que la
+   página, para que el modal quede centrado sobre el panel y no sobre la barra lateral. */
 @media (min-width: 1024px) {
-  .panel-page { left: 248px; z-index: 9; }
   .panel-modal-backdrop { left: 248px; }
 }
 
@@ -208,16 +189,9 @@ body:has(.panel-page) {
 .stats .tiles.small.four .tile b { font-size: 25px; }
 .stats .tiles.small.four .tile-foot { font-size: 12px; }
 
-/* El cuerpo con un ancho cómodo de lectura y su canaleta a los costados. EL ANCHO Y LA
-   CANALETA SON LOS QUE EL PANEL LE PASA A LA BARRA DE ARRIBA (`width={760} gutter={16}` en
-   `Dashboard.jsx`): así «Volver» arranca donde arranca el contenido. Por eso la canaleta es
-   la misma en todos los anchos — en el teléfono fueron 14 px y la barra quedaba 2 corrida. */
-.panel-body {
-  max-width: 760px;
-  margin: 0 auto;
-  padding-inline: 16px;
-  padding-block: 18px 0;
-}
+/* EL ANCHO Y LA CANALETA DEL CUERPO SON LOS DE TODA LA APP (`.page-body`, en `styles.css`)
+   desde el 2026-12-10. Fueron 760 px «de lectura», y el panel era la pantalla más angosta de
+   las tres: al pasar del inicio al panel todo saltaba hacia el centro. */
 
 /* CADA SECCIÓN ES UNA TARJETA (2026-12-03), como en la plantilla UKO: el fondo de la página
    queda de fondo y lo que se lee va sobre una superficie propia, con un borde fino y una
@@ -232,6 +206,13 @@ body:has(.panel-page) {
   box-shadow: var(--p-shadow);
 }
 .panel-card > :last-child { margin-bottom: 0; }
+/* Los tramos del embudo («Embudo» y «Actividad en la app»), lado a lado donde entran: cada
+   tarjeta es una espina angosta, y apiladas en un cuerpo de 1120 dejaban la mitad derecha
+   vacía. El aire de abajo lo sigue poniendo cada tarjeta. */
+.panel-pair { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 14px; }
+@media (min-width: 1200px) {
+  .panel-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* El título de cada tarjeta, como los overlines de la landing. El corte del embudo
    («Actividad en la app») es una tarjeta más con este mismo título: un cambio de sección se

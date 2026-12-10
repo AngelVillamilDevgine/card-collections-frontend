@@ -100,6 +100,30 @@ primero, o cuando la página se va), sólo con sesión. Se leen en el panel, en 
 (`#panel/buttons`): del más usado al menos usado, con cuántas personas distintas tocaron cada
 uno y, al final, los que no tocó nadie. Los toques de las cuentas admin no entran.
 
+## El marco y el encabezado de cada pantalla
+
+Las tres pantallas —el inicio, el Mercado y el Panel— comparten **un marco** y **un
+encabezado**, para que al pasar de una a otra nada salte de lugar:
+
+- **El ancho y la canaleta del contenido están una sola vez**, en dos variables de
+  `src/styles.css`: `--page-width` (1120 px) y `--page-gutter` (24 px; 16 en el teléfono).
+  Las leen la barra de arriba y el cuerpo de todas las pantallas (`.topbar-inner`, `.column`,
+  `.sheet` y `.page-body`). Ninguna pantalla tiene un ancho propio.
+- **Una página entera** (el Mercado, el Panel) es `.full-page` > `TopBar` + `.page-scroll` >
+  `.page-body`. Esa cáscara también vive en `styles.css`, no en la hoja de cada sección.
+- **El encabezado es `src/PageHead.jsx`**: el enlace para salir de una vista de adentro, el
+  título con su etiqueta (o, en el inicio, el selector de álbum en su lugar), los botones de
+  esa pantalla a la derecha y, en el Panel, la cinta de colores. No dibuja lo que no le pasan.
+  Los botones de encabezado son todos `.page-action` (y `primary` el lleno).
+
+```jsx
+<PageHead backLabel="Volver al Mercado" onBack={back} backUse="market.back"
+          title="Publicar" titleRef={title} />
+```
+
+`test/styles.test.js` ata las dos cosas: una regla que le ponga su propio ancho a una de esas
+cajas, o una pantalla que arme su encabezado a mano, es un test en rojo.
+
 ## Correrlo
 
 ```sh

@@ -72,6 +72,7 @@ import {
 import NoticeDialog from './Notice'
 import { MarketIcon } from './MarketIcon'
 import TopBar from './TopBar'
+import PageHead from './PageHead'
 import { displayName, initialsOf } from './identity'
 import AccountActions from './AccountActions'
 
@@ -2477,6 +2478,8 @@ export default function App() {
      del 2026-12-09 estuvo además en la barra de arriba, de escritorio para arriba, en el lugar
      del logo; Angel eligió sacarlo de ahí («en el contenido, barra vacía»): la barra de arriba
      es la de la plantilla UKO, que a la izquierda no lleva nada. */
+  /* Con una sola colección a la vista no hay selector: el encabezado dice su nombre. */
+  const albumName = availableCollections.find((c) => c.id === shownCollectionId)?.name ?? null
   const albumSwitch = availableCollections.length > 1 && (
     /* Las dos variables que ubican la pastilla que se desliza: cuántos
        segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
@@ -2572,102 +2575,43 @@ export default function App() {
           el logo vive en esa barra lateral: acá el `h1` queda sólo para el lector de pantalla
           (recortado, no `display: none`) y la barra no lleva nada a la izquierda, como la de
           la plantilla. El selector de álbum, que estuvo ahí unas horas, volvió al encabezado. */}
-      <TopBar width={1120} gutter={24} start={menuButton} account={accountActions}
+      <TopBar start={menuButton} account={accountActions}
               brand={<h1 className="topbar-brand topbar-brand-home"><img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" /></h1>} />
 
-      {/* Ya no es un `<header>`: el de la página es la barra de arriba. Esto es lo que va
-          debajo —qué álbum estoy mirando y cuánto llevo—. */}
+      {/* EL ENCABEZADO DEL INICIO ES EL DE TODAS LAS PANTALLAS (`PageHead`, 2026-12-10). Angel:
+          «la aplicación tiene que parecer hecha por un mismo diseñador, no cada cosa hecha por
+          un lugar diferente». Era una franja blanca con su propia grilla; hoy va sobre el
+          papel, en la misma columna y a la misma altura que el del Mercado y el del Panel.
+
+            · DONDE LAS OTRAS LLEVAN EL TÍTULO VA EL SELECTOR DE ÁLBUM (`lead`), que dice lo
+              mismo que diría un título —qué estoy mirando— y además deja cambiarlo. El
+              subtítulo de prosa («Mi colección · Cartas Cromeros · 2007–2008») se fue cuando
+              entró el selector. Con UNA sola colección a la vista no hay selector, y ahí va
+              su nombre como título (un `h2`: el `h1` de esta página es el logo de la barra).
+              Va acá y NO en la barra de filtros, por lo mismo que el botón del panel: en el
+              teléfono esa barra son lugares de ancho igual.
+            · A LA DERECHA, LOS BOTONES DE LA COLECCIÓN (`actions`): los mismos `page-action`
+              que «Crear publicación» en el Mercado. Si no entran al lado del selector bajan
+              enteros a su renglón; en el teléfono quedan debajo.
+
+          Debajo, el avance: cuánto llevo, y su barra de lado a lado. */}
       <div className="masthead">
         <div className="column">
-          <div className="mark">
-            {/* QUÉ ÁLBUM ESTOY MIRANDO. Píldoras y no un `<select>`: con dos opciones el
-                desplegable es un click de más.
+          <PageHead
+            lead={albumSwitch}
+            title={albumSwitch ? null : albumName}
+            titleAs="h2"
+            actions={album ? (
+              <>
+                {/* «AGREGAR POR NÚMERO» — lo pidió Angel. Es una entrada y no tiene que competir
+                    con la colección: por eso es de contorno y no el botón lleno.
 
-                SE LLEVA EL RENGLÓN DEL SUBTÍTULO, y el subtítulo se va. Decía «Mi colección
-                · Cartas Cromeros · 2007–2008», que es el nombre de la colección escrito en
-                prosa: el selector dice lo mismo y además deja cambiarla. Y así el
-                encabezado no gana una fila — en angosto es una grilla donde cada hijo
-                tiene su `grid-area` a mano, y un hermano nuevo sin área se auto-coloca en
-                una fila implicita. Eso ya llevó el encabezado de 162 a 266 px una vez.
-
-                Va en el encabezado y NO en la barra de filtros, por lo mismo que el botón
-                del panel: en teléfono esa barra son cinco lugares de ancho igual. */}
-            {/* EL SELECTOR ES UN CONTROL DE DOS POSICIONES, no dos botones sueltos, y eso
-                es lo que arregla cómo se leía — Angel: «el selector de Cromeros / Leyenda
-                está poco pulido». Eran dos píldoras con el mismo aire que «Panel» y «Mi
-                perfil», que son acciones: parecían tres cosas de la misma clase cuando
-                una es «qué estoy mirando» y las otras «llevame a otro lado». Metidas en
-                un riel se lee de una que son dos caras de lo mismo y que hay una elegida.
-
-                Y CADA UNA DICE CÓMO VAS, que es lo que hace que el selector sirva y no
-                sólo se vea mejor: con dos álbumes de 1936 y 1097 huecos, «cómo voy en el
-                otro» era una pregunta que obligaba a cambiar de álbum para contestarla. */}
-            {albumSwitch}
-          </div>
-          {/* La columna derecha es el avance y nada más. Fue también el lugar de los botones de
-              la cuenta («Panel», «Mi perfil» y después el del menú): los dos primeros se
-              mudaron a la barra lateral y el del menú, a la barra de arriba (`TopBar`). */}
-          <div className="side">
-            <div className="progress">
-              {/* TRES BANDAS Y NO UN MONTÓN: el avance arriba, la barra, y debajo lo
-                  secundario. Eran cuatro datos en una sola línea que además se partía
-                  —«de 1936 / cartas», «20 / repetidas»— y Angel lo dijo tal cual: «parece
-                  un conjunto de cosas agrupadas simplemente».
-
-                  El porcentaje se va al EXTREMO DERECHO, alineado con el final de la
-                  barra que tiene abajo: así deja de ser un cuarto dato suelto y pasa a
-                  decir cuánto de esa barra está lleno. */}
-              {/* El número y su barra van juntos en un envoltorio: de escritorio para arriba el
-                  avance es UN renglón —esto a la izquierda, lo demás a la derecha— y sin
-                  envoltorio no hay cómo apilar estas dos cosas adentro de esa fila. */}
-              <div className="progress-meter">
-                <div className="tally">
-                  <span className="large">{summary.owned}</span>
-                  {/* El porcentaje sale de los mismos dos números que están al lado, así que
-                      no puede contradecirlos — y vale igual en los dos álbumes porque los dos
-                      cuentan huecos. Ver `albumPercent`. */}
-                  <span className="of">de {summary.total} cartas</span>
-                  <span className="pct">{albumPercent(summary.owned, summary.total)}%</span>
-                </div>
-                {/* Con condición, los tres tramos. Sin condición —Leyenda— uno solo y
-                    neutro: `conditionCounts[condition ?? 'bien']++` mete TODO en `bien`, así que las tres
-                    franjas pintarían «buen estado» sobre un álbum que no tiene estado. */}
-                <div className="bar">
-                  {album?.condicion ? (
-                    <>
-                      <span className="s-good" style={{ width: `${pct(summary.bien)}%` }} />
-                      <span className="s-perfect" style={{ width: `${pct(summary.perfecta)}%` }} />
-                      <span className="s-replace" style={{ width: `${pct(summary.reemplazar)}%` }} />
-                    </>
-                  ) : (
-                    <span className="s-only" style={{ width: `${pct(summary.owned)}%` }} />
-                  )}
-                </div>
-              </div>
-              {/* ACÁ VIVÍA TAMBIÉN «N repetidas» Y SE FUE el 2026-10-19 — Angel: «sacá
-                  ese indicador de repetidas, no tiene sentido». El filtro «Repetidas» de
-                  la barra ya lleva su contador, así que el mismo dato estaba dos veces en
-                  la pantalla y encima con números distintos: el filtro cuenta HUECOS con
-                  más de una y éste contaba UNIDADES sobrantes, o sea «14» arriba y «20»
-                  abajo para lo mismo.
-
-                  Queda el «te falta N», que es un BOTÓN y no un cartel porque lo que
-                  sigue después de leerlo es ir a esa expansión: te lleva, abriéndola si
-                  estaba plegada. Ver `closestToComplete`. */}
-              {almostButton}
-              {/* «AGREGAR POR NÚMERO» — lo pidió Angel. Va acá, debajo de la barra, y NO
-                  en la barra de filtros: en teléfono ésa son cinco lugares de ancho igual
-                  y un sexto les saca el 20% a todos (está medido). Es de la familia de
-                  pills terciarias («Panel»), porque es una entrada y no tiene que competir
-                  con la colección.
-
-                  Sólo en álbumes CON condición (hoy Cromeros, que es lo pedido): ahí todo
-                  OK produce una respuesta visible — pregunta el estado, o el propio
-                  diálogo anuncia la repetida. En Leyenda una carta sin variantes se marca
-                  muda, y un botón que a veces no muestra nada parece roto. */}
-              <div className="progress-actions">
-                {album?.condicion && numberRun && (
-                  <button data-use="home.add-number" type="button" className="add-number" onClick={() => setAddByNumberPrompt({ notice: null })}>
+                    Sólo en álbumes CON condición (hoy Cromeros, que es lo pedido): ahí todo
+                    OK produce una respuesta visible — pregunta el estado, o el propio
+                    diálogo anuncia la repetida. En Leyenda una carta sin variantes se marca
+                    muda, y un botón que a veces no muestra nada parece roto. */}
+                {album.condicion && numberRun && (
+                  <button data-use="home.add-number" type="button" className="page-action" onClick={() => setAddByNumberPrompt({ notice: null })}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          strokeWidth="2.6" strokeLinecap="round" aria-hidden="true" focusable="false">
                       <path d="M12 5v14M5 12h14" />
@@ -2675,21 +2619,19 @@ export default function App() {
                     Agregar por número
                   </button>
                 )}
-                {/* CARGA MASIVA, al lado de «Agregar por número» y sólo en Cromeros (pedido de Angel). Con
-                    la misma condición que el de al lado: hace falta el estado y los números pelados. */}
-                {album && (
-                  <button data-use="home.bulk" type="button" className="add-number" onClick={() => setBulkOpen(true)}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                      <path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
-                    </svg>
-                    Carga masiva
-                  </button>
-                )}
+                {/* CARGA MASIVA, al lado de «Agregar por número» (pedido de Angel). Va en todas las
+                    colecciones desde el 2026-11-08. */}
+                <button data-use="home.bulk" type="button" className="page-action" onClick={() => setBulkOpen(true)}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
+                  </svg>
+                  Carga masiva
+                </button>
                 {/* «ACABADOS», sólo donde el catálogo trae fotos (hoy Leyenda): la tabla de cuadrados para
                     reconocer cuál es el de tu carta. Lo enciende el DATO y no el id de la colección. */}
-                {album?.fotos && (
-                  <button data-use="home.finishes" type="button" className="add-number" onClick={() => setFinishGuideOpen(true)}>
+                {album.fotos && (
+                  <button data-use="home.finishes" type="button" className="page-action" onClick={() => setFinishGuideOpen(true)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                       <rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" />
@@ -2703,8 +2645,8 @@ export default function App() {
                     Angel dejó de saber qué hacía: «cuando era lo único que había estaba bien,
                     ahora no se entiende qué hace». Hasta 560 px éste no se ve: va el de la barra
                     de abajo (`.share`), que ahí es un lugar más, con ícono y rótulo. Son dos
-                    botones y la hoja enciende uno, como el selector. */}
-                <button data-use="home.export" type="button" className={`add-number export-here${winking ? ' wink' : ''}`} onClick={openExport}>
+                    botones y la hoja enciende uno. */}
+                <button data-use="home.export" type="button" className={`page-action export-here${winking ? ' wink' : ''}`} onClick={openExport}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                     <g transform="translate(0.09 3.31) scale(0.86)">
@@ -2714,8 +2656,52 @@ export default function App() {
                   </svg>
                   Exportar
                 </button>
-              </div>
+              </>
+            ) : null}
+          />
+          <div className="progress">
+            {/* TRES BANDAS Y NO UN MONTÓN: el avance arriba, la barra, y debajo lo
+                secundario. Eran cuatro datos en una sola línea que además se partía
+                —«de 1936 / cartas», «20 / repetidas»— y Angel lo dijo tal cual: «parece
+                un conjunto de cosas agrupadas simplemente».
+
+                El porcentaje se va al EXTREMO DERECHO, alineado con el final de la
+                barra que tiene abajo: así deja de ser un cuarto dato suelto y pasa a
+                decir cuánto de esa barra está lleno. */}
+            <div className="tally">
+              <span className="large">{summary.owned}</span>
+              {/* El porcentaje sale de los mismos dos números que están al lado, así que
+                  no puede contradecirlos — y vale igual en los dos álbumes porque los dos
+                  cuentan huecos. Ver `albumPercent`. */}
+              <span className="of">de {summary.total} cartas</span>
+              <span className="pct">{albumPercent(summary.owned, summary.total)}%</span>
             </div>
+            {/* Con condición, los tres tramos. Sin condición —Leyenda— uno solo y
+                neutro: `conditionCounts[condition ?? 'bien']++` mete TODO en `bien`, así que las tres
+                franjas pintarían «buen estado» sobre un álbum que no tiene estado. */}
+            <div className="bar">
+              {album?.condicion ? (
+                <>
+                  <span className="s-good" style={{ width: `${pct(summary.bien)}%` }} />
+                  <span className="s-perfect" style={{ width: `${pct(summary.perfecta)}%` }} />
+                  <span className="s-replace" style={{ width: `${pct(summary.reemplazar)}%` }} />
+                </>
+              ) : (
+                <span className="s-only" style={{ width: `${pct(summary.owned)}%` }} />
+              )}
+            </div>
+            {/* ACÁ VIVÍA TAMBIÉN «N repetidas» Y SE FUE el 2026-10-19 — Angel: «sacá
+                ese indicador de repetidas, no tiene sentido». El filtro «Repetidas» de
+                la barra ya lleva su contador, así que el mismo dato estaba dos veces en
+                la pantalla y encima con números distintos: el filtro cuenta HUECOS con
+                más de una y éste contaba UNIDADES sobrantes, o sea «14» arriba y «20»
+                abajo para lo mismo.
+
+                Queda el «te falta N», que es un BOTÓN y no un cartel porque lo que
+                sigue después de leerlo es ir a esa expansión: te lleva, abriéndola si
+                estaba plegada. Ver `closestToComplete`. Acá se ve debajo de 1024 px; de
+                ahí para arriba va en la franja de los filtros. */}
+            {almostButton}
           </div>
         </div>
       </div>
@@ -3063,12 +3049,13 @@ export default function App() {
               esperan los datos, así que al montar no cambia el texto. */}
           <Suspense fallback={
             <div className="panel-page full-page">
-              <TopBar start={menuButton} width={760} gutter={16} account={accountActions} />
-              <div className="panel-body stats">
-                <div className="page-head page-head-holo">
-                  <h1 className="page-title">{PANEL_TITLES[panelView]}</h1>
+              <TopBar start={menuButton} account={accountActions} />
+              <div className="page-scroll">
+                <div className="page-body stats">
+                  <PageHead backLabel={panelView !== 'numbers' ? 'Volver a los números' : null} onBack={backToPanelNumbers}
+                            title={PANEL_TITLES[panelView]} holo />
+                  <p className="nothing">Buscando…</p>
                 </div>
-                <p className="nothing">Buscando…</p>
               </div>
             </div>
           }>

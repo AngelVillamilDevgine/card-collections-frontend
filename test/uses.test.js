@@ -285,20 +285,37 @@ const UNNAMED = [
   { file: 'App.jsx', tag: 'a', has: 'className="skip"', why: 'el enlace de saltar a las cartas, que es de accesibilidad' },
 ]
 
-/* El valor de `data-use` de una etiqueta: `{ literal }` o `{ prefix }` (una plantilla, hasta su
-   primer `${`), o null si no lo tiene. */
-function useOf(tagText) {
+/* UN BOTÓN QUE DIBUJA UN COMPONENTE COMPARTIDO: el enlace de volver del encabezado de cada
+   pantalla (`PageHead`, 2026-12-10). Su nombre no puede estar escrito en el componente —es uno
+   por pantalla—: le llega por la prop `backUse`, y lo que se revisa es cada lugar que lo usa. */
+const PASSED = { file: 'PageHead.jsx', component: 'PageHead', prop: 'backUse', handler: 'onBack' }
+/* Un <PageHead> con enlace de volver y SIN nombre, a propósito. */
+const UNNAMED_HEADS = [
+  { file: 'App.jsx', has: 'onBack={backToPanelNumbers}', why: 'la cáscara del panel mientras su pedazo viaja: es del panel, y sus botones no se cuentan' },
+]
+
+/* El valor de `data-use` de una etiqueta: `{ literal }`, `{ prefix }` (una plantilla, hasta su
+   primer `${`) o `{ passed }` (el de `PageHead`, que lo recibe por prop); null si no lo tiene. */
+function useOf(tagText, file) {
   const literal = tagText.match(/\sdata-use="([^"]*)"/)
   if (literal) return { literal: literal[1] }
   const template = tagText.match(/\sdata-use=\{`([^`$]*)\$\{/)
   if (template) return { prefix: template[1] }
+  if (file === PASSED.file && tagText.includes(` data-use={${PASSED.prop}}`)) return { passed: true }
   return /\sdata-use=/.test(tagText) ? { odd: true } : null
 }
 
 const DECLARED = JSX_FILES.flatMap((file) => {
   const source = read(file)
-  return ['button', 'a'].flatMap((tag) => openTags(source, tag).map((t) => ({ file, tag, ...t, use: useOf(t.text) })))
+  return ['button', 'a'].flatMap((tag) => openTags(source, tag).map((t) => ({ file, tag, ...t, use: useOf(t.text, file) })))
 })
+/* Cada <PageHead> del código: si lleva enlace de volver, y con qué nombre. */
+const HEADS = JSX_FILES.flatMap((file) => openTags(read(file), PASSED.component).map((t) => ({
+  file, ...t,
+  back: t.text.includes(` ${PASSED.handler}=`),
+  use: t.text.match(new RegExp(`\\s${PASSED.prop}="([^"]*)"`))?.[1] ?? null,
+  oddUse: new RegExp(`\\s${PASSED.prop}=\\{`).test(t.text),
+})))
 
 test('NINGÚN botón sin nombre: cada <button> y cada <a> del código declara su data-use', () => {
   assert.ok(DECLARED.length > 120, 'no se encontraron los botones: ¿cambió cómo se los busca?')
@@ -318,6 +335,21 @@ test('NINGÚN botón sin nombre: cada <button> y cada <a> del código declara su
   assert.deepEqual(DECLARED.filter((t) => t.use?.odd).map((t) => `${t.file}:${t.line}`), [], 'un data-use que no es ni un texto ni una plantilla')
 })
 
+test('el enlace de volver de cada pantalla lleva su nombre: lo dibuja PageHead y se lo pasa quien lo usa', () => {
+  assert.equal(DECLARED.filter((t) => t.use?.passed).length, 1, 'PageHead dibuja UN botón con el nombre que le pasan')
+  assert.ok(HEADS.length >= 4, 'no encontré los <PageHead> del código')
+  assert.deepEqual(HEADS.filter((h) => h.oddUse).map((h) => `${h.file}:${h.line}`), [], `${PASSED.prop} tiene que ser un texto: si no, este test no lo puede leer`)
+  const exempt = (h) => ADMIN_ONLY_FILES.includes(h.file) || UNNAMED_HEADS.some((u) => u.file === h.file && h.text.includes(u.has))
+  const backs = HEADS.filter((h) => h.back)
+  assert.ok(backs.some((h) => !exempt(h)), 'no encontré ningún enlace de volver fuera del panel')
+  assert.deepEqual(backs.filter((h) => !exempt(h) && !h.use).map((h) => `${h.file}:${h.line}`), [],
+    `un <PageHead> con enlace de volver y sin ${PASSED.prop}: ese botón no se va a contar nunca`)
+  assert.deepEqual(HEADS.filter((h) => exempt(h) && h.use).map((h) => `${h.file}:${h.line}`), [], 'el panel no lleva nombres')
+  assert.deepEqual(HEADS.filter((h) => h.use && !h.back).map((h) => `${h.file}:${h.line}`), [], 'un nombre para un enlace de volver que no se dibuja')
+  for (const u of UNNAMED_HEADS)
+    assert.equal(HEADS.filter((h) => h.file === u.file && h.text.includes(u.has)).length, 1, `la excepción «${u.why}» ya no señala exactamente un <PageHead>`)
+})
+
 test('data-use va sólo en botones y enlaces: en otra cosa no lo encontraría el test de arriba', () => {
   for (const file of JSX_FILES) {
     const inSource = (read(file).match(/\sdata-use=/g) ?? []).length
@@ -327,7 +359,7 @@ test('data-use va sólo en botones y enlaces: en otra cosa no lo encontraría el
 })
 
 test('la lista de nombres del panel y el código dicen lo mismo, en las dos direcciones', () => {
-  const literals = new Set(DECLARED.filter((t) => t.use?.literal).map((t) => t.use.literal))
+  const literals = new Set([...DECLARED.filter((t) => t.use?.literal).map((t) => t.use.literal), ...HEADS.filter((h) => h.use).map((h) => h.use)])
   const prefixes = [...new Set(DECLARED.filter((t) => t.use?.prefix).map((t) => t.use.prefix))]
   const labelled = Object.keys(USE_LABELS)
   /* Del código a la lista: sin su renglón, el botón se muestra con el nombre crudo y nunca

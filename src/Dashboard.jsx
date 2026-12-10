@@ -11,6 +11,7 @@ import { albumPercent } from './collections'
 import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './health'
 import NoticesAdmin from './NoticesAdmin'
 import TopBar from './TopBar'
+import PageHead from './PageHead'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
 
@@ -420,7 +421,10 @@ function Spine({ nodes, title = null }) {
     if (x.section) segments.push({ title: x.section, items: [] })
     segments[segments.length - 1].items.push(x)
   }
-  return segments.map((s, i) => (
+  /* DOS TRAMOS VAN LADO A LADO donde hay ancho (2026-12-10): desde que el cuerpo del panel
+     mide lo que el de toda la app, dos tarjetas de una espina cada una, apiladas, dejaban
+     media pantalla vacía a la derecha. En el teléfono siguen una debajo de la otra. */
+  const cards = segments.map((s, i) => (
     <section className="panel-card" key={s.title ?? i}>
       {s.title && <h4>{s.title}</h4>}
       <ol className="journey">
@@ -445,6 +449,7 @@ function Spine({ nodes, title = null }) {
       </ol>
     </section>
   ))
+  return cards.length > 1 ? <div className="panel-pair">{cards}</div> : cards
 }
 
 /* EL VIAJE DEL PERÍODO — y acá la costura vieja DESAPARECE: con el filtro puesto, todas
@@ -679,30 +684,19 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
           No lleva título ni «Volver» (2026-12-09): el título vive en el cuerpo, con la cinta
           de colores de la landing debajo; de la lista de cuentas se vuelve a los números con
           el enlace del cuerpo, y a las cartas, con «Inicio». */}
-      <TopBar start={topbarStart} width={760} gutter={16} account={topbarAccount} />
-      {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. */}
-      <div className="panel-scroll" ref={pageRef}>
-      <div className="panel-body stats">
-        {/* De una vista de adentro (las cuentas, los botones) a los números: era el «Volver» de
-            la barra de arriba. Deshace UN paso, igual que Atrás. La clase es de la hoja
-            principal (la comparte el Mercado). */}
-        {view !== 'numbers' && (
-          <button type="button" className="back-link" onClick={onBackToNumbers}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-            Volver a los números
-          </button>
-        )}
-        {/* EL TÍTULO, EN EL CUERPO (2026-12-09): la barra de arriba es la de la plantilla, que
-            no lleva título. Recibe el foco al cambiar de vista, que es lo que anuncia el cambio
-            a un lector de pantalla. La cinta de colores de la landing —la firma del Panel, que
-            era el borde de su barra— va debajo. Las clases son de la hoja principal: las usa
-            también la cáscara que se ve mientras este pedazo todavía viaja. */}
-        <div className="page-head page-head-holo">
-          <h1 className="page-title" tabIndex={-1} ref={titleRef}>{title ?? 'Los números'}</h1>
-        </div>
+      <TopBar start={topbarStart} account={topbarAccount} />
+      {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. La cáscara
+          (`full-page`, `page-scroll`, `page-body`) es la de toda la app. */}
+      <div className="page-scroll panel-scroll" ref={pageRef}>
+      <div className="page-body stats">
+        {/* EL ENCABEZADO ES EL DE TODAS LAS PANTALLAS (`PageHead`, 2026-12-10): de una vista de
+            adentro (las cuentas, los botones) se vuelve a los números con su enlace, que deshace
+            UN paso, igual que Atrás; el título recibe el foco al cambiar de vista, que es lo que
+            anuncia el cambio a un lector de pantalla; y debajo va la cinta de colores de la
+            landing —la firma del Panel, que fue el borde de su barra—. Lo usa también la
+            cáscara que se ve mientras este pedazo todavía viaja. */}
+        <PageHead backLabel={view !== 'numbers' ? 'Volver a los números' : null} onBack={onBackToNumbers}
+                  title={title ?? 'Los números'} titleRef={titleRef} holo />
         {/* EL FILTRO DE PERÍODO, PRIMERO EN EL CUERPO y NO en la cabecera — lo marcó
             Angel: un filtro no comparte estructura con un título y un botón de volver.
             Sólo aparece si el back ya manda los períodos.

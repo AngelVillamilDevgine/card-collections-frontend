@@ -15,7 +15,7 @@
  * clase no puede existir en `styles.css`. */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8')
 const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')
@@ -84,60 +84,130 @@ test('en market.css todo empieza con .market-, y ese prefijo no lo usa ninguna o
   }
 })
 
-/* LA BARRA DE ARRIBA SE ALINEA CON EL CONTENIDO DE CADA PANTALLA (2026-12-02). `TopBar` es
-   una sola para toda la app, pero cada pantalla le pasa el ancho y la canaleta de SU cuerpo:
-   el fondo va de borde a borde y lo de adentro —«Volver», el título, el botón— arranca y
-   termina donde arranca y termina el contenido de abajo. Ese par de números vive en dos
-   lados que no se pueden importar uno al otro (un atributo en el JSX y una regla en la hoja
-   de esa pantalla), y si se separan nada avisa: la barra queda unos píxeles corrida y listo.
-
-   Ya pasó el día que se hizo: `.panel-body` bajaba su canaleta a 14 px en el teléfono y la
-   barra seguía en 16. Por eso además se exige UNA sola regla por cuerpo: una segunda adentro
-   de un `@media` es exactamente ese caso. */
+/* EL MARCO DE TODAS LAS PANTALLAS ES UNO (2026-12-10). Angel: «hay algo raro entre cada
+   pantalla, el ancho cambia (…) cuando voy del inicio, al mercado, al panel queda todo
+   diferente». Había tres anchos y dos canaletas —1120 y 24 el inicio, 920 y 16 el Mercado,
+   760 y 16 el Panel—, cada uno escrito en la hoja de su pantalla y repetido como prop de su
+   barra de arriba; este test ataba cada par. Hoy hay DOS variables (`--page-width`,
+   `--page-gutter`) y UNA regla que las usa, para la barra de arriba y para el cuerpo de las
+   tres. Lo que lo rompería sin avisar es que una pantalla vuelva a tener el suyo: una segunda
+   regla con un ancho máximo o una canaleta para alguna de esas cajas, o una barra que reciba
+   un ancho. */
 const declarations = (css, selector) =>
   [...withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter((m) => m[1].split(',').some((s) => s.trim() === selector))
     .map((m) => m[2])
+const rulesOf = (css) =>
+  [...withoutComments(css).matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(',').map((s) => s.trim()), body: m[2] }))
 
-function bodyBox(sheet, selector) {
-  const blocks = declarations(read(sheet), selector)
-  return {
-    widths: blocks.flatMap((b) => [...b.matchAll(/max-width:\s*(\d+)px/g)].map((m) => Number(m[1]))),
-    /* La canaleta es el relleno de los costados: `padding-inline`, o el segundo valor del
-       atajo `padding` (el primero si viene uno solo). */
-    gutters: blocks.flatMap((b) => [
-      ...[...b.matchAll(/padding-inline:\s*(\d+)px/g)].map((m) => Number(m[1])),
-      ...[...b.matchAll(/(?:^|[;\s])padding:\s*([^;]+)/g)].map((m) => {
-        const parts = m[1].trim().split(/\s+/)
-        return parseFloat(parts[1] ?? parts[0])
-      }),
-    ]),
-  }
-}
+const FRAME = ['.sheet', '.column', '.page-body', '.topbar-inner']
+/* Las cajas del marco, y los nombres que tuvieron los cuerpos del Mercado y del Panel. */
+const FRAME_BOX = /(\.sheet|\.column|\.page-body|\.topbar-inner|\.market-body|\.panel-body)(\[[^\]]*\])?$/
+/* La barra de abajo del teléfono va de borde a borde: es la única que se sale, a propósito. */
+const OUT_OF_FRAME = ['.toolbar .column']
 
-const topBars = (file) =>
-  [...read(file).matchAll(/<TopBar\b[\s\S]{0,300}?width=\{(\d+)\}\s+gutter=\{(\d+)\}/g)].map((m) => [Number(m[1]), Number(m[2])])
+test('el ancho y la canaleta del contenido están UNA vez: los usan la barra de arriba y el cuerpo de las tres pantallas, y nadie más les pone los suyos', () => {
+  const css = read('styles.css')
+  const root = declarations(outsideMedia(css), ':root')[0] ?? ''
+  assert.match(root, /--page-width:\s*1120px/, 'el ancho de la app es el del inicio: lo eligió Angel')
+  assert.match(root, /--page-gutter:\s*24px/, 'falta la canaleta')
+  /* En el teléfono la canaleta baja, y el corte es el de la barra de abajo. */
+  const blocks = mediaBlocks(css)
+  const phone = blocks.filter((b) => /--page-gutter:/.test(b.body))
+  assert.equal(phone.length, 1, 'la canaleta cambia en UN solo bloque')
+  assert.match(phone[0].body, /:root\s*\{\s*--page-gutter:\s*16px/, 'en el teléfono la canaleta es 16')
+  const bottomBar = blocks.find((b) => /\.toolbar\s*\{[^}]*position:\s*fixed/.test(b.body))
+  assert.equal(phone[0].query, bottomBar?.query, 'y ese corte es el de la barra de abajo')
+  assert.equal((withoutComments(css).match(/--page-width:/g) ?? []).length, 1, 'el ancho se define una sola vez, para todos los anchos')
 
-test('la barra de arriba de cada pantalla mide lo mismo que el contenido de esa pantalla', () => {
-  const bodies = {
-    'el inicio': bodyBox('styles.css', '.column'),
-    'el Mercado': bodyBox('market.css', '.market-body'),
-    'el Panel': bodyBox('dashboard.css', '.panel-body'),
+  /* UNA regla, con las cuatro cajas. */
+  const frame = rulesOf(css).filter((r) => /var\(--page-width\)/.test(r.body))
+  assert.equal(frame.length, 1, 'el marco tiene que estar en UNA sola regla')
+  assert.deepEqual([...frame[0].selectors].sort(), [...FRAME].sort(), 'las cajas del marco')
+  assert.match(frame[0].body, /max-width:\s*var\(--page-width\)/)
+  assert.match(frame[0].body, /padding-inline:\s*var\(--page-gutter\)/)
+  assert.match(frame[0].body, /margin:\s*0 auto/)
+
+  /* Y ninguna otra regla, en ninguna de las tres hojas, le pone ancho o canaleta a una de
+     esas cajas (ni a los cuerpos con el nombre de antes). */
+  for (const sheet of ['styles.css', 'market.css', 'dashboard.css']) {
+    for (const rule of rulesOf(read(sheet))) {
+      if (rule === frame[0] || /var\(--page-width\)/.test(rule.body)) continue
+      for (const selector of rule.selectors) {
+        if (!FRAME_BOX.test(selector) || OUT_OF_FRAME.includes(selector)) continue
+        assert.doesNotMatch(rule.body, /max-width|padding-inline|padding-left|padding-right|(?:^|[;\s])padding:|(?:^|[;\s])margin:/,
+          `${sheet}: «${selector}» le pone su propio ancho o su propia canaleta a una caja del marco`)
+      }
+    }
   }
-  for (const [name, box] of Object.entries(bodies)) {
-    assert.equal(box.widths.length, 1, `${name}: el cuerpo tiene que tener UN ancho máximo, y tiene ${box.widths.join(', ') || 'ninguno'}`)
-    assert.equal(box.gutters.length, 1, `${name}: el cuerpo tiene que tener UNA canaleta para todos los anchos, y tiene ${box.gutters.join(', ') || 'ninguna'}`)
-  }
-  const pair = (name) => [bodies[name].widths[0], bodies[name].gutters[0]]
-  /* `App.jsx` dibuja dos: la del inicio y la de la cáscara del panel, la que se ve mientras
-     su pedazo todavía viaja. */
-  assert.deepEqual(topBars('App.jsx'), [pair('el inicio'), pair('el Panel')])
-  assert.deepEqual(topBars('Market.jsx'), [pair('el Mercado')])
-  assert.deepEqual(topBars('Dashboard.jsx'), [pair('el Panel')])
-  /* Y ninguna barra sin sus dos números: caería en los de fábrica del componente, que son
-     los del Mercado, sin que nada lo diga. */
+  assert.ok(rulesOf(css).some((r) => r.selectors.includes('.toolbar .column') && /max-width:\s*none/.test(r.body)), 'no leí la excepción de la barra de abajo: ¿cambió?')
+
+  /* La barra de arriba no recibe ningún ancho, y los cuerpos del Mercado y del Panel son
+     `.page-body` adentro de `.page-scroll`, en una `.full-page`. */
+  assert.doesNotMatch(withoutJsComments(read('TopBar.jsx')), /\bwidth\b|\bgutter\b|--topbar-/, 'TopBar volvió a recibir un ancho')
   for (const file of ['App.jsx', 'Market.jsx', 'Dashboard.jsx']) {
-    assert.equal(read(file).match(/<TopBar\b/g).length, topBars(file).length, `${file}: hay una <TopBar> sin width y gutter`)
+    const source = withoutJsComments(read(file))
+    for (const tag of topBarProps(source)) assert.doesNotMatch(tag, /\b(width|gutter)=/, `${file}: una <TopBar> volvió a recibir su ancho`)
+    const pages = (source.match(/full-page/g) ?? []).length
+    assert.ok(pages >= 1, `${file}: no encontré su página entera`)
+    assert.equal((source.match(/className="page-scroll\b/g) ?? []).length, pages, `${file}: cada página entera lleva su \`.page-scroll\``)
+    assert.equal((source.match(/className="page-body\b/g) ?? []).length, pages, `${file}: y adentro, su \`.page-body\``)
+  }
+  /* La cáscara de la página entera está una vez, en la hoja principal. */
+  assert.match(ruleIn(outsideMedia(css), '.full-page'), /position:\s*fixed/, 'la cáscara de las páginas enteras vive en styles.css')
+  assert.match(ruleIn(outsideMedia(css), '.page-scroll'), /scrollbar-gutter:\s*stable/, 'lo que scrollea reserva el lugar de la barra de scroll, como la barra de arriba')
+  for (const sheet of ['market.css', 'dashboard.css']) {
+    const again = rulesOf(read(sheet)).filter((r) => r.selectors.some((s) => /^\.(market|panel)-(page|scroll)$/.test(s)) && /position:\s*fixed|overflow-y:\s*auto/.test(r.body))
+    assert.deepEqual(again.map((r) => r.selectors.join(', ')), [], `${sheet} volvió a armar su propia cáscara de página`)
+  }
+})
+
+/* EL ENCABEZADO DE CADA PANTALLA ES UN COMPONENTE, `PageHead` (2026-12-10). Angel: «siento que
+   podría haber un poco más en común en el header de cada página de la app», y al preguntarle
+   por el inicio: «unificá el componente, y que no se renderice si no hay dato; la aplicación
+   tiene que parecer hecha por un mismo diseñador». Hasta ese día el Mercado y el Panel
+   escribían a mano el enlace de volver y el renglón del título, y el inicio tenía otra cosa.
+   Lo que no puede volver: una pantalla que arme el suyo, o dos dibujos de botón de encabezado. */
+const HEAD_CLASSES = ['page-head', 'page-head-row', 'page-title', 'page-tag', 'page-lead', 'page-actions', 'page-head-holo', 'back-link']
+test('el encabezado de cada pantalla es PageHead: nadie más escribe sus clases, y el botón de encabezado es uno', () => {
+  const head = withoutJsComments(read('PageHead.jsx'))
+  for (const name of HEAD_CLASSES) assert.match(head, new RegExp(`["' ]${name}["' ]`), `PageHead no dibuja «${name}»`)
+  assert.match(head, /return null/, 'sin nada que mostrar, PageHead no dibuja nada')
+  const files = readdirSync(new URL('../src/', import.meta.url)).filter((name) => name.endsWith('.jsx') && name !== 'PageHead.jsx')
+  assert.ok(files.length > 15, 'no leí los archivos de la app')
+  for (const file of files) {
+    const source = withoutJsComments(read(file))
+    const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].flatMap((m) => (m[1] ?? m[2]).split(/[\s${}?:']+/))
+    const own = HEAD_CLASSES.filter((name) => classes.includes(name))
+    assert.deepEqual(own, [], `${file} arma a mano un pedazo del encabezado (${own.join(', ')}): va por <PageHead>`)
+  }
+  /* Las tres pantallas lo usan, y la cáscara del panel también (son dos en App.jsx). */
+  const uses = (file) => (withoutJsComments(read(file)).match(/<PageHead\b/g) ?? []).length
+  assert.equal(uses('App.jsx'), 2, 'App.jsx: el inicio y la cáscara del panel')
+  assert.equal(uses('Market.jsx'), 1)
+  assert.equal(uses('Dashboard.jsx'), 1)
+
+  /* El renglón mide lo mismo haya o no botones, y envuelve: por eso no hay cortes por pantalla. */
+  const css = read('styles.css')
+  const outside = outsideMedia(css)
+  assert.match(ruleIn(outside, '.page-head-row'), /min-height:\s*40px/)
+  assert.match(ruleIn(outside, '.page-head-row'), /flex-wrap:\s*wrap/)
+  assert.match(ruleIn(outside, '.page-head'), /margin:\s*0 0 16px/)
+  /* EL INICIO TIENE UNA SOLA FORMA: nada lo reordena por ancho. Hubo tres, armadas con
+     `order` y `display: contents` sobre un mismo JSX. */
+  const reordered = rulesOf(css).filter((r) => r.selectors.some((s) => /\.(masthead|page-head|page-lead|page-actions|progress|tally)\b/.test(s)) && /(?:^|[;\s])order:|display:\s*contents/.test(r.body))
+  assert.deepEqual(reordered.map((r) => r.selectors.join(', ')), [], 'el encabezado del inicio volvió a reordenarse por ancho')
+  assert.doesNotMatch(ruleIn(outside, '.masthead'), /background|border/, 'el encabezado del inicio va sobre el papel, como el de las otras pantallas')
+
+  /* UN botón de encabezado: `.page-action`, y `primary` el lleno. Los dos de antes no existen. */
+  assert.match(ruleIn(outside, '.page-action'), /min-height:\s*36px/)
+  assert.ok(declarations(outside, '.page-action.primary').length === 1, 'falta el botón lleno')
+  for (const sheet of ['styles.css', 'market.css', 'dashboard.css'])
+    assert.doesNotMatch(withoutComments(read(sheet)), /\.add-number\b|\.market-create\s*[{,:]|\.market-enter\b/, `${sheet}: quedó uno de los botones de encabezado de antes`)
+  for (const file of ['App.jsx', 'Market.jsx']) {
+    const source = withoutJsComments(read(file))
+    assert.match(source, /className=(?:"|\{`)page-action\b/, `${file}: sus botones de encabezado son \`page-action\``)
+    assert.doesNotMatch(source, /className=(?:"|\{`)(add-number|market-create)(?![\w-])/, `${file}: quedó un botón con la clase de antes`)
   }
 })
 
@@ -198,14 +268,14 @@ const outsideMedia = (css) => mediaBlocks(css).reduce((rest, b) => rest.replace(
 const minWidth = (b) => Number(b?.query.match(/^\(min-width:\s*(\d+)px\)$/)?.[1])
 
 /* [qué es, el que se enciende de ese corte para arriba, el que se apaga ahí] */
-const ALMOST = ['«te falta N»', '.toolbar .almost', '.masthead .almost']
-const EXPORT = ['«Exportar»', '.progress-actions .export-here', '.toolbar .share']
+const ALMOST = ['«te falta N»', '.toolbar .almost', '.progress .almost']
+const EXPORT = ['«Exportar»', '.page-actions .export-here', '.toolbar .share']
 
 test('lo que se dibuja dos veces se enciende una sola vez: «te falta N» con el corte de la barra lateral y «Exportar» con el de la barra de abajo; el selector de álbum se dibuja una vez', () => {
   const app = read('App.jsx')
   assert.equal(app.match(/\{albumSwitch\}/g)?.length, 1, 'App.jsx tiene que dibujar el selector de álbum UNA vez, en el encabezado')
   assert.equal(app.match(/\{almostButton\}/g)?.length, 2, 'App.jsx tiene que dibujar «te falta N» en dos lugares: el encabezado y la franja de los filtros')
-  assert.equal(app.match(/className=\{`add-number export-here\b/g)?.length, 1, 'falta el «Exportar» que va con los otros botones')
+  assert.equal(app.match(/className=\{`page-action export-here\b/g)?.length, 1, 'falta el «Exportar» que va con los otros botones')
   assert.equal(app.match(/className=\{`share\b/g)?.length, 1, 'falta el «Exportar» de la barra de abajo')
 
   const css = read('styles.css')
@@ -233,24 +303,13 @@ test('lo que se dibuja dos veces se enciende una sola vez: «te falta N» con el
   assert.match(brand, /clip-path/, 'con la barra lateral a la vista, el logo de la barra de arriba se recorta')
   assert.doesNotMatch(brand, /display:\s*none/, 'el h1 del inicio se recorta, no se apaga: tiene que seguir para el lector de pantalla')
 
-  const wide = blocks.filter((b) => /\.progress-actions \.export-here\s*\{/.test(b.body))
+  const wide = blocks.filter((b) => /\.page-actions \.export-here\s*\{/.test(b.body))
   assert.equal(wide.length, 1, '«Exportar» se enciende junto a los otros botones en UN solo bloque')
   pairIn(wide[0], EXPORT)
   const exportCut = minWidth(wide[0])
   assert.ok(exportCut > 0, `el bloque de «Exportar» tiene que ser un (min-width), y es «${wide[0].query}»`)
   const bottomBar = blocks.find((b) => /\.toolbar\s*\{[^}]*position:\s*fixed/.test(b.body))
   assert.equal(bottomBar?.query, `(max-width: ${exportCut - 1}px)`, 'el corte de «Exportar» es el de la barra de abajo: donde hay barra de abajo es un lugar de ella, y donde no, un botón con nombre')
-
-  /* Donde los botones del avance suben al lado del selector, es sólo si HAY selector: con una
-     sola colección a la vista la caja está vacía, y reordenar igual dejaba los botones solos en
-     un renglón y el avance en otro. */
-  const beside = blocks.filter((b) => /\.masthead \.mark[^{]*~ \.side \.progress-actions\s*\{/.test(b.body))
-  assert.equal(beside.length, 1, 'los botones suben al lado del selector en UN solo bloque')
-  assert.ok(minWidth(beside[0]) > cut, 'y ese bloque es más ancho que el de la barra lateral: a 1024 no entran')
-  const reorder = [...beside[0].body.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
-  assert.ok(reorder.length >= 3, 'no leí las reglas de ese bloque')
-  for (const selector of reorder)
-    assert.match(selector, /^\.masthead \.mark:not\(:empty\)/, `«${selector}» reordena el encabezado aunque no haya selector de álbum`)
 })
 
 /* LA BARRA DE ARRIBA ES LA DE LA PLANTILLA UKO, Y ES LA MISMA EN TODAS LAS PANTALLAS (tercera
@@ -299,7 +358,7 @@ test('la barra de arriba es la de la plantilla: sin título ni fondo ni raya ni 
       assert.match(tag, /\baccount=\{/, `${file}: hay una <TopBar> sin lo de la cuenta (\`account\`)`)
     }
     /* Y el título de la pantalla está en el cuerpo: es SU h1. */
-    assert.match(source, /className="(page-title|topbar-brand topbar-brand-home)"/, `${file}: no encontré el título de la pantalla`)
+    assert.match(source, /<PageHead\b/, `${file}: no encontré el encabezado de la pantalla, que es donde va su título`)
   }
 
   const css = read('styles.css')
@@ -319,7 +378,7 @@ test('la barra de arriba es la de la plantilla: sin título ni fondo ni raya ni 
   }
   /* Las medidas de la plantilla: 16 de aire y 40 de contenido (72), íconos de 40 sin borde, y
      la cuenta de 37 con el círculo de 35 adentro. */
-  assert.match(ruleIn(outside, '.topbar-inner'), /padding:\s*16px /, 'la barra mide 72 px: 16 de aire arriba y abajo')
+  assert.match(ruleIn(outside, '.topbar-inner'), /padding-block:\s*16px/, 'la barra mide 72 px: 16 de aire arriba y abajo')
   const icon = declarations(outside, '.topbar-icon')[0] ?? ''
   assert.match(icon, /width:\s*40px/, 'los íconos de la barra miden 40')
   assert.match(icon, /border:\s*0/, 'y no llevan borde')
@@ -348,12 +407,8 @@ test('todas las barras de arriba llevan el botón del menú, ninguna un «Volver
   const z = (text, selector) => Number(ruleIn(text, selector).match(/z-index:\s*(\d+)/)?.[1])
   const narrow = mediaBlocks(read('styles.css')).find((b) => /\.sidebar-scrim\s*\{[^}]*position:\s*fixed/.test(b.body))
   assert.ok(narrow, 'no encontré el bloque del cajón')
-  const pageZ = (sheet, selector) => {
-    const clean = withoutComments(read(sheet))
-    const outside = mediaBlocks(read(sheet)).reduce((rest, b) => rest.replace(b.body, ''), clean)
-    return z(outside, selector)
-  }
-  const pages = Math.max(pageZ('market.css', '.market-page'), pageZ('dashboard.css', '.panel-page'))
+  /* La cáscara de las páginas enteras es una, en la hoja principal (`.full-page`). */
+  const pages = z(outsideMedia(read('styles.css')), '.full-page')
   assert.ok(pages > 0, 'no leí el z-index de las páginas enteras')
   assert.ok(z(narrow.body, '.sidebar-scrim') > pages, 'el telón del cajón queda debajo del Mercado o del Panel')
   assert.ok(z(narrow.body, '.sidebar') > z(narrow.body, '.sidebar-scrim'), 'el cajón queda debajo de su propio telón')

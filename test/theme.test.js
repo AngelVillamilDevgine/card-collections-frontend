@@ -61,9 +61,9 @@ test('el tema oscuro redefine todas las variables de color del claro, y ninguna 
   const light = names(css.match(/(?:^|\n):root \{([^}]*)\}/)?.[1] ?? '')
   const dark = names(css.match(/:root\[data-theme="dark"\] \{([^}]*)\}/)?.[1] ?? '')
   assert.ok(light.length >= 30 && dark.length >= 30, 'no encontré los dos bloques de variables')
-  /* Lo que no es un color del tema: una medida, y el naranja vivo de la barra de avance, que
-     es el mismo en los dos. */
-  const same = new Set(['--sticky-bar', '--orange'])
+  /* Lo que no es un color del tema: las medidas (el alto de la franja pegajosa y el marco de
+     las pantallas), y el naranja vivo de la barra de avance, que es el mismo en los dos. */
+  const same = new Set(['--sticky-bar', '--page-width', '--page-gutter', '--orange'])
   assert.deepEqual(light.filter((n) => !same.has(n) && !dark.includes(n)), [], 'faltan en el oscuro')
   assert.deepEqual(dark.filter((n) => !light.includes(n)), [], 'el oscuro define variables que el claro no tiene')
 })

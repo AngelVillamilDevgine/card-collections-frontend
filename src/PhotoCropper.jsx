@@ -37,7 +37,7 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
   /* Mientras se recorta, la página de atrás no scrollea: si no, al cerrar el formulario
      aparecía en otro lugar del que se lo dejó. */
   useEffect(() => {
-    const page = box.current?.closest('.market-scroll')
+    const page = box.current?.closest('.page-scroll')
     if (!page) return undefined
     const before = page.style.overflowY
     page.style.overflowY = 'hidden'

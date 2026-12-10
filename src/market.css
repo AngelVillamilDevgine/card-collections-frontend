@@ -8,65 +8,17 @@
  * esto lo va a ver todo el mundo. Usa los tokens de `styles.css` (`--paper`, `--ink`…),
  * que ya están medidos por contraste contra el papel. */
 
-/* Una página, no un diálogo: ocupa la pantalla. Es una COLUMNA: la barra de arriba (`TopBar`,
-   la de toda la app) y, debajo, lo que scrollea. La barra va AFUERA de lo que scrollea y no
-   pegajosa adentro: así llega de borde a borde y la barra de scroll arranca debajo de ella —
-   pegajosa, en escritorio quedaba un recorte arriba a la derecha, donde la barra de scroll
-   le comía la esquina. */
-.market-page {
-  position: fixed;
-  inset: 0;
-  /* Por encima de las barras fijas del teléfono (20) y del cajón del menú (30). */
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--paper);
-  color: var(--ink);
-}
-/* `overscroll-behavior` para que al llegar al fondo el gesto no se lo lleve la grilla de
-   atrás (ver dialog.js). `scrollbar-gutter` para que mida lo mismo por dentro que la barra de
-   arriba, haya o no qué scrollear: es lo que las alinea (ver `.full-page > .topbar`). */
-.market-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-/* De escritorio para arriba la barra lateral queda a la vista: el Mercado es una sección
-   más de la app, no algo que la tapa. Va DEBAJO de la barra (10) y encima de todo lo demás. */
-@media (min-width: 1024px) {
-  .market-page { left: 248px; z-index: 9; }
-}
+/* LA CÁSCARA DE LA PÁGINA (que ocupa la pantalla, la barra de arriba afuera de lo que
+   scrollea, la barra lateral a la vista en escritorio) y EL MARCO DEL CUERPO (el ancho y la
+   canaleta) son los de toda la app y viven en `styles.css`: `.full-page`, `.page-scroll` y
+   `.page-body`. Lo mismo el encabezado (`PageHead`) y su botón («Crear publicación» es un
+   `.page-action`). Acá no se repite nada de eso: `.market-page` y `.market-body` quedan como
+   nombres para lo que es sólo del Mercado. */
 
-/* «Crear publicación», a la derecha del título del Mercado (`.page-head`, que es de la hoja
-   principal), y el «Entrar» de la barra de arriba de quien mira sin sesión. La barra en sí es
-   `TopBar`, que comparte toda la app: sus estilos (`.topbar…`) viven en `styles.css`. */
-.market-create {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  min-height: 40px;
-  padding: 0 14px 0 12px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.market-create:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.market-body {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 16px 16px 40px;
-  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+/* En angosto «Crear publicación» no entra al lado del título: queda «Crear». El rótulo
+   entero lo sigue diciendo el aria-label. El corte sale de barrer anchos, no de medir uno. */
+@media (max-width: 399px) {
+  .market-create-rest { display: none; }
 }
 
 /* LOS FILTROS: un desplegable por criterio, con el rótulo arriba — lo que Angel pidió para
@@ -115,15 +67,6 @@
   text-align: center;
 }
 .market-empty p { margin: 0; font-size: 15px; color: var(--ink2); }
-
-/* En angosto «Crear publicación» no entra al lado del título: queda «Crear». El rótulo
-   entero lo sigue diciendo el aria-label. El corte sale de barrer anchos, no de medir uno. */
-@media (max-width: 420px) {
-  .market-create { padding-left: 10px; padding-right: 12px; font-size: 13px; }
-}
-@media (max-width: 399px) {
-  .market-create-rest { display: none; }
-}
 
 /* ============================ LAS PUBLICACIONES (2026-12-02) ============================ */
 
@@ -379,7 +322,9 @@
 .market-problem p { margin: 0 0 8px; }
 
 /* EL FORMULARIO de crear. Una columna angosta: es para llenar con el pulgar. */
-.market-form { display: flex; flex-direction: column; gap: 18px; max-width: 560px; margin: 0 auto; }
+/* A la izquierda, donde arranca el título de la pantalla: centrado en una columna de 1120
+   quedaba flotando en el medio, sin alinearse con nada. */
+.market-form { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
 .market-fieldset { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 0; border: none; }
 .market-label {
   padding: 0;
