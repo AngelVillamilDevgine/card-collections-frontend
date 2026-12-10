@@ -237,7 +237,20 @@ button { cursor: pointer; }
   /* El color acompaña a la pastilla: si cambiara de golpe, el texto se vería oscuro
      medio segundo antes de que el fondo llegue. */
   transition: color .26s ease;
+  /* EN EL TELÉFONO, TOCAR UNA PÍLDORA NO DEJA EL RECUADRO DEL NAVEGADOR (2026-12-10). Angel:
+     «cuando cambio de colección aparece un recuadro azul en teléfono, horrible, es literalmente
+     el keep pressing saltando por un segundo». Es el resaltado de toque de Android, un
+     rectángulo azulado encima de una píldora redonda, justo mientras la pastilla viaja. La
+     respuesta al toque acá ES la pastilla. Y mantener apretado no hace nada en una píldora:
+     que no seleccione el texto ni abra el menú de iOS. */
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
+/* El aro de foco es del teclado: después de un toque no queda dibujado. */
+.album-pill:focus:not(:focus-visible) { outline: none; }
 .album-name { font-size: 13.5px; font-weight: 700; line-height: 1.2; }
 .album-pill { min-width: 0; }
 .album-name, .album-tally { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -299,6 +312,25 @@ button { cursor: pointer; }
 .album-pill.active { color: var(--ink); }
 .album-pill.active .album-tally { color: var(--ink2); }
 .album-tally { transition: color .26s ease; }
+
+/* EL CAMBIO DE TEMA SE ABRE EN CÍRCULO DESDE SU BOTÓN (ver `revealTheme`, en theme.js). El
+   círculo lo anima ese archivo; acá van las dos cosas que necesita de la hoja, y las dos valen
+   SÓLO mientras <html> lleva `theme-switching`:
+   · las dos fotos de la transición van sin el fundido que el navegador les pone solo: la del
+     tema viejo se queda quieta debajo y la del nuevo se recorta encima;
+   · las demás transiciones se apagan: con el tema cambiando, los textos que animan su color
+     seguían a destiempo adentro del círculo.
+   Un navegador que no conoce estos pseudo-elementos descarta la regla entera, y ahí el tema
+   cambia en el acto. */
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* MIENTRAS DURA, LA PÁGINA NO RESPONDE A LOS TOQUES, y no tiene arreglo desde la hoja: con la
+   página entera adentro de la transición el navegador le manda los toques a <html>. Se probó
+   `pointer-events: none` en `::view-transition` y en todo su árbol: Chrome lo aplica y sigue
+   contestando <html>. Es medio segundo; un segundo toque al botón en ese rato se ignora. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after { transition: none !important; }
 
 /* Avance general: una sola línea, no seis tarjetas de estadísticas. */
 /* EL AVANCE, EN TRES BANDAS. Era una sola línea con cuatro datos —número, total,

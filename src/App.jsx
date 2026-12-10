@@ -2,7 +2,8 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState
 import { CONDITIONS, conditionLabel, conditionClass } from './conditions'
 import { trapFocus, useCloseOnEscape, useCloseOnBack, useLockScroll } from './dialog'
 import { textColorOn, tintOf, inkOn } from './color'
-import { readTheme, applyTheme, saveTheme, SURFACE } from './theme'
+import { flushSync } from 'react-dom'
+import { readTheme, applyTheme, saveTheme, revealTheme, SURFACE } from './theme'
 import Login from './Login'
 import ExportDialog from './ExportDialog'
 import Celebration from './Celebration'
@@ -1009,11 +1010,23 @@ export default function App() {
      (ver theme.js); el estado está para lo que se calcula en JavaScript —los tintes de las
      bandas— y para el interruptor de la barra lateral. */
   const [theme, setTheme] = useState(readTheme)
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    applyTheme(next)
+  /* El tema nuevo se abre en círculo desde el botón que se tocó (ver `revealTheme`). Lo que
+     cambia va ADENTRO de la transición y tiene que quedar pintado antes de volver: el atributo
+     es inmediato y el estado de React se fuerza con `flushSync`, o las bandas —cuyo tinte se
+     calcula acá— saldrían en la foto del tema nuevo con el color del viejo. */
+  /* `wantedTheme` es el último tema PEDIDO: el estado cambia recién adentro de la transición,
+     un cuadro después, y un segundo toque que llegara antes leería el tema viejo y pediría el
+     mismo otra vez en lugar de volver. */
+  const wantedTheme = useRef(theme)
+  const toggleTheme = (ev) => {
+    const next = wantedTheme.current === 'dark' ? 'light' : 'dark'
+    wantedTheme.current = next
+    const box = ev?.currentTarget?.getBoundingClientRect?.()
     saveTheme(next)
-    setTheme(next)
+    revealTheme(() => {
+      applyTheme(next)
+      flushSync(() => setTheme(next))
+    }, box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null)
   }
   /* Los tintes se mezclan contra la superficie del tema y, en el oscuro, con más color: el
      mismo 16% que sobre blanco es un vidrio, sobre la noche casi no se distingue de ella. */

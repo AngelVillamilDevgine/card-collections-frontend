@@ -359,3 +359,14 @@ test('todas las barras de arriba llevan el botón del menú, ninguna un «Volver
   assert.ok(z(narrow.body, '.sidebar') > z(narrow.body, '.sidebar-scrim'), 'el cajón queda debajo de su propio telón')
   assert.ok(z(css, '.overlay.above-pages') > pages, '«Colecciones» se abre desde el cajón con una página entera en pantalla: su telón tiene que ir encima')
 })
+
+/* EN EL TELÉFONO, TOCAR UNA PÍLDORA DEL SELECTOR NO DEJA EL RECUADRO DEL NAVEGADOR (2026-12-10).
+   Angel: «cuando cambio de colección aparece un recuadro azul en teléfono, horrible». Es el
+   resaltado de toque de Android, y NO SE VE EN UN ESCRITORIO ni en las capturas de un navegador
+   sin pantalla: si alguien saca la regla, lo único que lo dice es esto. */
+test('las píldoras del selector de álbum no llevan el resaltado de toque del teléfono, ni se selecciona su texto al mantener apretado', () => {
+  const pill = declarations(outsideMedia(read('styles.css')), '.album-pill').join(';')
+  assert.match(pill, /-webkit-tap-highlight-color:\s*transparent/, 'vuelve el recuadro azul de Android al tocar una píldora')
+  assert.match(pill, /(?:^|[;\s])user-select:\s*none/, 'mantener apretada una píldora selecciona su texto')
+  assert.match(pill, /-webkit-touch-callout:\s*none/, 'mantener apretada una píldora abre el menú de iOS')
+})
