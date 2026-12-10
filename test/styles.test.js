@@ -167,18 +167,22 @@ test('en dashboard.css los colores viven en los dos bloques de variables, y los 
   assert.deepEqual(loose, [], `colores escritos a mano fuera de las variables: ${loose.join(' · ')}`)
 })
 
-/* TRES COSAS ESTÁN DOS VECES EN EL DOM Y SE VE UNA DE CADA PAR (2026-12-09): el selector de
-   álbum, «te falta N» y «Exportar». No hay un `if` sobre el ancho: App.jsx dibuja las dos
-   copias y la hoja enciende una. Son DOS cortes:
-   · con la barra lateral (escritorio), el selector pasa a la barra de arriba, donde estaba el
-     logo, y «te falta N» a la franja de los filtros; debajo, los dos están en el encabezado;
+/* DOS COSAS ESTÁN DOS VECES EN EL DOM Y SE VE UNA DE CADA PAR (2026-12-09): «te falta N» y
+   «Exportar». No hay un `if` sobre el ancho: App.jsx dibuja las dos copias y la hoja enciende
+   una. Son DOS cortes:
+   · con la barra lateral (escritorio), «te falta N» pasa a la franja de los filtros; debajo
+     está en el encabezado;
    · con la barra de abajo (teléfono), «Exportar» es un lugar de esa barra; fuera del teléfono
      va con los otros botones del avance, con su nombre.
    Lo que lo rompe sin avisar es que un par se prenda en un bloque y se apague en otro —se
    verían los dos, o ninguno—, o que su corte se separe del de la barra a la que acompaña: por
    eso cada par se prende y se apaga en el MISMO bloque, y ese bloque se compara con el de la
-   barra lateral o el de la barra de abajo. Y las páginas enteras dejan de llevar lo de la
-   cuenta justo debajo del corte de escritorio. */
+   barra lateral o el de la barra de abajo.
+
+   EL SELECTOR DE ÁLBUM FUE EL TERCERO mientras vivió en la barra de arriba (las dos primeras
+   vueltas de ese día). En la tercera volvió al contenido —Angel eligió «en el contenido, barra
+   vacía»— y se dibuja UNA vez: una segunda copia sería un selector que no se ve y que los
+   arneses y los lectores de pantalla encuentran primero. */
 function mediaBlocks(css) {
   const out = []
   const clean = withoutComments(css)
@@ -190,45 +194,44 @@ function mediaBlocks(css) {
   return out
 }
 const ruleIn = (body, selector) => declarations(body, selector).join(';')
+const outsideMedia = (css) => mediaBlocks(css).reduce((rest, b) => rest.replace(b.body, ''), withoutComments(css))
+const minWidth = (b) => Number(b?.query.match(/^\(min-width:\s*(\d+)px\)$/)?.[1])
 
 /* [qué es, el que se enciende de ese corte para arriba, el que se apaga ahí] */
-const WITH_SIDEBAR = [
-  ['el selector de álbum', '.topbar-home .topbar-middle', '.masthead .mark'],
-  ['«te falta N»', '.toolbar .almost', '.masthead .almost'],
-]
+const ALMOST = ['«te falta N»', '.toolbar .almost', '.masthead .almost']
 const EXPORT = ['«Exportar»', '.progress-actions .export-here', '.toolbar .share']
 
-test('lo que se dibuja dos veces se enciende una sola vez: el selector y «te falta N» con el corte de la barra lateral, «Exportar» con el de la barra de abajo', () => {
+test('lo que se dibuja dos veces se enciende una sola vez: «te falta N» con el corte de la barra lateral y «Exportar» con el de la barra de abajo; el selector de álbum se dibuja una vez', () => {
   const app = read('App.jsx')
-  assert.equal(app.match(/\{albumSwitch\}/g)?.length, 2, 'App.jsx tiene que dibujar el selector en dos lugares: la barra y el encabezado')
+  assert.equal(app.match(/\{albumSwitch\}/g)?.length, 1, 'App.jsx tiene que dibujar el selector de álbum UNA vez, en el encabezado')
   assert.equal(app.match(/\{almostButton\}/g)?.length, 2, 'App.jsx tiene que dibujar «te falta N» en dos lugares: el encabezado y la franja de los filtros')
   assert.equal(app.match(/className=\{`add-number export-here\b/g)?.length, 1, 'falta el «Exportar» que va con los otros botones')
   assert.equal(app.match(/className=\{`share\b/g)?.length, 1, 'falta el «Exportar» de la barra de abajo')
-  assert.match(read('TopBar.jsx'), /className="topbar-middle"/, 'la barra de arriba ya no tiene el lugar del selector')
 
   const css = read('styles.css')
   const blocks = mediaBlocks(css)
-  const outside = blocks.reduce((rest, b) => rest.replace(b.body, ''), withoutComments(css))
-  /* Fuera de todo bloque, lo que se enciende por ancho está apagado. (El selector de la barra
-     se apaga por su envoltorio, que es de `TopBar`.) */
-  for (const selector of ['.topbar-middle', '.toolbar .almost', '.export-here'])
+  const outside = outsideMedia(css)
+  /* Fuera de todo bloque, lo que se enciende por ancho está apagado. */
+  for (const selector of ['.toolbar .almost', '.export-here'])
     assert.match(ruleIn(outside, selector), /display:\s*none/, `sin ningún @media, «${selector}» tiene que estar apagado`)
 
-  const minWidth = (b) => Number(b?.query.match(/^\(min-width:\s*(\d+)px\)$/)?.[1])
   const pairIn = (block, [name, on, off]) => {
     assert.match(ruleIn(block.body, on), /display:\s*(?!none)\w/, `${name}: ese bloque tiene que mostrar «${on}»`)
     assert.match(ruleIn(block.body, off), /display:\s*none/, `${name}: y en el MISMO bloque se esconde «${off}»: si no, se ven los dos`)
   }
 
-  const desktop = blocks.filter((b) => /\.topbar-home \.topbar-middle\s*\{/.test(b.body))
-  assert.equal(desktop.length, 1, 'el selector de la barra se enciende en UN solo bloque')
-  for (const pair of WITH_SIDEBAR) pairIn(desktop[0], pair)
+  const desktop = blocks.filter((b) => /\.toolbar \.almost\s*\{/.test(b.body))
+  assert.equal(desktop.length, 1, '«te falta N» se enciende en la franja de los filtros en UN solo bloque')
+  pairIn(desktop[0], ALMOST)
   const cut = minWidth(desktop[0])
-  assert.ok(cut > 0, `el bloque del selector tiene que ser un (min-width), y es «${desktop[0].query}»`)
+  assert.ok(cut > 0, `el bloque de «te falta N» tiene que ser un (min-width), y es «${desktop[0].query}»`)
   const sidebar = blocks.find((b) => /\.menu-button\s*\{\s*display:\s*none/.test(b.body))
-  assert.equal(minWidth(sidebar), cut, 'el corte es el de la barra lateral: el logo deja la barra de arriba cuando la lateral lo muestra')
-  const pages = blocks.find((b) => /\.full-page \.topbar-account\s*\{\s*display:\s*none/.test(b.body))
-  assert.equal(pages?.query, `(max-width: ${cut - 1}px)`, 'las páginas enteras dejan de llevar lo de la cuenta justo debajo de ese corte')
+  assert.equal(minWidth(sidebar), cut, 'el corte es el de la barra lateral: es el mismo ancho donde deja de haber botón de menú')
+  /* Y en ese mismo corte el logo deja la barra de arriba (lo muestra la lateral): se recorta,
+     no se apaga, porque es el h1 del inicio. */
+  const brand = ruleIn(desktop[0].body, '.topbar-brand-home')
+  assert.match(brand, /clip-path/, 'con la barra lateral a la vista, el logo de la barra de arriba se recorta')
+  assert.doesNotMatch(brand, /display:\s*none/, 'el h1 del inicio se recorta, no se apaga: tiene que seguir para el lector de pantalla')
 
   const wide = blocks.filter((b) => /\.progress-actions \.export-here\s*\{/.test(b.body))
   assert.equal(wide.length, 1, '«Exportar» se enciende junto a los otros botones en UN solo bloque')
@@ -237,6 +240,91 @@ test('lo que se dibuja dos veces se enciende una sola vez: el selector y «te fa
   assert.ok(exportCut > 0, `el bloque de «Exportar» tiene que ser un (min-width), y es «${wide[0].query}»`)
   const bottomBar = blocks.find((b) => /\.toolbar\s*\{[^}]*position:\s*fixed/.test(b.body))
   assert.equal(bottomBar?.query, `(max-width: ${exportCut - 1}px)`, 'el corte de «Exportar» es el de la barra de abajo: donde hay barra de abajo es un lugar de ella, y donde no, un botón con nombre')
+
+  /* Donde los botones del avance suben al lado del selector, es sólo si HAY selector: con una
+     sola colección a la vista la caja está vacía, y reordenar igual dejaba los botones solos en
+     un renglón y el avance en otro. */
+  const beside = blocks.filter((b) => /\.masthead \.mark[^{]*~ \.side \.progress-actions\s*\{/.test(b.body))
+  assert.equal(beside.length, 1, 'los botones suben al lado del selector en UN solo bloque')
+  assert.ok(minWidth(beside[0]) > cut, 'y ese bloque es más ancho que el de la barra lateral: a 1024 no entran')
+  const reorder = [...beside[0].body.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim())
+  assert.ok(reorder.length >= 3, 'no leí las reglas de ese bloque')
+  for (const selector of reorder)
+    assert.match(selector, /^\.masthead \.mark:not\(:empty\)/, `«${selector}» reordena el encabezado aunque no haya selector de álbum`)
+})
+
+/* LA BARRA DE ARRIBA ES LA DE LA PLANTILLA UKO, Y ES LA MISMA EN TODAS LAS PANTALLAS (tercera
+   vuelta del 2026-12-09). Angel: «yo no sé de dónde estás sacando el estilo de la barra
+   superior, estoy viendo la que está en el proyecto de casablanca por ejemplo y nada que ver».
+   Lo que se midió allá y no puede volver atrás sin que nadie lo decida:
+   · NO LLEVA TÍTULO NI NADA EN EL MEDIO: el título de cada pantalla vive en su cuerpo
+     (`.page-title`). Él eligió «barra limpia».
+   · NO ES UNA FRANJA: sin fondo, sin raya, sin sombra.
+   · SIN `backdrop-filter`, aunque la plantilla lo lleva: un filtro en un ancestro lo vuelve
+     el bloque contenedor de lo que es `position: fixed`, y el desplegable de la cuenta
+     quedaría recortado por la barra de las páginas enteras (que lleva `overflow: hidden`).
+   · LO DE LA CUENTA SE VE EN TODOS LOS ANCHOS Y EN TODAS LAS PANTALLAS: en las dos primeras
+     vueltas el Mercado y el Panel lo escondían debajo de 1024 px, porque no entraba al lado
+     del título. Sin título, entra. */
+const withoutJsComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+/* Las props de cada <TopBar>, sin lo que va adentro de sus llaves: `<TopBar width={} start={}
+   account={} brand={}>`. Una prop puede traer JSX adentro (el logo), así que la etiqueta no
+   termina en el primer `>`: termina en el primero que está FUERA de toda llave. */
+function topBarProps(source) {
+  const out = []
+  for (const m of source.matchAll(/<TopBar\b/g)) {
+    let depth = 0, tag = ''
+    for (let i = m.index; i < source.length; i++) {
+      const c = source[i]
+      if (c === '{') { if (depth === 0) tag += '{'; depth++; continue }
+      if (c === '}') { depth--; if (depth === 0) tag += '}'; continue }
+      if (depth > 0) continue
+      tag += c
+      if (c === '>') break
+    }
+    out.push(tag)
+  }
+  return out
+}
+
+test('la barra de arriba es la de la plantilla: sin título ni fondo ni raya ni desenfoque, y con lo de la cuenta en todas las pantallas y en todos los anchos', () => {
+  const bar = withoutJsComments(read('TopBar.jsx'))
+  assert.doesNotMatch(bar, /\btitle\b|titleRef|topbar-title|topbar-middle|\bmiddle\b|\bholo\b/, 'TopBar volvió a recibir un título o algo para el medio')
+  for (const file of ['App.jsx', 'Market.jsx', 'Dashboard.jsx']) {
+    const source = withoutJsComments(read(file))
+    const bars = topBarProps(source)
+    assert.equal(bars.length, source.match(/<TopBar\b/g)?.length, `${file}: no leí todas sus <TopBar>`)
+    for (const tag of bars) {
+      assert.doesNotMatch(tag, /\b(title|titleRef|tag|middle|holo|home)=/, `${file}: una <TopBar> volvió a recibir título, etiqueta o algo para el medio`)
+      assert.match(tag, /\baccount=\{/, `${file}: hay una <TopBar> sin lo de la cuenta (\`account\`)`)
+    }
+    /* Y el título de la pantalla está en el cuerpo: es SU h1. */
+    assert.match(source, /className="(page-title|topbar-brand topbar-brand-home)"/, `${file}: no encontré el título de la pantalla`)
+  }
+
+  const css = read('styles.css')
+  const everywhere = withoutComments(css)
+  const outside = outsideMedia(css)
+  const rule = ruleIn(outside, '.topbar')
+  assert.ok(rule.length > 0, 'no leí la regla de .topbar')
+  assert.doesNotMatch(rule, /background|border|box-shadow/, 'la barra de arriba volvió a ser una franja: no lleva fondo, raya ni sombra')
+  assert.doesNotMatch(everywhere, /backdrop-filter/, 'un backdrop-filter en la barra recorta el desplegable de la cuenta, que es position: fixed')
+  assert.match(ruleIn(outside, '.account-popover'), /position:\s*fixed/, 'el desplegable de la cuenta tiene que ser fixed: la barra de las páginas enteras lleva overflow: hidden')
+  /* Nada esconde lo de la cuenta, ni el tema, por ancho ni por pantalla. */
+  for (const sheet of ['styles.css', 'market.css', 'dashboard.css']) {
+    const hidden = [...withoutComments(read(sheet)).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) => /\.(account-menu|account-button|topbar-icon|topbar-actions)\b/.test(m[1]) && /display:\s*none/.test(m[2]))
+      .map((m) => m[1].trim())
+    assert.deepEqual(hidden, [], `${sheet} esconde lo de la cuenta de la barra de arriba: ${hidden.join(' | ')}`)
+  }
+  /* Las medidas de la plantilla: 16 de aire y 40 de contenido (72), íconos de 40 sin borde, y
+     la cuenta de 37 con el círculo de 35 adentro. */
+  assert.match(ruleIn(outside, '.topbar-inner'), /padding:\s*16px /, 'la barra mide 72 px: 16 de aire arriba y abajo')
+  const icon = declarations(outside, '.topbar-icon')[0] ?? ''
+  assert.match(icon, /width:\s*40px/, 'los íconos de la barra miden 40')
+  assert.match(icon, /border:\s*0/, 'y no llevan borde')
+  assert.match(ruleIn(outside, '.account-button'), /width:\s*37px/, 'el botón de la cuenta mide 37')
+  assert.match(ruleIn(outside, '.account-avatar'), /width:\s*35px/, 'y el círculo de adentro, 35')
 })
 
 /* LA BARRA DE ARRIBA NO LLEVA «VOLVER»: LO PRIMERO ES EL BOTÓN DEL MENÚ, EN TODAS (2026-12-09).

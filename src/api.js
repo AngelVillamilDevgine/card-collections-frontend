@@ -240,6 +240,11 @@ export async function fetchAccount() {
       username: d.usuario,
       admin: !!d.admin,
       mustChange: !!d.mustChange,
+      /* El nombre y el apellido de «Mi perfil», si los cargó (2026-12-09): lo que muestran el
+         desplegable de la cuenta y el pie de la barra lateral. Un servidor de antes no los
+         manda, y entonces va el mail, como siempre. Ver `identity.js`. */
+      ...(typeof d.firstName === 'string' && d.firstName ? { firstName: d.firstName } : {}),
+      ...(typeof d.lastName === 'string' && d.lastName ? { lastName: d.lastName } : {}),
       /* Si esta cuenta puede usar el Mercado. Desde el 2026-12-02 el servidor se lo manda a
          todas (está en beta); mientras estuvo en construcción, sólo al admin. */
       market: !!d.market,

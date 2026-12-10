@@ -1,13 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Icon } from './Sidebar'
+import { AccountWho, Icon } from './Sidebar'
 
-/* LO DE LA CUENTA, A LA DERECHA DE LA BARRA DE ARRIBA: el tema y el menú de la cuenta.
+/* LO DE LA CUENTA, A LA DERECHA DE LA BARRA DE ARRIBA: el tema y el círculo de la cuenta.
  *
  * Angel, el 2026-12-09, comparando con la plantilla UKO: «ahí se podía cambiar claro oscuro,
- * había un coso a la derecha de perfil con el botón de cerrar sesión; actualmente tiene un
- * botón de volver y el título nomás». Son las dos piezas que esa plantilla lleva arriba a la
- * derecha: un botón que cambia el tema de un toque y el círculo de la cuenta, que despliega
- * quién sos, «Mi perfil» y «Cerrar sesión». Hasta ese día vivían en la barra lateral.
+ * había un coso a la derecha de perfil con el botón de cerrar sesión». Son las dos piezas que
+ * esa plantilla lleva arriba a la derecha. Hasta ese día vivían en la barra lateral.
+ *
+ * SE VEN COMO LAS DE ESA PLANTILLA, medidas en el proyecto de Casablanca (tercera vuelta del
+ * mismo día; Angel: «estoy viendo la que está en el proyecto de casablanca y nada que ver»):
+ * el tema es un ícono suelto de 40 px, sin borde; la cuenta, un círculo LLENO de 35 px con las
+ * iniciales, adentro de un aro fino; y el desplegable trae el círculo, EL NOMBRE y el mail
+ * debajo, una raya, y los dos renglones de texto, sin íconos.
+ *
+ * EL NOMBRE ES EL DE «MI PERFIL» (`name`), si lo cargó — Angel: «cuando despliego el chip, si
+ * tengo nombre cargado debería aparecer ahí». Sin nombre va el mail solo. Lo arma la app con
+ * `identity.js`, junto con las iniciales.
  *
  * Va en el bundle principal, como la barra: la dibujan el inicio, el Mercado y el Panel.
  *
@@ -15,13 +23,15 @@ import { Icon } from './Sidebar'
  * de la barra: en el Mercado y el Panel la barra lleva `overflow: hidden` (es lo que le
  * reserva el lugar de la barra de scroll, ver `.full-page > .topbar`) y lo recortaría. Fijo
  * no lo recorta nadie. A cambio no acompaña a la página si se mueve, así que cualquier scroll
- * o cambio de tamaño lo cierra.
+ * o cambio de tamaño lo cierra. POR ESO LA BARRA NO PUEDE LLEVAR `backdrop-filter` (la de la
+ * plantilla lo lleva): un filtro en un ancestro lo vuelve el bloque contenedor de lo fijo, y
+ * el desplegable volvería a quedar recortado.
  *
  * NO ES UN DIÁLOGO de los de la app (no entra en `isDialogOpen`, no empuja historial ni frena
  * el scroll): es un desplegable. Pero su Escape tiene que ser SUYO — el Panel, el Mercado y
  * los diálogos escuchan Escape en `window`, y sin frenarlo un Escape cerraba el desplegable
  * Y la pantalla de atrás. Se escucha en la fase de captura y se corta ahí. */
-export default function AccountActions({ username, theme, onToggleTheme, onProfile, onLogout, loggingOut = false }) {
+export default function AccountActions({ username, name = '', initials = '?', theme, onToggleTheme, onProfile, onLogout, loggingOut = false }) {
   /* Abierto es «sé dónde va»: `place` guarda las coordenadas, o null si está cerrado. Se miden
      en el mismo click que lo abre —debajo del botón y terminando donde termina él— y no en un
      efecto: midiendo después, el primer dibujo salía sin lugar, había que esconderlo, y el
@@ -32,7 +42,6 @@ export default function AccountActions({ username, theme, onToggleTheme, onProfi
   const button = useRef(null)
   const popover = useRef(null)
   const dark = theme === 'dark'
-  const initial = (username ?? '?').slice(0, 1).toUpperCase()
   const setOpen = (next) => {
     if (!next) { setPlace(null); return }
     const r = button.current.getBoundingClientRect()
@@ -95,26 +104,23 @@ export default function AccountActions({ username, theme, onToggleTheme, onProfi
       <button type="button" className="topbar-icon" onClick={onToggleTheme}
               aria-label={dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'}
               title={dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'}>
-        <Icon name={dark ? 'sun' : 'moon'} />
+        <Icon name={dark ? 'sun' : 'moon'} size={24} />
       </button>
       <div className="account-menu" onBlur={onBlur}>
         <button type="button" className="account-button" ref={button}
                 aria-label="Tu cuenta" title="Tu cuenta" aria-expanded={open} aria-controls="account-popover"
                 onClick={() => setOpen(!open)}>
-          <span className="account-avatar" aria-hidden="true">{initial}</span>
+          <span className="account-avatar" aria-hidden="true">{initials}</span>
         </button>
         {open && (
           <div className="account-popover" id="account-popover" role="group" aria-label="Tu cuenta" ref={popover}
                style={{ top: place.top, right: place.right }}>
             <div className="account-who">
-              <span className="account-avatar" aria-hidden="true">{initial}</span>
-              <span className="account-name">{username}</span>
+              <AccountWho username={username} name={name} initials={initials} />
             </div>
-            <button type="button" className="account-item" onClick={pick(onProfile)}>
-              <Icon name="profile" /><span>Mi perfil</span>
-            </button>
+            <button type="button" className="account-item" onClick={pick(onProfile)}>Mi perfil</button>
             <button type="button" className="account-item" onClick={pick(onLogout)} disabled={loggingOut}>
-              <Icon name="logout" /><span>{loggingOut ? 'Saliendo…' : 'Cerrar sesión'}</span>
+              {loggingOut ? 'Saliendo…' : 'Cerrar sesión'}
             </button>
           </div>
         )}

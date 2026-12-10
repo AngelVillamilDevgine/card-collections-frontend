@@ -40,8 +40,9 @@
   .market-page { left: 248px; z-index: 9; }
 }
 
-/* «Crear publicación», a la derecha de la barra de arriba. La barra en sí es `TopBar`, que
-   comparte toda la app: sus estilos (`.topbar…`) viven en `styles.css`. */
+/* «Crear publicación», a la derecha del título del Mercado (`.page-head`, que es de la hoja
+   principal), y el «Entrar» de la barra de arriba de quien mira sin sesión. La barra en sí es
+   `TopBar`, que comparte toda la app: sus estilos (`.topbar…`) viven en `styles.css`. */
 .market-create {
   display: inline-flex;
   align-items: center;
@@ -784,9 +785,3 @@
    sale (el barrido de anchos lo marcaba como texto cortado). */
 .market-link::after { content: ""; position: absolute; inset: -13px 0; }
 .market-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-/* En una publicación, debajo de 340 px «Volver», «Publicación» y «Entrar» no entran en la barra
-   (medido: el título se cortaba a 320 y a 330). Ahí el de la barra se va: el llamador, con su
-   «Entrar», está en la misma pantalla. En el feed entra en todos los anchos. */
-@media (max-width: 339px) {
-  .market-enter-detail { display: none; }
-}

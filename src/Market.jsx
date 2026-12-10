@@ -622,33 +622,15 @@ export default function Market({
   return (
     <div className={`market-page full-page${guest ? ' market-guest' : ''}`}>
       {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), alineada a la columna de este
-          contenido. Títulos de una palabra: «Nueva publicación» se partía en dos renglones a
-          320 px. El cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre y sólo en el
-          feed; si no entra al lado, baja debajo del título en vez de empujar nada.
-          LO PRIMERO ES EL BOTÓN DEL MENÚ (`topbarStart`, que se dibuja debajo de 1024 px) y
-          no un «Volver» (2026-12-09): de una vista de adentro se sale con el enlace del
-          cuerpo, más abajo. SIN SESIÓN no hay menú, y a la derecha, en las dos vistas, va
-          «Entrar» en lugar de «Crear publicación».
-          `account` es lo de la cuenta —el tema y el menú con «Cerrar sesión»—, que arma la app
-          y es lo mismo en todas las barras; sin sesión no viene. */}
-      <TopBar start={guest ? null : topbarStart} titleRef={title} width={920} gutter={16}
-              title={view === 'form' ? 'Publicar' : view === 'detail' ? 'Publicación' : 'Mercado'}
-              tag={view === 'feed' ? 'Beta' : null} account={guest ? null : topbarAccount}>
-        {guest && (
-          <button className={`market-create market-enter${view === 'detail' ? ' market-enter-detail' : ''}`}
-                  onClick={() => onLogin(false)}>Entrar</button>
-        )}
-        {!guest && view === 'feed' && (
-          <button className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            {/* En angosto queda «Crear»: entero, a 320 px pisaba el título (el nombre completo
-                lo sigue diciendo el aria-label). */}
-            <span>Crear<span className="market-create-rest"> publicación</span></span>
-          </button>
-        )}
+          contenido, y es IGUAL a la del inicio y a la del Panel (2026-12-09): el botón del menú
+          (`topbarStart`, que se dibuja debajo de 1024 px) y, a la derecha, el tema y la cuenta
+          (`topbarAccount`), que arma la app. El título y «Crear publicación» viven en el
+          cuerpo, más abajo: la barra de la plantilla no lleva título.
+          SIN SESIÓN no hay menú ni cuenta: a la izquierda va el logo —es la única marca en
+          pantalla para quien llegó por un enlace— y a la derecha, «Entrar». */}
+      <TopBar start={guest ? null : topbarStart} width={920} gutter={16} account={guest ? null : topbarAccount}
+              brand={guest ? <div className="topbar-brand"><img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" /></div> : null}>
+        {guest && <button className="market-create market-enter" onClick={() => onLogin(false)}>Entrar</button>}
       </TopBar>
 
       {/* Lo que scrollea es ESTO y no la página: la barra queda quieta arriba, de borde a borde. */}
@@ -667,6 +649,34 @@ export default function Market({
             </svg>
             {sellerMode ? 'Todo el Mercado' : 'Volver al Mercado'}
           </button>
+        )}
+        {/* EL TÍTULO DE LA PANTALLA VA ACÁ, EN EL CUERPO, y no en la barra de arriba (2026-12-09):
+            Angel eligió la barra limpia de la plantilla. Recibe el foco al cambiar de vista —es
+            lo que anuncia el cambio a un lector de pantalla—, y por eso existe también en una
+            publicación, donde no se ve: ahí el título a la vista es el de la publicación.
+            «Crear publicación» va a su derecha, en el feed. El cartelito «Beta» (Angel, al
+            lanzarlo) va pegado al nombre; si no entra al lado, baja debajo. Las clases son de
+            la hoja principal: las comparte el Panel. */}
+        {view === 'detail' ? (
+          <h1 className="sr-only" tabIndex={-1} ref={title}>Publicación</h1>
+        ) : (
+          <div className="page-head">
+            <h1 className="page-title" tabIndex={-1} ref={title}>
+              {view === 'form' ? 'Publicar' : 'Mercado'}
+              {view === 'feed' && <em className="page-tag">Beta</em>}
+            </h1>
+            {!guest && view === 'feed' && (
+              <button className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                {/* En angosto queda «Crear»: entero, a 320 px no entra al lado del título (el
+                    nombre completo lo sigue diciendo el aria-label). */}
+                <span>Crear<span className="market-create-rest"> publicación</span></span>
+              </button>
+            )}
+          </div>
         )}
         {view === 'form' && (
           <MarketForm collections={collections} catalogs={catalogs} profileOpen={profileOpen}
@@ -699,7 +709,7 @@ export default function Market({
             {/* Sin sesión hay una sola lista —lo publicado—, así que no hay pestañas: en su
                 lugar va el llamador a entrar, que dice para qué sirve la cuenta.
                 En el catálogo de un vendedor tampoco: va su cabecera, y para entrar quedan el
-                «Entrar» de la barra y el llamador de cada publicación. */}
+                «Entrar» de la barra de arriba y el llamador de cada publicación. */}
             {sellerMode ? (
               seller && <SellerHead key={seller.id} seller={seller} mine={!!seller.mine} />
             ) : guest ? (

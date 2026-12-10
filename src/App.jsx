@@ -67,6 +67,7 @@ import {
 import NoticeDialog from './Notice'
 import { MarketIcon } from './MarketIcon'
 import TopBar from './TopBar'
+import { displayName, initialsOf } from './identity'
 import AccountActions from './AccountActions'
 
 /* Los tres listados que un coleccionista realmente necesita: qué buscar,
@@ -2394,8 +2395,13 @@ export default function App() {
 
   /* LO DE LA CUENTA, para la barra de arriba de las tres pantallas: el tema y el menú con
      «Mi perfil» y «Cerrar sesión» (ver `AccountActions`). */
+  /* EL NOMBRE Y LAS INICIALES salen de «Mi perfil», si los cargó (`identity.js`); sin nombre
+     va el mail, como siempre. Los usan el círculo, su desplegable y el pie de la barra lateral. */
+  const accountName = displayName(account)
+  const accountInitials = initialsOf(account)
   const accountActions = (
-    <AccountActions username={account.username} theme={theme} onToggleTheme={toggleTheme}
+    <AccountActions username={account.username} name={accountName} initials={accountInitials}
+                    theme={theme} onToggleTheme={toggleTheme}
                     onProfile={() => setProfileOpen(true)} onLogout={handleLogout} loggingOut={loggingOut} />
   )
 
@@ -2406,9 +2412,10 @@ export default function App() {
   const menuButton = (
     <button type="button" className="menu-button" aria-label="Abrir el menú" aria-expanded={menuOpen}
             onClick={(e) => { menuOpener.current = e.currentTarget; setMenuOpen(true) }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
-        <path d="M4 7h16M4 12h16M4 17h16" />
+      {/* El dibujo es el de la plantilla UKO: tres rayas corridas, la de arriba más tenue. */}
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+        <path opacity=".32" d="M15.28 4.5H4.72C3.772 4.5 3 5.06 3 5.75S3.772 7 4.72 7h10.56C16.228 7 17 6.44 17 5.75s-.772-1.25-1.72-1.25Z" />
+        <path d="M19.28 10.75H8.72C7.772 10.75 7 11.31 7 12s.772 1.25 1.72 1.25h10.56c.948 0 1.72-.56 1.72-1.25s-.772-1.25-1.72-1.25ZM15.28 17H4.72C3.772 17 3 17.56 3 18.25s.772 1.25 1.72 1.25h10.56c.948 0 1.72-.56 1.72-1.25S16.228 17 15.28 17Z" />
       </svg>
     </button>
   )
@@ -2445,15 +2452,10 @@ export default function App() {
     </button>
   )
 
-  /* EL SELECTOR DE ÁLBUM SE DIBUJA EN DOS LUGARES y el CSS enciende uno (2026-12-09): de
-     escritorio para arriba va en la barra de arriba, donde estaba el logo —que ahí vive en la
-     barra lateral—, y debajo de 1024 px sigue en el encabezado, sobre el avance. Es el mismo
-     recurso de los rótulos de los filtros: los dos están en el DOM y no hay un `if` sobre
-     el ancho de la pantalla. No guarda estado propio —todo sale de lo que recibe—, así que
-     dibujarlo dos veces no puede desincronizarlo; el que no se ve va con `display: none` y
-     un lector de pantalla encuentra uno solo.
-     OJO EN UN ARNÉS: `document.querySelector('.album-switch')` devuelve el PRIMERO, que es
-     el de la barra y en un teléfono mide cero. Hay que buscar el que se ve. */
+  /* EL SELECTOR DE ÁLBUM VA EN EL ENCABEZADO, UNA SOLA VEZ, en todos los anchos. Unas horas
+     del 2026-12-09 estuvo además en la barra de arriba, de escritorio para arriba, en el lugar
+     del logo; Angel eligió sacarlo de ahí («en el contenido, barra vacía»): la barra de arriba
+     es la de la plantilla UKO, que a la izquierda no lleva nada. */
   const albumSwitch = availableCollections.length > 1 && (
     /* Las dos variables que ubican la pastilla que se desliza: cuántos
        segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
@@ -2513,6 +2515,8 @@ export default function App() {
         onClose={() => setMenuOpen(false)}
         returnFocusTo={menuOpener}
         username={account.username}
+        name={accountName}
+        initials={accountInitials}
         isAdmin={account.admin}
         panelActive={dashboardOpen}
         panelAlert={staleItems.length > 0}
@@ -2541,18 +2545,14 @@ export default function App() {
 
       {/* Header, barra y footer van fuera de la columna de las cartas: así el fondo
           de cada franja llega de lado a lado y lo de adentro sigue alineado. */}
-      {/* LA BARRA DE ARRIBA, la misma de toda la app (`TopBar`). En el inicio el título es el
-          LOGO —el oficial, nunca un texto en su lugar—, a su izquierda va el botón que abre el
-          menú y a la derecha, el tema y la cuenta.
-          DE 1024 PX PARA ARRIBA CAMBIA (2026-12-09): el menú no se dibuja porque la barra
-          lateral está siempre, el logo vive en esa barra lateral —acá el `h1` queda sólo
-          para el lector de pantalla— y en su lugar va el selector de álbum. Era la primera de
-          las tres franjas blancas apiladas que Angel mandó resolver («el quilombo de la triple
-          barra superior en desktop»): una franja entera para un logo. */}
-      <TopBar width={1120} gutter={24} home
-              title={<img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" />}
-              middle={albumSwitch} account={accountActions}
-              start={menuButton} />
+      {/* LA BARRA DE ARRIBA, la misma de toda la app (`TopBar`): el botón que abre el menú, el
+          LOGO —el oficial, nunca un texto en su lugar— y, a la derecha, el tema y la cuenta.
+          DE 1024 PX PARA ARRIBA el menú no se dibuja, porque la barra lateral está siempre, y
+          el logo vive en esa barra lateral: acá el `h1` queda sólo para el lector de pantalla
+          (recortado, no `display: none`) y la barra no lleva nada a la izquierda, como la de
+          la plantilla. El selector de álbum, que estuvo ahí unas horas, volvió al encabezado. */}
+      <TopBar width={1120} gutter={24} start={menuButton} account={accountActions}
+              brand={<h1 className="topbar-brand topbar-brand-home"><img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" /></h1>} />
 
       {/* Ya no es un `<header>`: el de la página es la barra de arriba. Esto es lo que va
           debajo —qué álbum estoy mirando y cuánto llevo—. */}
@@ -3042,9 +3042,13 @@ export default function App() {
               esperan los datos, así que al montar no cambia el texto. */}
           <Suspense fallback={
             <div className="panel-page full-page">
-              <TopBar start={menuButton} width={760} gutter={16} holo
-                      title={panelView === 'users' ? 'Usuarios' : 'Los números'} account={accountActions} />
-              <div className="panel-body stats"><p className="nothing">Buscando…</p></div>
+              <TopBar start={menuButton} width={760} gutter={16} account={accountActions} />
+              <div className="panel-body stats">
+                <div className="page-head page-head-holo">
+                  <h1 className="page-title">{panelView === 'users' ? 'Usuarios' : 'Los números'}</h1>
+                </div>
+                <p className="nothing">Buscando…</p>
+              </div>
             </div>
           }>
             <Dashboard onClose={closeDashboard} onSessionExpired={handleSessionExpired}
@@ -3240,7 +3244,12 @@ export default function App() {
           </ProfileShell>
         }>
           <ProfileDialog onClose={() => setProfileOpen(false)} onSessionExpired={handleSessionExpired}
-                         market={!!account?.market} />
+                         market={!!account?.market}
+                         /* El nombre recién guardado pasa a la cuenta: el desplegable de la barra
+                            de arriba y el pie de la barra lateral lo muestran sin recargar. Los dos
+                            campos se pisan SIEMPRE —también con vacío—: quien borra su nombre
+                            tiene que dejar de verlo. */
+                         onSaved={(profile) => setAccount((c) => (c ? { ...c, firstName: profile.firstName || undefined, lastName: profile.lastName || undefined } : c))} />
         </Suspense>
       )}
       {/* LA CLAVE PROVISORIA: obligatorio y sin salida hasta elegir una propia. Al

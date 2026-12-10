@@ -64,12 +64,28 @@ const ICONS = {
 }
 
 /* Los comparte la barra de arriba (`AccountActions`): el mismo dibujo en los dos lados. */
-export function Icon({ name }) {
+export function Icon({ name, size = 20 }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {ICONS[name]}
     </svg>
+  )
+}
+
+/* QUIÉN ES LA CUENTA: el círculo con las iniciales y, al lado, el nombre con el mail debajo.
+   Es UNA pieza para el desplegable de la barra de arriba y para el pie de esta barra lateral:
+   con dos, el mismo usuario se dibujaba distinto en cada lado. Sin nombre cargado en «Mi
+   perfil» va el mail solo, en el renglón del nombre. */
+export function AccountWho({ username, name, initials }) {
+  return (
+    <>
+      <span className="account-avatar" aria-hidden="true">{initials}</span>
+      <span className="account-id">
+        {name && <span className="account-name">{name}</span>}
+        <span className={name ? 'account-mail' : 'account-name'}>{username}</span>
+      </span>
+    </>
   )
 }
 
@@ -80,7 +96,7 @@ export const marketLabel = (enabled, pending = 0) =>
     : pending > 0 ? `Mercado, en beta. ${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión`
       : 'Mercado, en beta'
 
-export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmin, homeActive, onHome, panelActive, panelAlert, panelLabel, onPanel, onCollections, marketEnabled, marketActive, marketPending = 0, onMarket }) {
+export default function Sidebar({ open, onClose, returnFocusTo, username, name, initials, isAdmin, homeActive, onHome, panelActive, panelAlert, panelLabel, onPanel, onCollections, marketEnabled, marketActive, marketPending = 0, onMarket }) {
   const box = useRef(null)
   useCloseOnEscape(() => { if (open) onClose() })
   // En el cajón (teléfono) el foco queda adentro mientras está abierto; en escritorio `open` nunca se prende.
@@ -90,14 +106,14 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
     <>
       <div className={`sidebar-scrim${open ? ' open' : ''}`} onClick={onClose} aria-hidden="true" />
       <nav className={`sidebar${open ? ' open' : ''}`} aria-label="Menú principal" ref={box}>
-        {/* EL LOGO VA ACÁ, como en UKO: de escritorio para arriba la barra de arriba ya no lo
-            lleva (ahí va el selector de álbum), y en el cajón es la misma pieza. Decorativo:
-            el nombre de la página lo dice el `h1` de la barra de arriba. */}
+        {/* EL LOGO VA ACÁ, como en UKO: de escritorio para arriba la barra de arriba no lo
+            lleva, y en el cajón es la misma pieza. Decorativo: el nombre de la página lo dice
+            su `h1`. */}
         <div className="sidebar-brand">
           <img src="./logo.png" alt="" width="660" height="168" />
           <button type="button" className="sidebar-close" aria-label="Cerrar el menú" onClick={onClose}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                 strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
@@ -153,8 +169,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, isAdmi
         </ul>
 
         <div className="sidebar-user">
-          <span className="sidebar-avatar" aria-hidden="true">{(username ?? '?').slice(0, 1).toUpperCase()}</span>
-          <span className="sidebar-username">{username}</span>
+          <AccountWho username={username} name={name} initials={initials} />
         </div>
       </nav>
     </>

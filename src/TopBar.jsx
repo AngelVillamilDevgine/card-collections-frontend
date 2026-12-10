@@ -1,57 +1,50 @@
-/* LA BARRA DE ARRIBA, LA MISMA EN TODA LA APP. Angel, el 2026-12-02, con una captura de la del
- * Mercado: «la barra superior de la app, estaría bueno que esté en todos lados, panel, home, y
- * que se acomode bien la responsividad de eso, al menos en desktop no está bien».
+/* LA BARRA DE ARRIBA, LA MISMA EN TODA LA APP, Y LIMPIA: el menú a la izquierda y, a la
+ * derecha, el tema y la cuenta. Nada más.
  *
- * Había tres cabeceras distintas: el inicio no tenía barra (y entre 560 y 1024 px el botón del
- * menú flotaba solo en un renglón), el Mercado tenía ésta, y el Panel una propia en otro color
- * que además tapaba la barra lateral. Hoy es UN componente:
+ *   [menú]  [logo]                                              [tema] [cuenta]
  *
- *   [menú]  TÍTULO [etiqueta]  [medio]                         [acciones] [tema] [cuenta]
+ * ES LA DE LA PLANTILLA UKO, MEDIDA EN EL PROYECTO DE CASABLANCA (2026-12-09, tercera vuelta).
+ * Angel, al ver la segunda: «yo no sé de dónde estás sacando el estilo de la barra superior,
+ * estoy viendo la que está en el proyecto de casablanca por ejemplo y nada que ver». Tenía
+ * razón: de la plantilla se había tomado QUÉ lleva la barra y no CÓMO se ve. La de allá no es
+ * una franja: no tiene fondo ni raya, mide 72 px, sus botones son íconos sueltos de 40 px sin
+ * borde, la cuenta es un círculo lleno con las iniciales, y NO LLEVA TÍTULO. Se levantó ese
+ * proyecto, se midió en el navegador y se copió eso; los colores siguen siendo los nuestros.
  *
- *   · en el inicio, el logo y lo de la cuenta; de escritorio para arriba el logo está en la
- *     barra lateral y en su lugar va el selector de álbum (`middle`);
- *   · en el Mercado, el nombre con su «Beta» y «Crear publicación»;
- *   · en el Panel, el nombre, con la cinta de colores de la landing por borde.
+ * POR ESO NO HAY TÍTULO ACÁ. «Mercado», «Los números» y «Crear publicación» viven en el cuerpo
+ * de cada pantalla (`.page-title`, en `styles.css`), que es donde los pone esa plantilla; lo
+ * eligió Angel: «barra limpia». Así la barra es idéntica en todas, y en el teléfono el tema y
+ * la cuenta entran también en el Mercado y el Panel, donde antes no había lugar.
  *
- * LO PRIMERO ES EL BOTÓN DEL MENÚ (`start`), EN LAS TRES, Y NO HAY «VOLVER» (2026-12-09).
- * Angel: «ese botón de volver que tiene la nav superior es horrible, dejá el botón de mostrar
- * la navbar siempre». El botón sólo se dibuja debajo de 1024 px: de ahí para arriba la barra
- * lateral está siempre. A las cartas se vuelve con «Inicio», que está en ese menú; y para salir
- * de una vista de adentro —una publicación, la lista de cuentas— hay un enlace en el cuerpo de
- * esa vista (`.back-link`), que dice a dónde lleva.
+ *   · `start`: el botón del menú. Sólo se dibuja debajo de 1024 px; arriba está la barra
+ *     lateral. Lo arma la app, y sin sesión no viene.
+ *   · `brand`: el logo. En el inicio es el `h1` de la página y sólo se ve debajo de 1024 px
+ *     (arriba está en la barra lateral); sin sesión, en el Mercado, va siempre, porque ahí no
+ *     hay barra lateral ni ninguna otra marca en pantalla.
+ *   · `children`: lo que una pantalla necesite a la derecha. Hoy, el «Entrar» de quien mira
+ *     el Mercado sin sesión.
+ *   · `account`: el tema y el círculo de la cuenta (`AccountActions`).
  *
- * LO DE LA CUENTA (`account`: el tema y el menú con «Mi perfil» y «Cerrar sesión») va al final,
- * en las tres. Angel, el 2026-12-09: «la navbar superior está muy diferente al UKO, ahí se
- * podía cambiar claro oscuro, había un coso a la derecha de perfil con el botón de cerrar
- * sesión». En el Mercado y el Panel sólo se ve de escritorio para arriba: debajo, esas dos
- * pantallas tapan todo y en su barra no entra (medido a 320 px: el menú, el título, «Crear» y
- * dos botones más no caben).
+ * NO LLEVA «VOLVER» (Angel: «ese botón de volver que tiene la nav superior es horrible»): de
+ * una vista de adentro se sale con el enlace del cuerpo (`.back-link`).
  *
- * LO QUE ESTABA MAL EN ESCRITORIO, y por eso `width` y `gutter`: la barra iba de borde a borde
- * y el contenido de abajo va en una columna centrada, así que en una pantalla ancha el título
- * quedaba en una punta, el botón en la otra y nada alineado con nada. El fondo sigue yendo de
- * lado a lado, pero lo de ADENTRO se acomoda a la misma columna que el contenido de esa
- * pantalla: cada una pasa su ancho y su canaleta, que son los de su cuerpo.
+ * `width` y `gutter` son el ancho y la canaleta del cuerpo de ESA pantalla: lo de adentro de la
+ * barra queda alineado con el contenido de abajo, que es también lo que hace la plantilla (su
+ * barra vive adentro del contenedor del contenido). Los ata `styles.test.js`.
  *
  * Vive en el bundle principal y sus estilos en `styles.css` (`.topbar…`), no en la hoja de
  * ninguna sección: la usan pantallas que viajan aparte, y la cáscara que se muestra mientras
  * una de ésas todavía no llegó tiene que poder dibujarla. */
-export default function TopBar({ title, tag, titleRef, width = 920, gutter = 16, holo = false, home = false, start, middle, account, children }) {
+export default function TopBar({ width = 920, gutter = 16, start, brand, account, children }) {
   return (
-    <header className={`topbar${holo ? ' topbar-holo' : ''}${home ? ' topbar-home' : ''}`}>
+    <header className="topbar">
       <div className="topbar-inner" style={{ '--topbar-width': `${width}px`, '--topbar-gutter': `${gutter}px` }}>
         {start}
-        {/* `tabIndex={-1}` para poder enfocarlo al entrar a una pantalla —es lo que anuncia el
-            cambio a un lector— sin meterlo en el orden del Tab. */}
-        <h1 className="topbar-title" tabIndex={-1} ref={titleRef}>
-          {title}
-          {tag && <em className="topbar-tag">{tag}</em>}
-        </h1>
-        {middle && <div className="topbar-middle">{middle}</div>}
+        {brand}
         {(children || account) && (
           <div className="topbar-actions">
             {children}
-            {account && <div className="topbar-account">{account}</div>}
+            {account}
           </div>
         )}
       </div>

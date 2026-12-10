@@ -64,6 +64,28 @@ test('al admin le llega cuántas publicaciones esperan su revisión, y a nadie m
   assert.equal('marketPending' in await fetchAccount(), false)
 })
 
+/* EL NOMBRE DEL PERFIL (2026-12-09): lo muestra el desplegable de la cuenta, en la barra de
+   arriba. Angel: «si tengo nombre cargado debería aparecer ahí». Si no pasa por acá, el
+   desplegable sigue mostrando el mail aunque el servidor mande el nombre, y nadie lo nota. */
+test('la cuenta trae el nombre y el apellido cuando el servidor los manda, y no inventa ninguno', async () => {
+  reply = { usuario: 'gabriel@ejemplo.com', admin: false, firstName: 'Gabriel', lastName: 'Rivarola' }
+  let account = await fetchAccount()
+  assert.equal(account.firstName, 'Gabriel')
+  assert.equal(account.lastName, 'Rivarola')
+  reply = { usuario: 'ana@ejemplo.com', admin: false, firstName: 'Ana' }
+  account = await fetchAccount()
+  assert.equal(account.firstName, 'Ana')
+  assert.equal('lastName' in account, false)
+  /* Un servidor de antes, o un perfil sin cargar: ninguno de los dos campos. Y lo que no es
+     un texto no pasa: un `null` o un número se dibujarían tal cual en la barra. */
+  for (const body of [{ usuario: 'lucas', admin: false }, { usuario: 'lucas', admin: false, firstName: null, lastName: '' }, { usuario: 'lucas', admin: false, firstName: 7 }]) {
+    reply = body
+    account = await fetchAccount()
+    assert.equal('firstName' in account, false, JSON.stringify(body))
+    assert.equal('lastName' in account, false, JSON.stringify(body))
+  }
+})
+
 /* AL ENTRAR, LA CUENTA ES LA MISMA QUE AL RECARGAR. Lo que contestan /sesion y /registro es lo
    mínimo, y con eso solo se armaba la cuenta: desde que se lanzó el Mercado, a quien entraba o
    se registraba el botón le decía «Pronto» hasta que recargaba. Los tests de arriba no lo

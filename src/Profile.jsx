@@ -362,7 +362,7 @@ function ProvinceField({ value, onChange, disabled, invalid, describedBy, inputR
    que se cierre es la confirmación. Lo que no sale bien —un dato que no va, el servidor que
    no contesta, una provincia que el servidor todavía no conoce— lo deja abierto diciendo
    qué pasó, con lo tipeado intacto para corregirlo. */
-export default function ProfileDialog({ onClose, onSessionExpired, market = false }) {
+export default function ProfileDialog({ onClose, onSessionExpired, onSaved, market = false }) {
   const [form, setForm] = useState(null) // null mientras llega
   const [phone, setPhone] = useState(() => fromStored(''))
   const [account, setAccount] = useState('')
@@ -405,6 +405,9 @@ export default function ProfileDialog({ onClose, onSessionExpired, market = fals
     setSaving(true)
     try {
       const { usuario: username, ...fields } = await saveProfile({ ...form, whatsapp: wire.value, province })
+      /* El nombre que quedó guardado sube a la app: el desplegable de la cuenta, en la barra
+         de arriba, lo muestra, y sin esto seguía diciendo el de antes hasta recargar. */
+      onSaved?.(fields)
       /* Un servidor que todavía no sabe de provincias —el rato de un deploy, o un rollback—
          guarda todo lo demás y la tira sin decir nada. Se dice, y no se borra del campo. */
       if (!('province' in fields)) {

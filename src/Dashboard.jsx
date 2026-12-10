@@ -672,12 +672,12 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
   const isUsers = view === 'users'
   return (
     <div className="panel-page full-page">
-      {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), con la cinta de colores de la
-          landing por borde. Lo primero es el botón del menú (debajo de 1024 px) y no un
-          «Volver» (2026-12-09): de la lista de cuentas se vuelve a los números con el enlace
-          del cuerpo, y a las cartas, con «Inicio». */}
-      <TopBar start={topbarStart} titleRef={titleRef} width={760} gutter={16} holo
-              title={isUsers ? 'Usuarios' : 'Los números'} account={topbarAccount} />
+      {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), igual a la del inicio y a la del
+          Mercado: el botón del menú (debajo de 1024 px) y, a la derecha, el tema y la cuenta.
+          No lleva título ni «Volver» (2026-12-09): el título vive en el cuerpo, con la cinta
+          de colores de la landing debajo; de la lista de cuentas se vuelve a los números con
+          el enlace del cuerpo, y a las cartas, con «Inicio». */}
+      <TopBar start={topbarStart} width={760} gutter={16} account={topbarAccount} />
       {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. */}
       <div className="panel-scroll" ref={pageRef}>
       <div className="panel-body stats">
@@ -692,6 +692,14 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
             Volver a los números
           </button>
         )}
+        {/* EL TÍTULO, EN EL CUERPO (2026-12-09): la barra de arriba es la de la plantilla, que
+            no lleva título. Recibe el foco al cambiar de vista, que es lo que anuncia el cambio
+            a un lector de pantalla. La cinta de colores de la landing —la firma del Panel, que
+            era el borde de su barra— va debajo. Las clases son de la hoja principal: las usa
+            también la cáscara que se ve mientras este pedazo todavía viaja. */}
+        <div className="page-head page-head-holo">
+          <h1 className="page-title" tabIndex={-1} ref={titleRef}>{isUsers ? 'Usuarios' : 'Los números'}</h1>
+        </div>
         {/* EL FILTRO DE PERÍODO, PRIMERO EN EL CUERPO y NO en la cabecera — lo marcó
             Angel: un filtro no comparte estructura con un título y un botón de volver.
             Sólo aparece si el back ya manda los períodos.
