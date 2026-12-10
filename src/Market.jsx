@@ -12,6 +12,7 @@ import {
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
+import Segmented from './Segmented'
 import { routeHash, hrefFor } from './routes'
 import './market.css'
 
@@ -601,7 +602,10 @@ export default function Market({
   const tabs = [
     { id: 'feed', label: 'Todas' },
     { id: 'mine', label: 'Las mías' },
-    ...(admin ? [{ id: 'review', label: pendingCount ? `Por aprobar (${pendingCount})` : 'Por aprobar' }] : []),
+    /* Al admin, cuántas esperan: es el segundo renglón de su segmento, como el «faltan N» de
+       cada álbum en el inicio. Fue «Por aprobar (3)» en un solo rótulo, que en un tercio del
+       riel de un teléfono no entra. */
+    ...(admin ? [{ id: 'review', label: 'Por aprobar', note: pendingCount ? (pendingCount === 1 ? '1 espera' : `${pendingCount} esperan`) : null }] : []),
   ]
   const filtered = collection !== 'all' || kind !== 'all'
   const emptyText = shownTab === 'review'
@@ -706,13 +710,9 @@ export default function Market({
             ) : guest ? (
               <JoinCall onLogin={onLogin}>Para publicar o escribirle a un vendedor, entrá a tu cuenta.</JoinCall>
             ) : (
-              <div className="market-tabs" role="group" aria-label="Qué publicaciones ver">
-                {tabs.map((t) => (
-                  <button data-use={`market.tab.${t.id}`} key={t.id} className="market-tab" aria-pressed={tab === t.id} onClick={() => changeTab(t.id)}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              /* LAS PESTAÑAS son el selector de vista de toda la app (`Segmented`): el mismo
+                 riel de las colecciones del inicio y de los períodos del Panel. */
+              <Segmented label="Qué publicaciones ver" use="market.tab." value={tab} onChange={changeTab} options={tabs} />
             )}
 
             {ownShared && (

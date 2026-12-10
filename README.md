@@ -115,7 +115,14 @@ encabezado**, para que al pasar de una a otra nada salte de lugar:
   título con su dibujo y su etiqueta, los botones de esa pantalla a la derecha y, debajo, la
   cinta de colores, que va siempre. No dibuja lo que no le pasan. Los botones de encabezado
   son todos `.page-action` (y `primary` el lleno). El inicio también lleva su título
-  («Inicio»); el selector de álbum va debajo, en `.album-bar`.
+  («Inicio»); el selector de álbum va debajo.
+- **El selector de vista es `src/Segmented.jsx`**, el mismo para las colecciones del inicio,
+  las pestañas del Mercado y los períodos del Panel: un riel con la elegida levantada en una
+  pastilla que viaja de un lugar a otro. Cada opción lleva su nombre y, si hace falta, un
+  segundo renglón con un dato («faltan 12», «3 esperan») y un nombre corto para el teléfono.
+  Sus estilos (`.segmented`, `.segment…`) están una sola vez, en `src/styles.css`; la pastilla
+  se ubica con dos variables de estilo (cuántos son y cuál está puesto), sin medir nada con
+  JavaScript. `use` es el prefijo con el que se nombran sus botones para el contador.
 - **El dibujo del título es el mismo con el que se ofrece esa pantalla** en el menú (o en su
   puerta, en las dos pantallas de adentro del Panel): `icon` es un NOMBRE (`home`, `market`,
   `panel`, `users`, `buttons`) y los dos lados se lo piden a `SectionIcon`, en `src/Sidebar.jsx`.
@@ -125,9 +132,14 @@ encabezado**, para que al pasar de una a otra nada salte de lugar:
           title="Publicar" icon="market" titleRef={title} />
 ```
 
-`test/styles.test.js` ata las tres cosas: una regla que le ponga su propio ancho a una de esas
-cajas, una pantalla que arme su encabezado a mano, o un título sin el dibujo de su pantalla, es
-un test en rojo.
+```jsx
+<Segmented label="Qué publicaciones ver" use="market.tab." value={tab} onChange={setTab}
+           options={[{ id: 'feed', label: 'Todas' }, { id: 'mine', label: 'Las mías' }]} />
+```
+
+`test/styles.test.js` ata las cuatro cosas: una regla que le ponga su propio ancho a una de
+esas cajas, una pantalla que arme su encabezado o su selector a mano, o un título sin el dibujo
+de su pantalla, es un test en rojo.
 
 ## Correrlo
 

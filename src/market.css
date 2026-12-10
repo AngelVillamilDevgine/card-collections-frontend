@@ -125,37 +125,9 @@
 .market-loading { margin: 0; padding: 40px 0; text-align: center; color: var(--ink2); font-size: 15px; }
 .market-empty .market-button { margin-top: 4px; }
 
-/* LAS PESTAÑAS: qué publicaciones se miran. Un riel con la elegida levantada en blanco, el
-   mismo idioma del selector de álbum (acá sin pastilla que viaja: son dos o tres rótulos de
-   anchos distintos, y no vale la pena medirlos). */
-.market-tabs {
-  display: inline-flex;
-  max-width: 100%;
-  gap: 2px;
-  margin-bottom: 16px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--line);
-}
-.market-tab {
-  min-height: 38px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 999px;
-  background: none;
-  /* Tinta entera también en las no elegidas: --ink2 sobre el riel medía 4,04. La elegida
-     se distingue por la pastilla blanca, no por apagar a las otras. */
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.market-tab[aria-pressed="true"] { background: var(--white); color: var(--ink); }
-.market-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* LAS PESTAÑAS —qué publicaciones se miran— son el selector de vista de toda la app
+   (`Segmented`, con sus estilos en styles.css): acá no llevan nada. Tuvieron su propio riel,
+   sin pastilla que viaja, hasta el 2026-12-10. */
 
 /* EL FEED: dos columnas en el teléfono, tres y cuatro a medida que hay lugar. Cortes a mano
    y no `auto-fill`: con un mínimo por columna, a 320 px quedaba una sola. */
@@ -516,12 +488,10 @@
 /* EN EL TELÉFONO LOS BOTONES OCUPAN EL ANCHO, no quedan sueltos a la izquierda. Lo pidió Angel
    al verlo en el suyo («están súper descentrados»), y es lo mismo que ya había pedido para el
    selector de álbum: estirado queda alineado con todo lo demás de la pantalla.
-     · las pestañas llenan el riel, cada una creciendo desde lo que mide su texto (repartidas
-       en partes iguales, «Por aprobar (12)» no entra a 320 px);
+     · las pestañas ya lo ocupan: son el selector de toda la app, que en el teléfono va al
+       ancho entero;
      · en una publicación, una acción por renglón; las dos de una pregunta, mitad y mitad. */
 @media (max-width: 560px) {
-  .market-tabs { display: flex; }
-  .market-tab { flex: 1 1 auto; padding: 0 8px; }
   .market-contact { align-self: stretch; }
   .market-detail .market-actions { flex-direction: column; flex-wrap: nowrap; }
   .market-detail .market-confirm .market-actions { flex-direction: row; }
@@ -531,7 +501,6 @@
   .market-empty .market-button { align-self: stretch; width: 100%; }
 }
 @media (max-width: 420px) {
-  .market-tab { font-size: 13.5px; }
   .market-detail-price { font-size: 23px; }
 }
 /* ================================ EL RECORTE DE UNA FOTO ================================ */

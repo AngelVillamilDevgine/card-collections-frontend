@@ -178,90 +178,108 @@ button { cursor: pointer; }
    Es un control segmentado y NO usa el naranja: el naranja ya es el filtro elegido, y dos
    cosas naranjas a diez píxeles una de otra compiten. El elegido va en tinta plena, que
    ademas da 16.77 contra su texto blanco. */
-/* EL SELECTOR DE ÁLBUM ES UN RIEL CON DOS POSICIONES, y la forma es el mensaje: dos
-   píldoras sueltas se leían igual que «Panel» y «Mi perfil», que son acciones, cuando
-   esto es «qué estoy mirando». Adentro de un riel compartido se ve de una que son dos
-   caras de lo mismo y que hay una puesta.
+/* EL SELECTOR DE VISTA (`Segmented.jsx`), EL MISMO EN TODA LA APP (2026-12-10): las colecciones
+   del inicio, las pestañas del Mercado y los períodos del Panel. Angel: «son en esencia lo
+   mismo pero diferentes visualmente; definí una visual unificada para ese componente». Eran
+   tres dibujos de la misma pregunta —un riel con pastilla que viaja, un riel sin ella y cuatro
+   píldoras sueltas—, cada uno con su marcado y su hoja.
 
-   `inline-flex` para que el riel mida lo que miden las dos y no el ancho de la columna;
-   en el teléfono, donde el encabezado es una grilla, la celda igual lo contiene. */
-/* SE LLAMA `.album-switch` Y NO `.collections`, QUE ES DE LA HOJA DEL PANEL. Se llamó así
-   un rato y el bloque «Las cartas» del panel, que es `.group.collections`, apareció con
-   una pastilla blanca gigante encima de sus barras: `styles.css` la carga TODO el mundo,
-   así que una clase de acá le pega al panel aunque la regla del panel no exista.
-   Es la misma colisión que ya costó dos arreglos al revés (`.barra` y `.pie` del panel
-   pisando a la app) — sólo que en esta dirección el test no la miraba. Ahora sí. */
-.album-switch {
+   La forma es la del selector de álbum, que es la que Angel había iterado, Y ES EL MENSAJE:
+   píldoras sueltas se leen igual que un botón de acción, cuando esto es «qué estoy mirando».
+   Adentro de un riel compartido se ve de una que son caras de lo mismo y que hay una puesta.
+
+   Vive acá y no en la hoja de cada sección porque lo usan el Mercado y el Panel, que viajan
+   aparte. Y SUS NOMBRES NO PUEDEN SER LOS DE OTRA HOJA: el selector de álbum se llamó
+   `.collections` un rato, que es una clase del panel, y apareció una pastilla blanca gigante
+   sobre las barras de colección (`styles.css` la carga todo el mundo). Lo ata `styles.test.js`. */
+.segmented {
   position: relative;
-  /* `inline-grid` con columnas de `1fr` y NO flex: los dos segmentos tienen que medir
-     exactamente lo mismo o la pastilla, que se corre de a 100% de su propio ancho, no
-     cae donde termina el otro. Con `flex: 1` no alcanza —el riel se ajusta al contenido,
-     así que no hay espacio sobrante que repartir y cada uno se queda con su ancho
-     natural: 89 y 84 px, medido—. En una grilla de tamaño intrínseco, `1fr` le da a
-     todas las columnas el ancho de la más ancha, que es justo lo que hace falta. */
-  display: inline-grid;
+  /* Una grilla con columnas de `minmax(0, 1fr)` y NO flex: los segmentos tienen que medir
+     exactamente lo mismo o la pastilla —que se ubica contando columnas— no cae donde termina
+     el de al lado. Con `flex: 1` daban 89 y 84 px, medido: el riel se ajusta al contenido y no
+     hay sobrante que repartir. En una grilla de tamaño intrínseco, `1fr` le da a todas las
+     columnas el ancho de la más ancha; y el `0` del mínimo las deja achicarse parejas cuando
+     el riel no entra (con tres álbumes a 320 px la última se salía, y quedaban 89 / 85 / 110
+     con la pastilla descalzada). */
+  display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
+  /* Mide lo que piden sus segmentos y nunca más que su renglón; en el teléfono, más abajo,
+     ocupa el ancho entero. */
+  width: fit-content;
+  max-width: 100%;
+  /* El aire de abajo es el de cada bloque de una pantalla, el mismo del encabezado. */
+  margin: 0 0 16px;
   padding: 3px;
   border: 1px solid var(--line2);
   border-radius: 999px;
-  /* El papel sobre el blanco del encabezado: el riel se hunde apenas y el elegido, que
-     va en blanco, se lee como levantado sin necesidad de más sombra. */
+  /* El riel va en el color de la página, con su borde: el elegido, en el de las superficies,
+     se lee levantado sin más sombra. NO va en `--line`, que es lo que tuvieron las pestañas del
+     Mercado: sobre ese gris el texto apagado mide 4,04, y el segundo renglón, menos. */
   background: var(--paper);
 }
-/* LA PASTILLA VIAJA, no aparece del otro lado — lo pidió Angel: «que se mueva de un lado
-   a otro al cambiar, no que se teletransporte». Es una sola pieza con `position:
-   absolute` que anima `left` y `width` —ver abajo por qué no `transform`—.
- *
- * Dónde está y cuánto mide salen de dos variables que pone el JSX: cuántos álbumes hay y
- * cuál está elegido. Así no hay que medir nada con JavaScript —ni al cargar, ni al
- * rotar, ni al cambiar de ancho— y el día que haya una tercera colección funciona sola.
- * Para que la cuenta cierre, los segmentos miden todos lo mismo (`flex: 1`). */
-.album-switch::before {
+/* EN EL TELÉFONO OCUPA EL ANCHO: estirado queda alineado con la cinta de arriba y con lo que
+   sigue abajo. Suelto a la izquierda se veía desprolijo: lo pidió Angel para el selector de
+   álbum y, después, para los botones del Mercado. */
+@media (max-width: 560px) {
+  .segmented { width: auto; }
+}
+/* LA PASTILLA VIAJA, no aparece del otro lado — lo pidió Angel: «que se mueva de un lado a
+   otro al cambiar, no que se teletransporte». Es UNA pieza, y dónde está y cuánto mide salen
+   de dos variables que pone el componente: cuántos segmentos hay y cuál está puesto. Así no
+   hay que medir nada con JavaScript —ni al cargar, ni al rotar, ni al cambiar de ancho— y un
+   segmento más anda solo.
+
+   VA CON `left` Y `width` CALCULADOS SOBRE EL RIEL, NUNCA CON `transform: translateX(índice *
+   100%)`: ese 100% es el del ancho de la propia pastilla, que cambia de golpe cuando cambia la
+   cantidad de segmentos. Al ocultar un álbum y pasar de la última posición a la primera,
+   durante el movimiento llegaba a 396 px en una pantalla de 316; el navegador del teléfono
+   ensancha la pantalla ante un desborde y NO la vuelve a achicar: el modal quedaba corrido, la
+   barra de abajo fuera de vista y la página descuajeringada. Así los dos extremos del
+   movimiento caen siempre adentro del riel. */
+.segmented::before {
   content: '';
   position: absolute;
   top: 3px;
   bottom: 3px;
-  /* POSICIÓN Y ANCHO SALEN DEL RIEL, no de la propia pastilla. Antes iba corrida con
-     `transform: translateX(índice * 100%)`, y ese 100% es el de SU ancho, que cambia de golpe
-     cuando cambia la cantidad de álbumes: al ocultar uno y pasar de la última posición a la
-     primera, durante el movimiento llegaba a 396 px en una pantalla de 316. El navegador del
-     teléfono ensancha la pantalla ante un desborde y NO la vuelve a achicar: el modal quedaba
-     corrido, la barra de abajo fuera de vista y la página descuajeringada. Con `left` y
-     `width` calculados sobre el riel, los dos extremos del movimiento caen siempre adentro. */
-  left: calc(3px + var(--album-index, 0) * (100% - 6px) / var(--album-count, 2));
-  width: calc((100% - 6px) / var(--album-count, 2));
+  left: calc(3px + var(--segment, 0) * (100% - 6px) / var(--segments, 2));
+  width: calc((100% - 6px) / var(--segments, 2));
   border-radius: 999px;
   background: var(--white);
   box-shadow: 0 1px 2px rgba(32, 29, 26, .13);
   transition: left .26s cubic-bezier(.33, .9, .3, 1), width .26s cubic-bezier(.33, .9, .3, 1);
 }
-/* Para algunas personas el movimiento no es un gusto: es mareo. Se queda quieta y el
-   cambio lo cuenta el color, igual que en el guiño del botón de exportar. */
+/* Para algunas personas el movimiento no es un gusto: es mareo. Se queda quieta y el cambio
+   lo cuenta el color, igual que en el guiño del botón de exportar. */
 @media (prefers-reduced-motion: reduce) {
-  .album-switch::before { transition: none; }
+  .segmented::before { transition: none; }
 }
-.album-pill {
+.segment {
   position: relative;   /* encima de la pastilla, que es el ::before del riel */
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 1px;
+  min-width: 0;
+  /* Con un renglón o con dos, el segmento mide lo mismo: el riel no cambia de alto porque uno
+     solo lleve su dato (las que esperan revisión, en el Mercado). */
+  min-height: 40px;
   padding: 5px 14px;
   border: none;
   border-radius: 999px;
   background: none;
   color: var(--ink2);
   white-space: nowrap;
-  /* El color acompaña a la pastilla: si cambiara de golpe, el texto se vería oscuro
-     medio segundo antes de que el fondo llegue. */
+  /* El color acompaña a la pastilla: si cambiara de golpe, el texto se vería oscuro medio
+     segundo antes de que el fondo llegue. */
   transition: color .26s ease;
-  /* EN EL TELÉFONO, TOCAR UNA PÍLDORA NO DEJA EL RECUADRO DEL NAVEGADOR (2026-12-10). Angel:
+  /* EN EL TELÉFONO, TOCAR UN SEGMENTO NO DEJA EL RECUADRO DEL NAVEGADOR (2026-12-10). Angel:
      «cuando cambio de colección aparece un recuadro azul en teléfono, horrible, es literalmente
      el keep pressing saltando por un segundo». Es el resaltado de toque de Android, un
      rectángulo azulado encima de una píldora redonda, justo mientras la pastilla viaja. La
-     respuesta al toque acá ES la pastilla. Y mantener apretado no hace nada en una píldora:
+     respuesta al toque acá ES la pastilla. Y mantener apretado no hace nada en un segmento:
      que no seleccione el texto ni abra el menú de iOS. */
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -270,68 +288,62 @@ button { cursor: pointer; }
   touch-action: manipulation;
 }
 /* El aro de foco es del teclado: después de un toque no queda dibujado. */
-.album-pill:focus:not(:focus-visible) { outline: none; }
-.album-name { font-size: 13.5px; font-weight: 700; line-height: 1.2; }
-.album-pill { min-width: 0; }
-.album-name, .album-tally { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-/* CON TRES ÁLBUMES EL RIEL NO ENTRABA EN LOS TELÉFONOS CHICOS: cada píldora medía 110 px como
-   mínimo y a 320 de pantalla el riel tiene 272, así que la última se salía del riel y las
-   tres quedaban desparejas (89 / 85 / 110) con la pastilla que viaja descalzada. Las
-   columnas son `minmax(0, 1fr)` —iguales de verdad, aunque el contenido no entre— y abajo
-   de 400 px el texto se achica un escalón en vez de dejar que reviente. Medido de 300 a
-   1280 px: las tres iguales y adentro del riel en todos. */
-@media (max-width: 400px) {
-  .album-pill { padding: 5px 4px; }
-  .album-name { font-size: 12.5px; }
-  .album-tally { font-size: 10px; }
-}
-@media (max-width: 340px) {
-  .album-name { font-size: 11.5px; }
-  .album-tally { font-size: 9.5px; }
-}
-@media (max-width: 300px) {
-  .album-pill { padding: 5px 2px; }
-  .album-name { font-size: 10.5px; }
-  .album-tally { font-size: 9px; }
-}
-/* CON CUATRO ÁLBUMES (`.many`, desde que entró Daima) «Serie Dorada» no entra en un cuarto del
-   riel de un teléfono: a 412 px le tocan 81 de texto y pide 84, y a 320 le tocan 58. Achicar la
-   letra hasta que entre la deja en 9 px. Va el rótulo corto («Dorada»), el mismo recurso de los
-   filtros de la barra de abajo: los dos rótulos están en el DOM y acá se enciende el que entra.
-   Con tres o menos (alguien ocultó una en «Colecciones») sigue el nombre entero, como siempre. */
-.album-short { display: none; }
-@media (max-width: 560px) {
-  .album-switch.many .album-long { display: none; }
-  .album-switch.many .album-short { display: inline; }
-  .album-switch.many .album-pill { padding: 5px 3px; }
-}
-@media (max-width: 400px) {
-  .album-switch.many .album-name { font-size: 12px; }
-}
-@media (max-width: 340px) {
-  .album-switch.many .album-pill { padding: 5px 2px; }
-  .album-switch.many .album-name { font-size: 11px; }
-  .album-switch.many .album-tally { font-size: 9px; }
-}
-/* El avance de CADA álbum, que es lo que convierte al selector en algo que informa: con
-   dos colecciones, «cómo voy en la otra» obligaba a cambiar de álbum para contestarlo.
+.segment:focus:not(:focus-visible) { outline: none; }
+.segment:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.segment-label { font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+.segment-label, .segment-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* EL SEGUNDO RENGLÓN, que es lo que convierte al selector en algo que informa: con dos
+   colecciones, «cómo voy en la otra» obligaba a cambiar de álbum para contestarlo.
    `tabular-nums` para que el número no baile al ir sumando cartas. */
-.album-tally {
+.segment-note {
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--ink3);
   font-variant-numeric: tabular-nums;
+  transition: color .26s ease;
 }
-/* El hover sólo en el que NO está elegido: sobre la pastilla blanca, teñir de naranja el
-   que ya está puesto parece que fuera a pasar algo cuando no pasa nada. */
-.album-pill:not(.active):hover { color: var(--accent); }
-.album-pill:not(.active):hover .album-tally { color: var(--accent); }
-/* El elegido NO lleva fondo propio: el fondo es la pastilla que viaja. Acá queda sólo el
-   color del texto, que es lo que distingue al que está puesto. */
-.album-pill.active { color: var(--ink); }
-.album-pill.active .album-tally { color: var(--ink2); }
-.album-tally { transition: color .26s ease; }
+/* El hover sólo en el que NO está elegido: sobre la pastilla, teñir del acento el que ya está
+   puesto parece que fuera a pasar algo cuando no pasa nada. */
+.segment:not([aria-pressed="true"]):hover,
+.segment:not([aria-pressed="true"]):hover .segment-note { color: var(--accent); }
+/* El elegido NO lleva fondo propio: el fondo es la pastilla que viaja. Acá queda sólo el color
+   del texto. Sale de `aria-pressed`, que es lo que lee un lector de pantalla: una sola verdad. */
+.segment[aria-pressed="true"] { color: var(--ink); }
+.segment[aria-pressed="true"] .segment-note { color: var(--ink2); }
+/* CON TRES SEGMENTOS EL RIEL NO ENTRABA EN LOS TELÉFONOS CHICOS: cada píldora medía 110 px como
+   mínimo y a 320 de pantalla el riel tiene 272. Las columnas se achican parejas y, debajo de
+   400 px, el texto baja un escalón en vez de dejar que reviente. Medido de 300 a 1280 px. */
+@media (max-width: 400px) {
+  .segment { padding: 5px 4px; }
+  .segment-label { font-size: 12.5px; }
+}
+@media (max-width: 340px) {
+  .segment-label { font-size: 11.5px; }
+}
+@media (max-width: 300px) {
+  .segment { padding: 5px 2px; }
+  .segment-label { font-size: 10.5px; }
+}
+/* CON CUATRO O MÁS (`.many`, desde que entró Daima) «Serie Dorada» no entra en un cuarto del
+   riel de un teléfono: a 412 px le tocan 81 de texto y pide 84, y a 320 le tocan 58. Achicar la
+   letra hasta que entre la deja en 9 px. Va el rótulo corto («Dorada»), el mismo recurso de los
+   filtros de la barra de abajo: los dos rótulos están en el DOM y acá se enciende el que entra.
+   Con tres o menos sigue el nombre entero, como siempre. */
+.segment-short { display: none; }
+@media (max-width: 560px) {
+  .segmented.many .segment-long { display: none; }
+  .segmented.many .segment-short { display: inline; }
+  .segmented.many .segment { padding: 5px 3px; }
+}
+@media (max-width: 400px) {
+  .segmented.many .segment-label { font-size: 12px; }
+}
+@media (max-width: 340px) {
+  .segmented.many .segment { padding: 5px 2px; }
+  .segmented.many .segment-label { font-size: 11px; }
+  .segmented.many .segment-note { font-size: 9px; }
+}
 
 /* EL CAMBIO DE TEMA SE ABRE EN CÍRCULO DESDE SU BOTÓN (ver `revealTheme`, en theme.js). El
    círculo lo anima ese archivo; acá van las dos cosas que necesita de la hoja, y las dos valen
@@ -1998,16 +2010,10 @@ html:has(.full-page) { scrollbar-gutter: auto; }
 /* El renglón de la cuenta mide lo que mide su número (32 px): con el interlineado de la página
    le quedaban 13 px de aire de más, que en escritorio ya se le sacaban y en el teléfono no. */
 .progress .tally { margin-top: 0; line-height: 1.1; }
-/* EL SELECTOR DE ÁLBUM, debajo del encabezado (2026-12-10): es al inicio lo que las pestañas al
-   Mercado y los períodos al Panel. Estuvo unas horas EN EL LUGAR del título, cuando el inicio
-   no tenía uno; con «Inicio» arriba, baja acá. En el teléfono ocupa el ancho entero —estirado
-   queda alineado con la cinta de arriba y con la barra de avance de abajo—; de ahí para arriba,
-   lo suyo. Con una sola colección a la vista no se dibuja (ni esta caja). */
-.album-bar { display: flex; margin: 0 0 16px; }
-.album-bar > * { min-width: 0; }
-@media (max-width: 560px) {
-  .album-bar > * { flex: 1 1 auto; }
-}
+/* EL SELECTOR DE ÁLBUM va acá, debajo del encabezado: es al inicio lo que las pestañas al
+   Mercado y los períodos al Panel, y es el MISMO componente (`Segmented`, más arriba). Estuvo
+   unas horas EN EL LUGAR del título, cuando el inicio no tenía uno. Con una sola colección a la
+   vista no se dibuja. No lleva caja propia: el riel trae su aire y, en el teléfono, su ancho. */
 /* EN EL TELÉFONO LOS BOTONES DE LA COLECCIÓN OCUPAN EL ANCHO, repartido entre los que haya, y
    no quedan sueltos a la izquierda: van en su renglón, debajo del título, y así terminan donde
    terminan la cinta, el selector y la barra de avance de abajo. Es lo que Angel pidió para el
@@ -2505,14 +2511,14 @@ html:has(.full-page) { scrollbar-gutter: auto; }
 .footer .link,
 .footer .alias,
 .open-panel,
-.album-pill,
+.segment,
 .filter { position: relative; }
 
 .band .fold::after,
 .footer .link::after,
 .footer .alias::after,
 .open-panel::after,
-.album-pill::after,
+.segment::after,
 .filter::after {
   content: '';
   position: absolute;

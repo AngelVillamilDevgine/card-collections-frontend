@@ -158,30 +158,9 @@ body:has(.panel-page) {
   .panel-modal-backdrop { left: 248px; }
 }
 
-/* EL FILTRO DE PERÍODO: cuatro píldoras pegadas, el elegido en dorado macizo con tinta
-   oscura — el mismo trato que el CTA de la landing, porque acá también es «lo único
-   dorado macizo en escena». En escritorio va a la derecha; en angosto baja a su propia
-   fila del header pegajoso, que para eso envuelve. */
-.periods { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 16px; }
-.periods button {
-  padding: 6px 12px;
-  border: 1px solid var(--p-line);
-  border-radius: 999px;
-  background: var(--p-card);
-  color: var(--p-text2);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.periods button:hover { border-color: var(--p-accent); color: var(--p-accent); }
-.periods button:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
-.periods button.active {
-  background: var(--p-accent);
-  border-color: var(--p-accent);
-  color: var(--p-on-accent);
-}
+/* EL FILTRO DE PERÍODO es el selector de vista de toda la app (`Segmented`, con sus estilos
+   en styles.css): acá no lleva nada. Fueron cuatro píldoras sueltas, con el elegido en el
+   acento macizo, hasta el 2026-12-10. */
 
 /* Los cuatro totales históricos. La fila es angosta pero EL NÚMERO NO SE ACHICA: con la
    fuente de los chicos, en un teléfono había que forzar la vista — lo marcó Angel. */

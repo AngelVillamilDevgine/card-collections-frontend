@@ -12,6 +12,7 @@ import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './h
 import NoticesAdmin from './NoticesAdmin'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
+import Segmented from './Segmented'
 import { SectionIcon } from './Sidebar'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
@@ -574,7 +575,10 @@ function BarRow({ label, value, max, note, thin }) {
    persona por la suma de los DOS catálogos, así que tener Cromeros entero se dibujaba
    como 64%. */
 /* Los cuatro períodos del filtro. El id es el del campo `periodos` del servidor. */
-const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado']]
+/* [id, nombre, nombre corto]. El corto va en el teléfono, donde los cuatro comparten un riel
+   (`Segmented`) y «Mes pasado» no entra en un cuarto. */
+const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado', 'Anterior']]
+const PERIOD_OPTIONS = PERIODS.map(([id, label, shortLabel]) => ({ id, label, shortLabel }))
 const PERIOD_KEY = 'dbz-cromeros-panel-period'
 
 export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', title, icon, onOpenView, onBackToNumbers, covered = false, topbarAccount, topbarStart }) {
@@ -708,15 +712,9 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
             renglón es una cuenta con sus totales de siempre— y dejarlo ahí prometería un
             recorte que no existe. Sus filtros son los suyos. */}
         {(isButtons || (summary?.periodos && !isUsers)) && (
-          <div className="periods" role="group" aria-label="Período">
-            {PERIODS.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={period === id}
-                      className={period === id ? 'active' : undefined}
-                      onClick={() => pick(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
+          /* Es el selector de vista de toda la app: el riel de las colecciones del inicio y de
+             las pestañas del Mercado. Sin `use`: los botones del panel no se cuentan. */
+          <Segmented label="Período" value={period} onChange={pick} options={PERIOD_OPTIONS} />
         )}
         {/* LOS BOTONES NO ESPERAN AL RESUMEN: piden lo suyo (`/api/admin/uses`) y se dibujan
             con eso, llegue o no lo otro. */}

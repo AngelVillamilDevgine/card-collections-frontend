@@ -294,14 +294,22 @@ const UNNAMED_HEADS = [
   { file: 'App.jsx', has: 'onBack={backToPanelNumbers}', why: 'la cáscara del panel mientras su pedazo viaja: es del panel, y sus botones no se cuentan' },
 ]
 
+/* Y OTRO: los botones del selector de vista (`Segmented`, 2026-12-10), que es el mismo riel en
+   las colecciones del inicio, las pestañas del Mercado y los períodos del Panel. El nombre de
+   cada uno es un PREFIJO que pasa la pantalla (`use="home.album."`) más el id de la opción. Sin
+   `use` no llevan nombre: es lo que hace el Panel, cuyos botones no se cuentan. */
+const SEGMENTED = { file: 'Segmented.jsx', component: 'Segmented', prop: 'use', attr: ' data-use={use ? `${use}${option.id}` : undefined}' }
+
 /* El valor de `data-use` de una etiqueta: `{ literal }`, `{ prefix }` (una plantilla, hasta su
-   primer `${`) o `{ passed }` (el de `PageHead`, que lo recibe por prop); null si no lo tiene. */
+   primer `${`) o `{ passed }` (el de un componente compartido, que lo recibe por prop: dice
+   cuál); null si no lo tiene. */
 function useOf(tagText, file) {
   const literal = tagText.match(/\sdata-use="([^"]*)"/)
   if (literal) return { literal: literal[1] }
   const template = tagText.match(/\sdata-use=\{`([^`$]*)\$\{/)
   if (template) return { prefix: template[1] }
-  if (file === PASSED.file && tagText.includes(` data-use={${PASSED.prop}}`)) return { passed: true }
+  if (file === PASSED.file && tagText.includes(` data-use={${PASSED.prop}}`)) return { passed: PASSED.component }
+  if (file === SEGMENTED.file && tagText.includes(SEGMENTED.attr)) return { passed: SEGMENTED.component }
   return /\sdata-use=/.test(tagText) ? { odd: true } : null
 }
 
@@ -315,6 +323,12 @@ const HEADS = JSX_FILES.flatMap((file) => openTags(read(file), PASSED.component)
   back: t.text.includes(` ${PASSED.handler}=`),
   use: t.text.match(new RegExp(`\\s${PASSED.prop}="([^"]*)"`))?.[1] ?? null,
   oddUse: new RegExp(`\\s${PASSED.prop}=\\{`).test(t.text),
+})))
+/* Cada <Segmented> del código, y con qué prefijo nombra a sus botones. */
+const SWITCHES = JSX_FILES.flatMap((file) => openTags(read(file), SEGMENTED.component).map((t) => ({
+  file, ...t,
+  use: t.text.match(new RegExp(`\\s${SEGMENTED.prop}="([^"]*)"`))?.[1] ?? null,
+  oddUse: new RegExp(`\\s${SEGMENTED.prop}=\\{`).test(t.text),
 })))
 
 test('NINGÚN botón sin nombre: cada <button> y cada <a> del código declara su data-use', () => {
@@ -336,7 +350,7 @@ test('NINGÚN botón sin nombre: cada <button> y cada <a> del código declara su
 })
 
 test('el enlace de volver de cada pantalla lleva su nombre: lo dibuja PageHead y se lo pasa quien lo usa', () => {
-  assert.equal(DECLARED.filter((t) => t.use?.passed).length, 1, 'PageHead dibuja UN botón con el nombre que le pasan')
+  assert.equal(DECLARED.filter((t) => t.use?.passed === PASSED.component).length, 1, 'PageHead dibuja UN botón con el nombre que le pasan')
   assert.ok(HEADS.length >= 4, 'no encontré los <PageHead> del código')
   assert.deepEqual(HEADS.filter((h) => h.oddUse).map((h) => `${h.file}:${h.line}`), [], `${PASSED.prop} tiene que ser un texto: si no, este test no lo puede leer`)
   const exempt = (h) => ADMIN_ONLY_FILES.includes(h.file) || UNNAMED_HEADS.some((u) => u.file === h.file && h.text.includes(u.has))
@@ -350,6 +364,21 @@ test('el enlace de volver de cada pantalla lleva su nombre: lo dibuja PageHead y
     assert.equal(HEADS.filter((h) => h.file === u.file && h.text.includes(u.has)).length, 1, `la excepción «${u.why}» ya no señala exactamente un <PageHead>`)
 })
 
+test('los botones del selector de vista llevan su nombre: los dibuja Segmented, con el prefijo que le pasa cada pantalla', () => {
+  assert.equal(DECLARED.filter((t) => t.use?.passed === SEGMENTED.component).length, 1, 'Segmented dibuja UN botón por opción, con el nombre armado del prefijo que le pasan')
+  assert.ok(SWITCHES.length >= 3, 'no encontré los <Segmented> del código')
+  assert.deepEqual(SWITCHES.filter((s) => s.oddUse).map((s) => `${s.file}:${s.line}`), [], `${SEGMENTED.prop} tiene que ser un texto: si no, este test no lo puede leer`)
+  const counted = SWITCHES.filter((s) => !ADMIN_ONLY_FILES.includes(s.file))
+  assert.ok(counted.length >= 2, 'no encontré ningún selector de vista fuera del panel')
+  assert.deepEqual(counted.filter((s) => !s.use).map((s) => `${s.file}:${s.line}`), [],
+    `un <Segmented> sin ${SEGMENTED.prop}: sus botones no se van a contar nunca`)
+  assert.deepEqual(SWITCHES.filter((s) => ADMIN_ONLY_FILES.includes(s.file) && s.use).map((s) => `${s.file}:${s.line}`), [], 'el panel no lleva nombres')
+  /* El prefijo termina en punto y tiene la forma de un nombre: `home.album.` + el id. */
+  for (const s of counted) assert.match(s.use, /^[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*){0,2}\.$/, `${s.file}:${s.line}`)
+  /* Y los dos de hoy son los de siempre: cambiarlos deja huérfano lo que ya se contó. */
+  assert.deepEqual(counted.map((s) => s.use).sort(), ['home.album.', 'market.tab.'])
+})
+
 test('data-use va sólo en botones y enlaces: en otra cosa no lo encontraría el test de arriba', () => {
   for (const file of JSX_FILES) {
     const inSource = (read(file).match(/\sdata-use=/g) ?? []).length
@@ -360,7 +389,7 @@ test('data-use va sólo en botones y enlaces: en otra cosa no lo encontraría el
 
 test('la lista de nombres del panel y el código dicen lo mismo, en las dos direcciones', () => {
   const literals = new Set([...DECLARED.filter((t) => t.use?.literal).map((t) => t.use.literal), ...HEADS.filter((h) => h.use).map((h) => h.use)])
-  const prefixes = [...new Set(DECLARED.filter((t) => t.use?.prefix).map((t) => t.use.prefix))]
+  const prefixes = [...new Set([...DECLARED.filter((t) => t.use?.prefix).map((t) => t.use.prefix), ...SWITCHES.filter((s) => s.use).map((s) => s.use)])]
   const labelled = Object.keys(USE_LABELS)
   /* Del código a la lista: sin su renglón, el botón se muestra con el nombre crudo y nunca
      aparece entre los que nadie tocó. */

@@ -77,6 +77,7 @@ import NoticeDialog from './Notice'
 import { MarketIcon } from './MarketIcon'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
+import Segmented from './Segmented'
 import { displayName, initialsOf } from './identity'
 import AccountActions from './AccountActions'
 
@@ -2478,55 +2479,35 @@ export default function App() {
     </button>
   )
 
-  /* EL SELECTOR DE ÁLBUM VA EN EL ENCABEZADO, UNA SOLA VEZ, en todos los anchos. Unas horas
-     del 2026-12-09 estuvo además en la barra de arriba, de escritorio para arriba, en el lugar
-     del logo; Angel eligió sacarlo de ahí («en el contenido, barra vacía»): la barra de arriba
-     es la de la plantilla UKO, que a la izquierda no lleva nada. */
-  /* Con una sola colección a la vista no hay selector, y no se dibuja nada en su lugar. */
+  /* EL SELECTOR DE ÁLBUM VA DEBAJO DEL ENCABEZADO, UNA SOLA VEZ, en todos los anchos. Unas
+     horas del 2026-12-09 estuvo además en la barra de arriba, de escritorio para arriba, en el
+     lugar del logo; Angel eligió sacarlo de ahí («en el contenido, barra vacía»): la barra de
+     arriba es la de la plantilla UKO, que a la izquierda no lleva nada.
+     ES EL SELECTOR DE VISTA DE TODA LA APP (`Segmented`), el mismo de las pestañas del Mercado
+     y de los períodos del Panel: nació acá, y de acá salió la forma de los tres.
+     Con una sola colección a la vista no hay selector, y no se dibuja nada en su lugar. */
   const albumSwitch = availableCollections.length > 1 && (
-    /* Las dos variables que ubican la pastilla que se desliza: cuántos
-       segmentos hay y cuál está puesto. Van en el estilo y no en el CSS para
-       que una tercera colección no pida tocar la hoja — ver `.album-switch`. */
-    <div className={`album-switch${availableCollections.length > 3 ? ' many' : ''}`} role="group" aria-label="Qué colección estoy mirando"
-         style={{
-           '--album-count': availableCollections.length,
-           '--album-index': Math.max(0, availableCollections.findIndex((c) => c.id === shownCollectionId)),
-         }}>
-      {availableCollections.map((c) => {
+    <Segmented
+      label="Qué colección estoy mirando" use="home.album."
+      value={shownCollectionId} onChange={pickCollection}
+      options={availableCollections.map((c) => {
         const tally = albumTallies[c.id]
-        const active = c.id === shownCollectionId
-        return (
-          <button data-use={`home.album.${c.id}`}
-            key={c.id}
-            type="button"
-            className={`album-pill${active ? ' active' : ''}`}
-            aria-pressed={active}
-            onClick={() => pickCollection(c.id)}
-          >
-            {/* Los dos rótulos van siempre y el CSS enciende el que entra, igual que en
-                los filtros: con cuatro píldoras en un teléfono va el corto. El que no
-                se ve va con `display: none`, así que el lector lee uno solo. */}
-            <span className="album-name">
-              <span className="album-long">{c.name}</span>
-              <span className="album-short">{c.shortName ?? c.name}</span>
-            </span>
-            {tally && (
-              /* LO QUE FALTA, no lo que tenés, y es para no decir dos veces lo
-                 mismo: el avance grande de acá al lado ya dice «0 de 1936
-                 cartas», así que repetirlo en la píldora era ruido. El
-                 complemento es dato nuevo en las dos —también en la que no
-                 estás mirando, que es de lo que se trata— y es la pregunta que
-                 se hace el que colecciona. */
-              <span className="album-tally">
-                {tally.owned >= tally.total
-                  ? '¡completa!'
-                  : `faltan ${(tally.total - tally.owned).toLocaleString('es-AR')}`}
-              </span>
-            )}
-          </button>
-        )
+        return {
+          id: c.id,
+          /* Con cuatro en un teléfono va el rótulo corto («Dorada»): los dos están en el DOM
+             y la hoja enciende el que entra, igual que en los filtros. */
+          label: c.name,
+          shortLabel: c.shortName,
+          /* LO QUE FALTA, no lo que tenés, y es para no decir dos veces lo mismo: el avance
+             grande de acá abajo ya dice «0 de 1936 cartas», así que repetirlo en la píldora
+             era ruido. El complemento es dato nuevo en todas —también en las que no estás
+             mirando, que es de lo que se trata— y es la pregunta que se hace el que colecciona. */
+          note: tally && (tally.owned >= tally.total
+            ? '¡completa!'
+            : `faltan ${(tally.total - tally.owned).toLocaleString('es-AR')}`),
+        }
       })}
-    </div>
+    />
   )
 
   return (
@@ -2596,7 +2577,8 @@ export default function App() {
               enteros a su renglón; en el teléfono quedan debajo.
 
           DEBAJO DE LA CINTA, EL SELECTOR DE ÁLBUM: es a esta pantalla lo que las pestañas al
-          Mercado y los períodos al Panel —qué parte estoy mirando—. Va acá y NO en la barra de
+          Mercado y los períodos al Panel —qué parte estoy mirando—, y es el mismo componente
+          (`Segmented`). Va acá y NO en la barra de
           filtros, por lo mismo que el botón del panel: en el teléfono esa barra son lugares de
           ancho igual. Con UNA sola colección a la vista no hay selector y no va nada.
 
@@ -2664,7 +2646,7 @@ export default function App() {
               </>
             ) : null}
           />
-          {albumSwitch && <div className="album-bar">{albumSwitch}</div>}
+          {albumSwitch}
           <div className="progress">
             {/* TRES BANDAS Y NO UN MONTÓN: el avance arriba, la barra, y debajo lo
                 secundario. Eran cuatro datos en una sola línea que además se partía

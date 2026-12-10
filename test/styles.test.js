@@ -11,8 +11,9 @@
  *   clases de la app son `.bar` y `.footer`.)
  *
  * La regla: cada selector de `dashboard.css` va colgado de algo del panel (`.stats`,
- * `.panel-page`, `.panel-*`, `.periods`, `.devices-*`, `body:has(...)`), o su primera
- * clase no puede existir en `styles.css`. */
+ * `.panel-page`, `.panel-*`, `.devices-*`, `body:has(...)`), o su primera
+ * clase no puede existir en `styles.css`. (`.periods` estuvo en esa lista hasta el
+ * 2026-12-10: el filtro de período es hoy el selector de toda la app, `Segmented`.) */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -37,7 +38,7 @@ function selectors(css) {
   return out
 }
 
-const SCOPED = /^(\.stats\b|\.panel-page\b|\.panel-|\.periods\b|\.devices-|body:has\()/
+const SCOPED = /^(\.stats\b|\.panel-page\b|\.panel-|\.devices-|body:has\()/
 
 test('ninguna regla suelta de dashboard.css reusa una clase de la app', () => {
   const clashes = selectors(read('dashboard.css'))
@@ -188,15 +189,16 @@ test('el encabezado de cada pantalla es PageHead: nadie más escribe sus clases,
   assert.equal(uses('Dashboard.jsx'), 1)
   /* EL INICIO TIENE TÍTULO, como las otras. Unas horas no tuvo: en su lugar iba el selector de
      álbum (`lead`), y Angel: «el home quedó raro, ¿le podés agregar el título de Inicio?».
-     El selector va en su caja, debajo del encabezado, y PageHead ya no acepta nada en el lugar
-     del título. */
+     El selector va debajo del encabezado —sin caja propia: el riel trae su aire—, y PageHead
+     ya no acepta nada en el lugar del título. */
   const app = withoutJsComments(read('App.jsx'))
   const home = tagProps(app, 'PageHead')[0]
   assert.match(home, /\btitle="Inicio"/, 'el encabezado del inicio dice «Inicio»')
   assert.match(home, /\bicon="home"/, 'y lleva la casita del menú')
   assert.doesNotMatch(head, /\blead\b|page-lead/, 'PageHead volvió a aceptar algo en el lugar del título')
-  assert.match(app, /\{albumSwitch && <div className="album-bar">\{albumSwitch\}<\/div>\}/, 'el selector de álbum va en su caja, debajo del encabezado')
-  assert.ok(app.indexOf('className="album-bar"') > app.indexOf('<PageHead') && app.indexOf('className="album-bar"') < app.indexOf('className="progress"'), 'el selector va entre el encabezado y el avance')
+  const switchAt = app.search(/^\s*\{albumSwitch\}\s*$/m)
+  assert.ok(switchAt > 0, 'el selector de álbum va suelto, en su renglón, debajo del encabezado')
+  assert.ok(switchAt > app.indexOf('<PageHead') && switchAt < app.indexOf('className="progress"'), 'el selector va entre el encabezado y el avance')
 
   /* El renglón mide lo mismo haya o no botones, y envuelve: por eso no hay cortes por pantalla. */
   const css = read('styles.css')
@@ -432,8 +434,8 @@ test('todas las barras de arriba llevan el botón del menú, ninguna un «Volver
    Angel: «cuando cambio de colección aparece un recuadro azul en teléfono, horrible». Es el
    resaltado de toque de Android, y NO SE VE EN UN ESCRITORIO ni en las capturas de un navegador
    sin pantalla: si alguien saca la regla, lo único que lo dice es esto. */
-test('las píldoras del selector de álbum no llevan el resaltado de toque del teléfono, ni se selecciona su texto al mantener apretado', () => {
-  const pill = declarations(outsideMedia(read('styles.css')), '.album-pill').join(';')
+test('los segmentos del selector de vista no llevan el resaltado de toque del teléfono, ni se selecciona su texto al mantener apretado', () => {
+  const pill = declarations(outsideMedia(read('styles.css')), '.segment').join(';')
   assert.match(pill, /-webkit-tap-highlight-color:\s*transparent/, 'vuelve el recuadro azul de Android al tocar una píldora')
   assert.match(pill, /(?:^|[;\s])user-select:\s*none/, 'mantener apretada una píldora selecciona su texto')
   assert.match(pill, /-webkit-touch-callout:\s*none/, 'mantener apretada una píldora abre el menú de iOS')
@@ -504,4 +506,76 @@ test('la cinta cierra el encabezado de todas las pantallas, y el título lleva E
   /* La etiqueta baja debajo del NOMBRE, no del dibujo: van en su caja. */
   assert.match(ruleIn(outside, '.page-title-text'), /flex-wrap:\s*wrap/)
   assert.doesNotMatch(ruleIn(outside, '.page-title'), /flex-wrap/)
+})
+
+/* EL SELECTOR DE VISTA ES UNO (2026-12-10). Angel: «en el inicio hay un selector de colecciones
+   y en el mercado un selector de "Todas, Mías, Por aprobar", son en esencia lo mismo pero
+   diferentes visualmente; definí una visual unificada para ese componente así se vuelve
+   reutilizable y eliminamos código duplicado». Eran tres —el riel de álbumes del inicio, las
+   pestañas del Mercado y las píldoras de período del Panel—, cada uno con su marcado y sus
+   reglas. Hoy es `Segmented`, con sus estilos en la hoja principal. Lo que no puede volver sin
+   que nadie lo decida: una pantalla que arme el suyo a mano, una hoja de sección que lo pinte a
+   su manera, o la pastilla ubicada con `transform` (el bug del teléfono que se ensanchaba y no
+   volvía). */
+const SEGMENT_CLASSES = ['segmented', 'segment', 'segment-label', 'segment-long', 'segment-short', 'segment-note']
+const OLD_SWITCH_CLASSES = ['album-switch', 'album-pill', 'album-name', 'album-long', 'album-short', 'album-tally', 'album-bar', 'market-tabs', 'market-tab', 'periods']
+test('el selector de vista es UNO (Segmented): lo usan el inicio, el Mercado y el Panel, nadie más escribe sus clases y ninguna hoja de sección lo pinta a su manera', () => {
+  const component = withoutJsComments(read('Segmented.jsx'))
+  for (const name of SEGMENT_CLASSES) assert.match(component, new RegExp(`["'\` ]${name}["'\`$ ]`), `Segmented no dibuja «${name}»`)
+  assert.match(component, /role="group"/, 'el riel es un grupo con su nombre')
+  assert.match(component, /aria-label=\{label\}/)
+  assert.match(component, /aria-pressed=\{option\.id === value\}/, 'cuál está puesto se dice con aria-pressed')
+  /* Las dos variables que ubican la pastilla: cuántos son y cuál está puesto. */
+  assert.match(component, /'--segments': options\.length/)
+  assert.match(component, /'--segment': index/)
+  assert.doesNotMatch(component, /getBoundingClientRect|offsetWidth|offsetLeft|useLayoutEffect|ResizeObserver/, 'la pastilla se ubica con la hoja: nada se mide con JavaScript')
+
+  /* Nadie más arma uno a mano, ni con las clases nuevas ni con las de los tres de antes. */
+  const files = readdirSync(new URL('../src/', import.meta.url)).filter((name) => name.endsWith('.jsx') && name !== 'Segmented.jsx')
+  assert.ok(files.length > 15, 'no leí los archivos de la app')
+  for (const file of files) {
+    const source = withoutJsComments(read(file))
+    const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)].flatMap((m) => (m[1] ?? m[2]).split(/[\s${}?:']+/))
+    const own = [...SEGMENT_CLASSES, ...OLD_SWITCH_CLASSES].filter((name) => classes.includes(name))
+    assert.deepEqual(own, [], `${file} arma a mano un selector de vista (${own.join(', ')}): va por <Segmented>`)
+  }
+  const uses = (file) => (withoutJsComments(read(file)).match(/<Segmented\b/g) ?? []).length
+  assert.equal(uses('App.jsx'), 1, 'App.jsx: las colecciones del inicio')
+  assert.equal(uses('Market.jsx'), 1, 'Market.jsx: las pestañas')
+  assert.equal(uses('Dashboard.jsx'), 1, 'Dashboard.jsx: los períodos')
+
+  /* Los estilos están UNA vez, en la hoja principal. Las hojas de las secciones no lo nombran
+     (ni colgado de una clase suya: `.panel-page .segment` pasaría el test de prefijos) y en
+     ninguna quedan las reglas de los tres de antes. */
+  const css = read('styles.css')
+  for (const sheet of ['market.css', 'dashboard.css'])
+    assert.doesNotMatch(withoutComments(read(sheet)), /\.segment/, `${sheet} le pone sus propios estilos al selector de vista`)
+  for (const sheet of ['styles.css', 'market.css', 'dashboard.css']) {
+    const left = OLD_SWITCH_CLASSES.filter((name) => new RegExp(`\\.${name}(?![\\w-])`).test(withoutComments(read(sheet))))
+    assert.deepEqual(left, [], `${sheet}: quedaron reglas de un selector de antes (${left.join(', ')})`)
+  }
+
+  const outside = outsideMedia(css)
+  const rail = ruleIn(outside, '.segmented')
+  assert.match(rail, /display:\s*grid/)
+  assert.match(rail, /grid-auto-columns:\s*minmax\(0,\s*1fr\)/, 'los segmentos miden todos lo mismo: si no, la pastilla no cae donde termina el de al lado')
+  assert.match(rail, /margin:\s*0 0 16px/, 'el riel trae su aire de abajo: no necesita una caja alrededor')
+  /* LA PASTILLA VA CON left Y width SOBRE EL RIEL, NUNCA CON transform. */
+  const pill = ruleIn(outside, '.segmented::before')
+  assert.match(pill, /left:\s*calc\([^;]*var\(--segment,[^;]*var\(--segments,/, 'la pastilla se ubica contando segmentos')
+  assert.match(pill, /width:\s*calc\([^;]*var\(--segments,/)
+  assert.doesNotMatch(pill, /transform/, 'la pastilla volvió a ubicarse con transform: al cambiar la cantidad de segmentos desborda la pantalla del teléfono')
+  assert.match(pill, /transition:\s*left[^;]*,\s*width/, 'la pastilla viaja: no aparece del otro lado')
+  assert.ok(mediaBlocks(css).some((b) => /prefers-reduced-motion/.test(b.query) && /\.segmented::before\s*\{\s*transition:\s*none/.test(b.body)), 'con «reducir movimiento» la pastilla se queda quieta')
+  /* El elegido sale de aria-pressed (una sola verdad), y un segmento mide lo mismo con un
+     renglón que con dos. */
+  assert.equal(declarations(outside, '.segment[aria-pressed="true"]').length, 1, 'falta el color del elegido')
+  assert.doesNotMatch(withoutComments(css), /\.segment\.active\b/, 'el elegido volvió a marcarse con una clase además de aria-pressed')
+  assert.match(ruleIn(outside, '.segment'), /min-height:\s*40px/)
+  /* En el teléfono ocupa el ancho, y el corte es el de la barra de abajo. */
+  const blocks = mediaBlocks(css)
+  const bottomBar = blocks.find((b) => /\.toolbar\s*\{[^}]*position:\s*fixed/.test(b.body))
+  const wide = blocks.filter((b) => /\.segmented\s*\{\s*width:\s*auto/.test(b.body))
+  assert.equal(wide.length, 1, 'el riel ocupa el ancho en UN bloque')
+  assert.equal(wide[0].query, bottomBar?.query, 'y ese corte es el del teléfono (la barra de abajo)')
 })
