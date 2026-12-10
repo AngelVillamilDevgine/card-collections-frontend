@@ -81,7 +81,7 @@ export default function ConnectionTrouble({ offline, retrying, lastAttemptAt, de
             Lo que ya marcaste está guardado en tu cuenta y tu sesión sigue abierta. No hace
             falta hacer nada: apenas vuelva, la app entra sola.
           </p>
-          <button className="primary trouble-retry" onClick={onRetry} disabled={retrying} aria-busy={retrying}>
+          <button data-use="app.trouble.retry" className="primary trouble-retry" onClick={onRetry} disabled={retrying} aria-busy={retrying}>
             {retrying && <span className="trouble-spinner" aria-hidden="true" />}
             {retrying ? 'Probando…' : 'Reintentar ahora'}
           </button>
@@ -94,7 +94,7 @@ export default function ConnectionTrouble({ offline, retrying, lastAttemptAt, de
           {!offline && (
             <div className="trouble-help">
               <p>¿Sigue sin andar?</p>
-              <a className="trouble-contact" href={whatsappTo(outageText(username, time, detail))}
+              <a data-use="app.trouble.contact" className="trouble-contact" href={whatsappTo(outageText(username, time, detail))}
                  target="_blank" rel="noopener noreferrer">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -107,7 +107,7 @@ export default function ConnectionTrouble({ offline, retrying, lastAttemptAt, de
         </div>
         {/* Salir queda, pero callado y afuera de la caja: con el servidor caído, salir de
             la cuenta no arregla nada y encima no te deja volver a entrar hasta que vuelva. */}
-        {onLogout && <button className="secondary trouble-logout" onClick={onLogout}>Salir de la cuenta</button>}
+        {onLogout && <button data-use="app.trouble.logout" className="secondary trouble-logout" onClick={onLogout}>Salir de la cuenta</button>}
       </section>
     </div>
   )

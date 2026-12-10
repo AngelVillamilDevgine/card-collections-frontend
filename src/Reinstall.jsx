@@ -113,7 +113,7 @@ export default function Reinstall() {
           </span>
         )}
       </div>
-      <button className="install-no" onClick={dismiss} aria-label="Entendido"><CloseIcon /></button>
+      <button data-use="install.reinstall.close" className="install-no" onClick={dismiss} aria-label="Entendido"><CloseIcon /></button>
     </aside>
   )
 }

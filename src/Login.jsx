@@ -138,7 +138,7 @@ export default function Login({ onLogin, notice }) {
                 spellCheck="false"
                 required
               />
-              <button
+              <button data-use="login.show-password"
                 type="button"
                 className="password-toggle"
                 onClick={() => setShowPassword(!showPassword)}
@@ -155,11 +155,11 @@ export default function Login({ onLogin, notice }) {
           {notice && !error && <p className="notice-session">{notice}</p>}
           {error && <p className="error" role="alert">{error}</p>}
 
-          <button type="submit" className="primary" disabled={submitting}>
+          <button data-use="login.submit" type="submit" className="primary" disabled={submitting}>
             {submitting ? 'Un segundo…' : isSignup ? 'Crear mi colección' : 'Entrar'}
           </button>
 
-          <button
+          <button data-use="login.switch"
             type="button"
             className="secondary"
             onClick={() => { setIsSignup(!isSignup); setError(null) }}
@@ -171,7 +171,7 @@ export default function Login({ onLogin, notice }) {
               clave todavía. Se manda lo que haya escrito en el campo de usuario, así
               Angel no tiene que preguntar quién es. */}
           {!isSignup && (
-            <a
+            <a data-use="login.forgot"
               className="forgot"
               href={whatsappTo(forgotPasswordText(username.trim()))}
               target="_blank"

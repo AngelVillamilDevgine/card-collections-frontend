@@ -212,11 +212,11 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
         </label>
 
         <div className="market-crop-tools">
-          <button type="button" className="market-button" disabled={!ready}
+          <button data-use="crop.whole" type="button" className="market-button" disabled={!ready}
                   onClick={() => change(() => wholeCrop(turned.width, turned.height))}>Entera</button>
-          <button type="button" className="market-button" disabled={!ready}
+          <button data-use="crop.fill" type="button" className="market-button" disabled={!ready}
                   onClick={() => change(() => coverCrop(turned.width, turned.height))}>Llenar</button>
-          <button type="button" className="market-button" disabled={!ready} onClick={turn}>
+          <button data-use="crop.turn" type="button" className="market-button" disabled={!ready} onClick={turn}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" />
@@ -231,10 +231,10 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
         </p>
 
         <div className="market-actions market-crop-actions">
-          <button type="button" className="market-button market-button-primary" disabled={!ready || saving} onClick={use}>
+          <button data-use="crop.use" type="button" className="market-button market-button-primary" disabled={!ready || saving} onClick={use}>
             {saving ? 'Recortando…' : 'Usar este recorte'}
           </button>
-          <button type="button" className="market-button" onClick={onCancel}>Cancelar</button>
+          <button data-use="crop.cancel" type="button" className="market-button" onClick={onCancel}>Cancelar</button>
         </div>
       </div>
     </div>

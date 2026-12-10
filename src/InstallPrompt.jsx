@@ -146,9 +146,9 @@ export default function InstallPrompt() {
         )}
       </div>
       {!inAppBrowser && !ios && deferredPrompt && (
-        <button className="install-yes" onClick={install}>Instalar</button>
+        <button data-use="install.yes" className="install-yes" onClick={install}>Instalar</button>
       )}
-      <button className="install-no" onClick={dismiss} aria-label="Ahora no"><CloseIcon /></button>
+      <button data-use="install.no" className="install-no" onClick={dismiss} aria-label="Ahora no"><CloseIcon /></button>
     </aside>
   )
 }

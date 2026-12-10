@@ -23,7 +23,7 @@ export default function NoticeDialog({ notice, onClose }) {
         <h3 id="notice-title">{notice.title}</h3>
         {paragraphs.map((text, i) => <p key={i}>{text}</p>)}
         <p className="exits">
-          <button className="primary" onClick={onClose} autoFocus>Entendido</button>
+          <button data-use="app.notice.close" className="primary" onClick={onClose} autoFocus>Entendido</button>
         </p>
       </div>
     </div>

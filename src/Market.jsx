@@ -133,8 +133,8 @@ function JoinCall({ children, onLogin }) {
     <div className="market-callout market-join">
       <p className="market-callout-text">{children} Crearla es gratis.</p>
       <div className="market-callout-actions">
-        <button type="button" className="market-button market-button-primary" onClick={() => onLogin(false)}>Entrar</button>
-        <button type="button" className="market-button" onClick={() => onLogin(true)}>Crear cuenta</button>
+        <button data-use="market.join.login" type="button" className="market-button market-button-primary" onClick={() => onLogin(false)}>Entrar</button>
+        <button data-use="market.join.signup" type="button" className="market-button" onClick={() => onLogin(true)}>Crear cuenta</button>
       </div>
     </div>
   )
@@ -190,7 +190,7 @@ function SellerHead({ seller, mine }) {
         {(mine || seller.province) && <p>{mine ? 'Así las ve quien abre tu enlace.' : seller.province}</p>}
       </div>
       <div className="market-callout-actions">
-        <button type="button" className="market-button market-catalog-share"
+        <button data-use="market.catalog.share" type="button" className="market-button market-catalog-share"
                 onClick={() => share({ url, title: sellerTitle(seller, mine), text: sellerShareText(seller, mine) })}>
           <ShareIcon />
           {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
@@ -215,12 +215,12 @@ function CatalogCall({ seller, onView }) {
     <div className="market-callout market-catalog">
       <p className="market-callout-text"><b>Tu catálogo.</b> Todo lo que tenés a la vista, en un solo enlace para pasar.</p>
       <div className="market-callout-actions">
-        <button type="button" className="market-button market-button-primary market-catalog-share"
+        <button data-use="market.mine.share" type="button" className="market-button market-button-primary market-catalog-share"
                 onClick={() => share({ url, title: sellerTitle(seller, true), text: sellerShareText(seller, true) })}>
           <ShareIcon />
           {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
         </button>
-        <button type="button" className="market-button market-catalog-view" onClick={onView}>Verlo</button>
+        <button data-use="market.mine.view" type="button" className="market-button market-catalog-view" onClick={onView}>Verlo</button>
       </div>
       <p className="market-share-note" role="status">
         {shared === 'copied' && 'Pegalo donde quieras: se ven todas tus publicaciones a la vista.'}
@@ -234,7 +234,7 @@ function ListingCard({ listing, showStatus, onOpen }) {
   const status = statusOf(listing)
   const cover = listing.photos[0]?.url
   return (
-    <button className="market-card" onClick={() => onOpen(listing)}>
+    <button data-use="market.card" className="market-card" onClick={() => onOpen(listing)}>
       <span className="market-card-photo">
         {cover ? <img src={cover} alt="" loading="lazy" /> : <MarketIcon size={28} />}
         {showStatus && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
@@ -289,7 +289,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
         {listing.photos.length > 1 && (
           <div className="market-thumbs">
             {listing.photos.map((p, i) => (
-              <button key={p.id} className="market-thumb" aria-pressed={i === shown}
+              <button data-use="market.listing.photo" key={p.id} className="market-thumb" aria-pressed={i === shown}
                       aria-label={`Ver la foto ${i + 1}`} onClick={() => setShown(i)}>
                 <img src={p.url} alt="" />
               </button>
@@ -330,7 +330,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
             la propia se maneja desde «Las mías», y de una que espera revisión no hay catálogo
             que mostrar todavía. */}
         {onSeller && !listing.mine && canShare(listing) && (
-          <button type="button" className="market-link" onClick={() => onSeller(listing.seller)}>
+          <button data-use="market.listing.seller" type="button" className="market-link" onClick={() => onSeller(listing.seller)}>
             Ver todo lo que publica
           </button>
         )}
@@ -342,12 +342,12 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
         {(canContact || canShare(listing)) && (
           <div className="market-reach">
             {canContact && (
-              <a className="market-contact" href={contactUrl(listing)} target="_blank" rel="noopener noreferrer">
+              <a data-use="market.listing.contact" className="market-contact" href={contactUrl(listing)} target="_blank" rel="noopener noreferrer">
                 Escribirle por WhatsApp
               </a>
             )}
             {canShare(listing) && (
-              <button type="button" className="market-button market-share"
+              <button data-use="market.listing.share" type="button" className="market-button market-share"
                       onClick={() => share({ url: shareUrl(listing), title: listing.title, text: shareText(listing) })}>
                 <ShareIcon />
                 {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
@@ -365,17 +365,17 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
           <div className="market-confirm">
             <p>{CONFIRMATIONS[confirming].question}</p>
             <div className="market-actions">
-              <button className="market-button market-button-danger" disabled={busy}
+              <button data-use={`market.confirm.${confirming}`} className="market-button market-button-danger" disabled={busy}
                       onClick={() => { const action = confirming; setConfirming(null); onAct(listing, action) }}>
                 {CONFIRMATIONS[confirming].yes}
               </button>
-              <button className="market-button" onClick={() => setConfirming(null)}>Cancelar</button>
+              <button data-use="market.confirm.cancel" className="market-button" onClick={() => setConfirming(null)}>Cancelar</button>
             </div>
           </div>
         ) : (
           <div className="market-actions">
             {actions.map((action, i) => (
-              <button key={action} disabled={busy} onClick={() => run(action)}
+              <button data-use={`market.action.${action}`} key={action} disabled={busy} onClick={() => run(action)}
                       className={`market-button${i === 0 && action !== 'delete' ? ' market-button-primary' : ''}`}>
                 {ACTION_LABELS[action]}
               </button>
@@ -387,7 +387,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
         <div className="market-problem" role="alert">
           {problem && <p>{problem.text}</p>}
           {problem?.profile && (
-            <button className="market-button" onClick={onEditProfile}>Completar mi perfil</button>
+            <button data-use="market.listing.profile" className="market-button" onClick={onEditProfile}>Completar mi perfil</button>
           )}
         </div>
       </div>
@@ -630,7 +630,7 @@ export default function Market({
           pantalla para quien llegó por un enlace— y a la derecha, «Entrar». */}
       <TopBar start={guest ? null : topbarStart} width={920} gutter={16} account={guest ? null : topbarAccount}
               brand={guest ? <div className="topbar-brand"><img src="./logo.png" alt="Dragon Ball Z" width="660" height="168" /></div> : null}>
-        {guest && <button className="market-create market-enter" onClick={() => onLogin(false)}>Entrar</button>}
+        {guest && <button data-use="market.bar.login" className="market-create market-enter" onClick={() => onLogin(false)}>Entrar</button>}
       </TopBar>
 
       {/* Lo que scrollea es ESTO y no la página: la barra queda quieta arriba, de borde a borde. */}
@@ -642,7 +642,7 @@ export default function Market({
             paso (`back`), igual que Atrás. La clase es de la hoja principal: la comparte
             con el Panel. */}
         {(view !== 'feed' || sellerMode) && (
-          <button type="button" className="back-link" onClick={back}>
+          <button data-use="market.back" type="button" className="back-link" onClick={back}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
@@ -666,7 +666,7 @@ export default function Market({
               {view === 'feed' && <em className="page-tag">Beta</em>}
             </h1>
             {!guest && view === 'feed' && (
-              <button className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
+              <button data-use="market.create" className="market-create" aria-label="Crear publicación" onClick={() => openView('nueva')}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
                   <path d="M12 5v14M5 12h14" />
@@ -696,7 +696,7 @@ export default function Market({
                 <div className="market-empty">
                   <MarketIcon size={34} />
                   <p>Esa publicación ya no está a la vista.</p>
-                  <button className="market-button" onClick={back}>Ir al Mercado</button>
+                  <button data-use="market.missing.feed" className="market-button" onClick={back}>Ir al Mercado</button>
                 </div>
               )
         )}
@@ -717,7 +717,7 @@ export default function Market({
             ) : (
               <div className="market-tabs" role="group" aria-label="Qué publicaciones ver">
                 {tabs.map((t) => (
-                  <button key={t.id} className="market-tab" aria-pressed={tab === t.id} onClick={() => changeTab(t.id)}>
+                  <button data-use={`market.tab.${t.id}`} key={t.id} className="market-tab" aria-pressed={tab === t.id} onClick={() => changeTab(t.id)}>
                     {t.label}
                   </button>
                 ))}
@@ -750,7 +750,7 @@ export default function Market({
             {error ? (
               <div className="market-empty" role="alert">
                 <p>No se pudieron cargar las publicaciones. {error}</p>
-                <button className="market-button" onClick={() => setReload((n) => n + 1)}>Reintentar</button>
+                <button data-use="market.retry" className="market-button" onClick={() => setReload((n) => n + 1)}>Reintentar</button>
               </div>
             ) : list === null ? (
               <p className="market-loading" role="status">Cargando…</p>
@@ -758,7 +758,7 @@ export default function Market({
               <div className="market-empty">
                 <MarketIcon size={34} />
                 <p>{emptyText}</p>
-                {sellerMode && !filtered && <button className="market-button" onClick={back}>Ir al Mercado</button>}
+                {sellerMode && !filtered && <button data-use="market.empty.feed" className="market-button" onClick={back}>Ir al Mercado</button>}
               </div>
             ) : (
               <ul className="market-grid">

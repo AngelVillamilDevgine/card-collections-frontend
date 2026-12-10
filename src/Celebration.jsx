@@ -24,7 +24,7 @@ export default function Celebration({ title, detail, onClose }) {
              ref={box} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
           <h3 id="celebration-title">{title}</h3>
           <p id="celebration-detail">{detail}</p>
-          <button className="primary" onClick={onClose} autoFocus>¡Gracias!</button>
+          <button data-use="home.celebration.close" className="primary" onClick={onClose} autoFocus>¡Gracias!</button>
         </div>
       </div>
       <Fireworks />

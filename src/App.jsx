@@ -4,6 +4,7 @@ import { trapFocus, useCloseOnEscape, useCloseOnBack, useLockScroll } from './di
 import { textColorOn, tintOf, inkOn } from './color'
 import { flushSync } from 'react-dom'
 import { readTheme, applyTheme, saveTheme, revealTheme, SURFACE } from './theme'
+import { flushUses } from './uses'
 import Login from './Login'
 import ExportDialog from './ExportDialog'
 import Celebration from './Celebration'
@@ -36,7 +37,10 @@ const Market = lazy(() => import('./Market'))
  * app no arranca— y sumar los contratos a `pages.test.js`. */
 /* `market` es el Mercado: otra página a pantalla completa que vive en el hash por el mismo
    motivo que el panel —Atrás tiene que cerrarla— y por eso comparte su mecanismo. */
-const PANEL_HASH = { numbers: '#panel', users: '#panel/users', market: '#mercado' }
+const PANEL_HASH = { numbers: '#panel', users: '#panel/users', buttons: '#panel/buttons', market: '#mercado' }
+/* Las vistas del panel, con su título. Vive acá y no en `Dashboard.jsx` porque la cáscara que
+   se ve mientras ese pedazo todavía viaja tiene que decir lo mismo; al panel le llega por prop. */
+const PANEL_TITLES = { numbers: 'Los números', users: 'Usuarios', buttons: 'Botones' }
 const VIEW_BY_HASH = Object.fromEntries(Object.entries(PANEL_HASH).map(([view, hash]) => [hash, view]))
 /* EL MERCADO SÍ VA POR PREFIJO, al revés que el panel: sus vistas de adentro
    (`#mercado/nueva`, `#mercado/p/12`) las maneja `Market.jsx`, que a cualquier cosa que no
@@ -364,11 +368,11 @@ function AskCondition({ label, onPick, onClose }) {
         <h3>Carta {label}</h3>
         <p>¿En qué estado está?</p>
         {CONDITIONS.map((e) => (
-          <button key={e.id} className={`option ${e.css}`} onClick={() => onPick(e.id)} autoFocus={e.id === 'bien'}>
+          <button data-use={`card.condition.${e.id}`} key={e.id} className={`option ${e.css}`} onClick={() => onPick(e.id)} autoFocus={e.id === 'bien'}>
             {e.label}
           </button>
         ))}
-        <button className="cancel" onClick={onClose}>Cancelar</button>
+        <button data-use="card.condition.cancel" className="cancel" onClick={onClose}>Cancelar</button>
       </div>
     </div>
   )
@@ -418,7 +422,7 @@ function AskVariant({ label, variants, counts, onPick, onClose }) {
   const renderOption = (id, optionLabel, autoFocus, variant) => {
     const thumb = anyThumb && variant
     return (
-      <button key={id ?? 'base'} className={`option simple${thumb ? ' with-thumb' : ''}`} onClick={() => onPick(id)} autoFocus={autoFocus}>
+      <button data-use="card.variant.pick" key={id ?? 'base'} className={`option simple${thumb ? ' with-thumb' : ''}`} onClick={() => onPick(id)} autoFocus={autoFocus}>
         {thumb && <FinishThumb finish={variant} />}
         <span className="option-name">{optionLabel}</span>
         {(counts[id ?? ''] ?? 0) > 0 && <b>{counts[id ?? '']}</b>}
@@ -434,7 +438,7 @@ function AskVariant({ label, variants, counts, onPick, onClose }) {
         <p>¿Cuál tenés?</p>
         {variants.map((v, i) => renderOption(v.id, v.nombre, i === 0, v))}
         <p className="exits">
-          <button className="cancel" onClick={onClose}>Cancelar</button>
+          <button data-use="card.variant.cancel" className="cancel" onClick={onClose}>Cancelar</button>
         </p>
       </div>
     </div>
@@ -501,8 +505,8 @@ function AddByNumber({ run, example, notice, onSubmit, onClose }) {
                    autoFocus />
           </label>
           {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="primary">Agregar</button>
-          <button type="button" className="secondary" onClick={onClose}>Cerrar</button>
+          <button data-use="add.submit" type="submit" className="primary">Agregar</button>
+          <button data-use="add.close" type="button" className="secondary" onClick={onClose}>Cerrar</button>
         </form>
       </div>
     </div>
@@ -558,7 +562,7 @@ function CollectionsDialog({ collections, hidden, onToggle, onClose }) {
           })}
         </ul>
         <p className="exits">
-          <button className="cancel" onClick={onClose} autoFocus>Listo</button>
+          <button data-use="menu.collections.done" className="cancel" onClick={onClose} autoFocus>Listo</button>
         </p>
       </div>
     </div>
@@ -598,11 +602,11 @@ function OrphansDialog({ keys, catalogs, onConfirm, onClose }) {
           Si son muchas y seguidas, capaz que lo que está mal es el catálogo y no tu
           colección. Antes se baja sola una copia de lo que tenés ahora, por las dudas.
         </p>
-        <button className="option replace" onClick={onConfirm} autoFocus>
+        <button data-use="footer.orphans.confirm" className="option replace" onClick={onConfirm} autoFocus>
           Sacarlas igual
         </button>
         <p className="exits">
-          <button className="cancel" onClick={onClose}>Cancelar</button>
+          <button data-use="footer.orphans.cancel" className="cancel" onClick={onClose}>Cancelar</button>
         </p>
       </div>
     </div>
@@ -644,10 +648,10 @@ function RestoreDialog({ currentQuantities, backupQuantities, onConfirm, onClose
           {lostCount > 0 && <> Vas a perder <b>{lostCount}</b>.</>}{' '}
           Antes se baja sola una copia de lo que tenés ahora, por las dudas.
         </p>
-        <button className="option replace" onClick={onConfirm} autoFocus>
+        <button data-use="footer.restore.confirm" className="option replace" onClick={onConfirm} autoFocus>
           Reemplazar por la copia
         </button>
-        <button className="cancel" onClick={onClose}>Cancelar, dejar todo como está</button>
+        <button data-use="footer.restore.cancel" className="cancel" onClick={onClose}>Cancelar, dejar todo como está</button>
       </div>
     </div>
   )
@@ -696,8 +700,8 @@ function ProfileUnavailable({ onClose }) {
       {/* role="alert" y no "status": la caja aparece con el texto ya adentro, y un status
           que nace lleno muchas veces no se lee. */}
       <p className="dialog-note" role="alert">No se pudo abrir tu perfil. Recargá la página y probá de nuevo.</p>
-      <button className="primary" onClick={() => location.reload()}>Recargar</button>
-      <button className="secondary" onClick={onClose}>Cerrar</button>
+      <button data-use="account.profile.reload" className="primary" onClick={() => location.reload()}>Recargar</button>
+      <button data-use="account.profile.dismiss" className="secondary" onClick={onClose}>Cerrar</button>
     </ProfileShell>
   )
 }
@@ -775,13 +779,13 @@ function ChangePasswordDialog({ onClose, onSessionExpired, forced = false }) {
                      autoComplete="new-password" required />
             </label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button type="submit" className="primary" disabled={submitting}>
+            <button data-use="account.password.submit" type="submit" className="primary" disabled={submitting}>
               {submitting ? 'Un segundo…' : forced ? 'Guardar mi clave' : 'Cambiarla'}
             </button>
-            {!forced && <button type="button" className="secondary" onClick={onClose}>Mejor no</button>}
+            {!forced && <button data-use="account.password.cancel" type="button" className="secondary" onClick={onClose}>Mejor no</button>}
           </form>
         ) : (
-          <button className="primary" onClick={onClose} autoFocus>Listo</button>
+          <button data-use="account.password.done" className="primary" onClick={onClose} autoFocus>Listo</button>
         )}
       </div>
     </div>
@@ -931,7 +935,7 @@ export default function App() {
      números y `#panel/users` es la lista de cuentas con sus filtros. Un mapa y no un
      `startsWith`, para que un hash inventado no abra media pantalla. */
   const [panelView, setPanelView] = useState(panelViewFromHash)
-  const dashboardOpen = panelView === 'numbers' || panelView === 'users'
+  const dashboardOpen = panelView in PANEL_TITLES
 
   /* SIN SESIÓN, EL MERCADO SE PUEDE MIRAR (2026-12-02). Angel: «me gustaría que el market se
      pueda ver sin iniciar sesión (…) si yo comparto una publicación y me manda a la landing no
@@ -2238,6 +2242,10 @@ export default function App() {
        mandaba el DELETE con el PUT todavía viajando. */
     if (loggingOut) return
     setLoggingOut(true)
+    /* Los toques de botones que todavía no viajaron salen ahora, con la sesión viva: el de
+       «Cerrar sesión» está entre ellos, y con el token muerto no entraría nunca (ver uses.js).
+       Se lo espera junto con lo de abajo, bajo el mismo techo. */
+    const usesSent = flushUses()
     /* Primero lo pendiente, y esperándolo: después de salir el token ya no sirve, así
        que el último toque salía con una sesión muerta y se perdía siempre. Y como App no
        se desmonta al salir, la limpieza del efecto tampoco corría.
@@ -2261,7 +2269,7 @@ export default function App() {
         }
       })
       .catch(() => { finished = true })
-    await Promise.race([flushing, new Promise((r) => setTimeout(r, LOGOUT_MAX_WAIT_MS))])
+    await Promise.race([Promise.all([flushing, usesSent]), new Promise((r) => setTimeout(r, LOGOUT_MAX_WAIT_MS))])
     await logout()
     dropQueue()
     const lostCount = lostKeys.size
@@ -2423,7 +2431,7 @@ export default function App() {
      mostrar la navbar siempre». Sólo se dibuja debajo de 1024 px, que es cuando la barra
      lateral es un cajón. */
   const menuButton = (
-    <button type="button" className="menu-button" aria-label="Abrir el menú" aria-expanded={menuOpen}
+    <button data-use="bar.menu" type="button" className="menu-button" aria-label="Abrir el menú" aria-expanded={menuOpen}
             onClick={(e) => { menuOpener.current = e.currentTarget; setMenuOpen(true) }}>
       {/* El dibujo es el de la plantilla UKO: tres rayas corridas, la de arriba más tenue. */}
       <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
@@ -2451,7 +2459,7 @@ export default function App() {
      expansión: eso es lo que lo ata a su banda sin pesar como ella. */
   const almostTint = almostDone ? tintOf(almostDone.exp.color, 0.13 * tintBoost, surface) : null
   const almostButton = almostDone && (
-    <button type="button" className="almost"
+    <button data-use="home.almost" type="button" className="almost"
             style={{ background: almostTint, borderColor: tintOf(almostDone.exp.color, 0.45, surface), color: inkOn(almostDone.exp.color, almostTint) }}
             onClick={() => goToExpansion(almostDone.exp)}
             aria-label={`Te falta${almostDone.faltan > 1 ? 'n' : ''} ${almostDone.faltan} para completar ${almostDone.exp.nombre}. Ir a esa expansión.`}>
@@ -2482,7 +2490,7 @@ export default function App() {
         const tally = albumTallies[c.id]
         const active = c.id === shownCollectionId
         return (
-          <button
+          <button data-use={`home.album.${c.id}`}
             key={c.id}
             type="button"
             className={`album-pill${active ? ' active' : ''}`}
@@ -2659,7 +2667,7 @@ export default function App() {
                   muda, y un botón que a veces no muestra nada parece roto. */}
               <div className="progress-actions">
                 {album?.condicion && numberRun && (
-                  <button type="button" className="add-number" onClick={() => setAddByNumberPrompt({ notice: null })}>
+                  <button data-use="home.add-number" type="button" className="add-number" onClick={() => setAddByNumberPrompt({ notice: null })}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          strokeWidth="2.6" strokeLinecap="round" aria-hidden="true" focusable="false">
                       <path d="M12 5v14M5 12h14" />
@@ -2670,7 +2678,7 @@ export default function App() {
                 {/* CARGA MASIVA, al lado de «Agregar por número» y sólo en Cromeros (pedido de Angel). Con
                     la misma condición que el de al lado: hace falta el estado y los números pelados. */}
                 {album && (
-                  <button type="button" className="add-number" onClick={() => setBulkOpen(true)}>
+                  <button data-use="home.bulk" type="button" className="add-number" onClick={() => setBulkOpen(true)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                       <path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
@@ -2681,7 +2689,7 @@ export default function App() {
                 {/* «ACABADOS», sólo donde el catálogo trae fotos (hoy Leyenda): la tabla de cuadrados para
                     reconocer cuál es el de tu carta. Lo enciende el DATO y no el id de la colección. */}
                 {album?.fotos && (
-                  <button type="button" className="add-number" onClick={() => setFinishGuideOpen(true)}>
+                  <button data-use="home.finishes" type="button" className="add-number" onClick={() => setFinishGuideOpen(true)}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                       <rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" />
@@ -2696,7 +2704,7 @@ export default function App() {
                     ahora no se entiende qué hace». Hasta 560 px éste no se ve: va el de la barra
                     de abajo (`.share`), que ahí es un lugar más, con ícono y rótulo. Son dos
                     botones y la hoja enciende uno, como el selector. */}
-                <button type="button" className={`add-number export-here${winking ? ' wink' : ''}`} onClick={openExport}>
+                <button data-use="home.export" type="button" className={`add-number export-here${winking ? ' wink' : ''}`} onClick={openExport}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                     <g transform="translate(0.09 3.31) scale(0.86)">
@@ -2716,7 +2724,7 @@ export default function App() {
         <div className="column">
             <div className="filters">
               {visibleFilters.map((f) => (
-                <button
+                <button data-use={`home.filter.${f.id}`}
                   key={f.id}
                   className={`filter f-${f.css}${effectiveFilter === f.id ? ' active' : ''}`}
                   onClick={() => setActiveFilter(f.id)}
@@ -2745,7 +2753,7 @@ export default function App() {
                 solo, y ahí va el «Exportar» con nombre que está junto a los otros botones del
                 avance. Sin `title`: con el rótulo a la vista, el lector de pantalla leería
                 «Exportar. Exportar». */}
-            <button
+            <button data-use="home.export"
               className={`share${winking ? ' wink' : ''}`}
               onClick={openExport}
               aria-label="Exportar"
@@ -2772,7 +2780,7 @@ export default function App() {
                 en la barra lateral o en su cajón. Mientras el Mercado está en construcción lo
                 ven todos y se le enciende sólo a quien el servidor le manda `market`; al
                 resto le dice «Pronto» donde los filtros llevan su contador. */}
-            <button
+            <button data-use="home.market"
               className={`to-market${marketOpen ? ' active' : ''}`}
               onClick={openMarket}
               disabled={!account.market}
@@ -2878,7 +2886,7 @@ export default function App() {
                   return { background: tint, borderColor: tintOf(exp.color, 0.5, surface), color: inkOn(exp.color, tint) }
                 })()}
               >
-                <button
+                <button data-use="home.fold"
                   className={`fold${isCollapsed ? ' closed' : ''}`}
                   onClick={() => toggleCollapsed(exp.id)}
                   aria-expanded={!isCollapsed}
@@ -3048,7 +3056,7 @@ export default function App() {
              chunk no llega se dibujan igual que la lista. Eso es el botón Atrás preso,
              que es justo lo que el hash existe para evitar. */
           <ErrorBoundary message="No se pudo abrir el panel."
-                        onReset={panelView === 'users' ? backToPanelNumbers : closeDashboard}>
+                        onReset={panelView !== 'numbers' ? backToPanelNumbers : closeDashboard}>
           {/* El fallback tiene que tener la MISMA forma que el panel — página, no diálogo —
               o al llegar el chunk la pantalla salta de una caja centrada a una página
               completa. Y dice «Buscando…», que es lo mismo que muestra el panel mientras
@@ -3058,7 +3066,7 @@ export default function App() {
               <TopBar start={menuButton} width={760} gutter={16} account={accountActions} />
               <div className="panel-body stats">
                 <div className="page-head page-head-holo">
-                  <h1 className="page-title">{panelView === 'users' ? 'Usuarios' : 'Los números'}</h1>
+                  <h1 className="page-title">{PANEL_TITLES[panelView]}</h1>
                 </div>
                 <p className="nothing">Buscando…</p>
               </div>
@@ -3066,7 +3074,8 @@ export default function App() {
           }>
             <Dashboard onClose={closeDashboard} onSessionExpired={handleSessionExpired}
                           collections={dashboardCollections}
-                          view={panelView} onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers}
+                          view={panelView} title={PANEL_TITLES[panelView]}
+                          onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers}
                           covered={isDialogOpen} topbarAccount={accountActions} topbarStart={menuButton} />
           </Suspense>
           </ErrorBoundary>
@@ -3128,8 +3137,8 @@ export default function App() {
               )}
             </span>
             <span className="footer-actions">
-              <button onClick={() => setPasswordDialogOpen(true)} className="link">Cambiar mi clave</button>
-              <button onClick={handleLogout} className="logout" disabled={loggingOut}>
+              <button data-use="footer.password" onClick={() => setPasswordDialogOpen(true)} className="link">Cambiar mi clave</button>
+              <button data-use="footer.logout" onClick={handleLogout} className="logout" disabled={loggingOut}>
                 {loggingOut ? 'Saliendo…' : 'Salir'}
               </button>
             </span>
@@ -3145,8 +3154,8 @@ export default function App() {
               contener uno. */}
           <div className="footer-backups" aria-live="polite">
             <span className="footer-label">Tu colección</span>
-            <button onClick={openExport} className="link">Exportar</button>
-            <button onClick={() => downloadJson(collectionData)} className="link">Bajar una copia</button>
+            <button data-use="footer.export" onClick={openExport} className="link">Exportar</button>
+            <button data-use="footer.backup" onClick={() => downloadJson(collectionData)} className="link">Bajar una copia</button>
             <input
               ref={fileInputRef}
               type="file"
@@ -3158,7 +3167,7 @@ export default function App() {
               ev.target.value = ''
               }}
             />
-            <button onClick={() => fileInputRef.current.click()} className="link">Restaurar una copia</button>
+            <button data-use="footer.restore" onClick={() => fileInputRef.current.click()} className="link">Restaurar una copia</button>
             {fileNotice && <span className="notice-file">{fileNotice}</span>}
             {/* Sólo aparece si de verdad hay huérfanas, que hoy es nunca. No es un botón
                 más de la app: es la única forma de sacar algo que quedó sin carta a la
@@ -3168,7 +3177,7 @@ export default function App() {
                 {orphans.length === 1
                   ? 'Tenés 1 carta que ya no está en el catálogo.'
                   : `Tenés ${orphans.length} cartas que ya no están en el catálogo.`}{' '}
-                <button onClick={() => setOrphansDialogOpen(true)} className="link">Sacarlas</button>
+                <button data-use="footer.orphans" onClick={() => setOrphansDialogOpen(true)} className="link">Sacarlas</button>
               </span>
             )}
           </div>
@@ -3178,12 +3187,12 @@ export default function App() {
                 escribirle desde adentro. Por WhatsApp y con la cuenta en el mensaje. */}
             <span className="footer-contact">
               ¿Algo no anda o tenés una sugerencia?{' '}
-              <a className="link" href={whatsappTo(suggestionText(account?.username))}
+              <a data-use="footer.write" className="link" href={whatsappTo(suggestionText(account?.username))}
                  target="_blank" rel="noopener noreferrer">Escribime</a>
             </span>
             <span className="footer-support">
               ¿Te sirve? Podés apoyar al que la hizo · alias{' '}
-              <button onClick={copyAlias} className="alias" title="Tocá para copiarlo">
+              <button data-use="footer.alias" onClick={copyAlias} className="alias" title="Tocá para copiarlo">
                 {aliasNotice ?? ALIAS}
                 {/* Que se copia de un toque lo decía sólo el `title`, que ve quien pasa el
                     mouse: en el teléfono, nadie. El ícono lo dice a la vista. */}

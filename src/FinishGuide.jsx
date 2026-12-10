@@ -56,7 +56,7 @@ export default function FinishGuide({ expansions, onClose }) {
           )
         })}
         <p className="exits">
-          <button className="cancel" onClick={onClose}>Cerrar</button>
+          <button data-use="home.finishes.close" className="cancel" onClick={onClose}>Cerrar</button>
         </p>
       </div>
     </div>

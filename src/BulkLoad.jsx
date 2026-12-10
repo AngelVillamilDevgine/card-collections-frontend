@@ -151,7 +151,7 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
               <p className="bulk-tip">Las cartas que vienen en distintos acabados (variantes) no se marcan acá: tenés que elegir cuál tenés, así que esas se tocan una por una.</p>
             )}
             {scopes.map((s) => (
-              <button key={s.id} type="button" className="option bulk-choice"
+              <button data-use={`bulk.scope.${s.id}`} key={s.id} type="button" className="option bulk-choice"
                       onClick={() => {
                         setScope(s.id); setError(null); setStep('details')
                       }}>
@@ -160,7 +160,7 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
               </button>
             ))}
             <p className="bulk-tip">¿Tenés pocas? Es más fácil tocar cada carta{hasCondition ? ', o usar «Agregar por número»' : ''}.</p>
-            <p className="exits"><button type="button" className="cancel" onClick={onClose}>Cancelar</button></p>
+            <p className="exits"><button data-use="bulk.scope.cancel" type="button" className="cancel" onClick={onClose}>Cancelar</button></p>
           </>
         )}
 
@@ -242,10 +242,10 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
 
             <div className="bulk-actions">
               {error && <p className="error" role="alert">{error}</p>}
-              <button type="submit" className="primary">Siguiente</button>
+              <button data-use="bulk.details.next" type="submit" className="primary">Siguiente</button>
               <div className="bulk-minor">
-                <button type="button" className="secondary" onClick={() => { setError(null); setStep('scope') }}>Atrás</button>
-                <button type="button" className="cancel" onClick={onClose}>Cancelar</button>
+                <button data-use="bulk.details.back" type="button" className="secondary" onClick={() => { setError(null); setStep('scope') }}>Atrás</button>
+                <button data-use="bulk.details.cancel" type="button" className="cancel" onClick={onClose}>Cancelar</button>
               </div>
             </div>
           </form>
@@ -286,13 +286,13 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
             )}
             <div className="bulk-actions">
               {plan.toMark.length > 0 && (
-                <button type="button" className="primary" onClick={confirm}>
+                <button data-use="bulk.confirm.yes" type="button" className="primary" onClick={confirm}>
                   Sí, marcar {fmt(plan.toMark.length)} {plural(plan.toMark.length, 'carta', 'cartas')}
                 </button>
               )}
               <div className="bulk-minor">
-                <button type="button" className="secondary" autoFocus onClick={() => setStep('details')}>Volver</button>
-                <button type="button" className="cancel" onClick={onClose}>Cancelar</button>
+                <button data-use="bulk.confirm.back" type="button" className="secondary" autoFocus onClick={() => setStep('details')}>Volver</button>
+                <button data-use="bulk.confirm.cancel" type="button" className="cancel" onClick={onClose}>Cancelar</button>
               </div>
             </div>
           </>
@@ -324,10 +324,10 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
                 )}
                 <p>¿Te equivocaste? Tocá «Deshacer» y quedan como estaban. Después, para sacar una carta suelta, mantenela apretada.</p>
                 {undoError && <p className="error" role="alert">{undoError}</p>}
-                <button type="button" className="secondary undo" onClick={undo}>Deshacer</button>
+                <button data-use="bulk.done.undo" type="button" className="secondary undo" onClick={undo}>Deshacer</button>
               </>
             )}
-            <button type="button" className="primary" autoFocus onClick={onClose}>Cerrar</button>
+            <button data-use="bulk.done.close" type="button" className="primary" autoFocus onClick={onClose}>Cerrar</button>
           </>
         )}
 
@@ -336,8 +336,8 @@ export default function BulkLoad({ catalog, hasCondition, quantities, isBusy, on
             <p className="bulk-big">No se pudo marcar.</p>
             <p>No se marcó ninguna carta: tu colección quedó como estaba.</p>
             <p className="error" role="alert">{error}</p>
-            <button type="button" className="primary" autoFocus onClick={() => { setError(null); setStep('confirm') }}>Probar de nuevo</button>
-            <p className="exits"><button type="button" className="cancel" onClick={onClose}>Cancelar</button></p>
+            <button data-use="bulk.error.retry" type="button" className="primary" autoFocus onClick={() => { setError(null); setStep('confirm') }}>Probar de nuevo</button>
+            <p className="exits"><button data-use="bulk.error.cancel" type="button" className="cancel" onClick={onClose}>Cancelar</button></p>
           </>
         )}
       </div>

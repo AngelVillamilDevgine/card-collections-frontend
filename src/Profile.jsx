@@ -505,10 +505,10 @@ export default function ProfileDialog({ onClose, onSessionExpired, onSaved, mark
                 </label>
               ))}
           {error && !fieldError && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="primary" disabled={saving || form === null}>
+          <button data-use="account.profile.save" type="submit" className="primary" disabled={saving || form === null}>
             {saving ? 'Un segundo…' : 'Guardar'}
           </button>
-          <button type="button" className="secondary" onClick={onClose}>Cerrar</button>
+          <button data-use="account.profile.close" type="button" className="secondary" onClick={onClose}>Cerrar</button>
         </form>
       </div>
     </div>

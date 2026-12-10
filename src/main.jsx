@@ -4,10 +4,14 @@ import App from './App'
 import { ErrorBoundary } from './ErrorBoundary'
 import './styles.css'
 import { applyTheme, readTheme } from './theme'
+import { startUseTracking } from './uses'
 
 /* El tema ya lo puso `early.js` antes de pintar; acá se repite por si ese script perdió la
    carrera (va `async`) y para dejar el color de la barra del sistema, que él no toca. */
 applyTheme(readTheme())
+
+/* El contador de botones: UN oyente de clicks para toda la app, fuera de React (ver uses.js). */
+startUseTracking()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -76,6 +76,30 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
 Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/PhotoCropper.jsx`, `src/listing.js`, `src/photo.js`)
 y viaja aparte del bundle principal.
 
+## Cuánto se usa cada botón
+
+Cada botón declara cómo se llama y **un solo oyente** de clicks los cuenta a todos
+(`src/uses.js`, que arranca `main.jsx`):
+
+```jsx
+<button data-use="home.export" onClick={openExport}>Exportar</button>
+```
+
+Para contar un botón nuevo hacen falta dos renglones, y nada más:
+
+1. el atributo `data-use="zona.boton"` en el botón (o en el enlace, si es una acción);
+2. su nombre para el panel en `src/use-labels.js` (`'home.export': 'Exportar'`).
+
+`test/uses.test.js` recorre todos los `<button>` y `<a>` del código: uno sin `data-use`, o un
+nombre que no está en la lista, es un test en rojo. Lo que queda afuera a propósito está
+anotado ahí con su motivo (las cartas, que ya se miden como «Movieron cartas», y el panel, que
+sólo ve el admin).
+
+Los toques se juntan en memoria y viajan de a tandas a `POST /api/uses` (a los 20 segundos del
+primero, o cuando la página se va), sólo con sesión. Se leen en el panel, en **Botones**
+(`#panel/buttons`): del más usado al menos usado, con cuántas personas distintas tocaron cada
+uno y, al final, los que no tocó nadie. Los toques de las cuentas admin no entran.
+
 ## Correrlo
 
 ```sh

@@ -111,7 +111,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
             su `h1`. */}
         <div className="sidebar-brand">
           <img src="./logo.png" alt="" width="660" height="168" />
-          <button type="button" className="sidebar-close" aria-label="Cerrar el menú" onClick={onClose}>
+          <button data-use="menu.close" type="button" className="sidebar-close" aria-label="Cerrar el menú" onClick={onClose}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -122,7 +122,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
         <ul className="sidebar-list">
           {/* «INICIO» son las cartas: lo que hay cuando no está abierto ni el Mercado ni el Panel. */}
           <li>
-            <button type="button"
+            <button data-use="menu.home" type="button"
                     className={`sidebar-item${homeActive ? ' active' : ''}`}
                     aria-current={homeActive ? 'page' : undefined}
                     onClick={onHome}>
@@ -134,7 +134,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
               que le avisa sin tener que entrar a mirar. Si el servidor no manda `market` —así
               estuvo mientras se construía— el botón queda apagado con «Pronto». */}
           <li>
-            <button type="button"
+            <button data-use="menu.market" type="button"
                     className={`sidebar-item${marketActive ? ' active' : ''}`}
                     aria-current={marketActive ? 'page' : undefined}
                     aria-label={marketLabel(marketEnabled, marketPending)}
@@ -147,7 +147,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
           </li>
           {isAdmin && (
             <li>
-              <button type="button"
+              <button data-use="menu.panel" type="button"
                       className={`sidebar-item${panelActive ? ' active' : ''}${panelAlert ? ' has-alert' : ''}`}
                       aria-label={panelLabel} aria-current={panelActive ? 'page' : undefined}
                       onClick={onPanel}>
@@ -162,7 +162,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
         <p className="sidebar-label">Ajustes</p>
         <ul className="sidebar-list">
           <li>
-            <button type="button" className="sidebar-item" onClick={onCollections}>
+            <button data-use="menu.collections" type="button" className="sidebar-item" onClick={onCollections}>
               <Icon name="collections" /><span>Colecciones</span>
             </button>
           </li>

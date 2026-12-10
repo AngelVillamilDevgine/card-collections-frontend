@@ -570,13 +570,13 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
        que un click acá adentro llegaba al onClick={onClose} del telón del diálogo. */
     <div className="print-sheet" onClick={(e) => e.stopPropagation()}>
       <div className="print-sheet-bar">
-        <button className="secondary" onClick={onClose}>Volver</button>
+        <button data-use="export.sheet.back" className="secondary" onClick={onClose}>Volver</button>
         <div className="print-sheet-actions">
-          <button className={canCopyImage ? 'secondary' : 'primary'} onClick={downloadImage}>
+          <button data-use="export.sheet.download" className={canCopyImage ? 'secondary' : 'primary'} onClick={downloadImage}>
             {imageStatus ?? 'Descargar imagen'}
           </button>
           {canCopyImage && (
-            <button className="primary" onClick={copyImage}>{copyStatus ?? 'Copiar imagen'}</button>
+            <button data-use="export.sheet.copy" className="primary" onClick={copyImage}>{copyStatus ?? 'Copiar imagen'}</button>
           )}
         </div>
       </div>
@@ -803,14 +803,14 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
             {/* «Me faltan variantes» sólo aparece donde hay variantes. En Cromeros sería un
                 botón que siempre contesta «no hay nada para listar». */}
             {LIST_OPTIONS.filter((o) => !o.onlyWithVariants || hasVariants).map((o, i) => (
-              <button key={o.id} className="option simple" onClick={() => pickMode(o.id)} autoFocus={i === 0}>
+              <button data-use={`export.list.${o.id.toLowerCase()}`} key={o.id} className="option simple" onClick={() => pickMode(o.id)} autoFocus={i === 0}>
                 {o.label}
               </button>
             ))}
             {/* La planilla no es una lista de texto: es la tabla de fondos, que sale
                 como imagen. Sólo donde hay variantes, que es lo único que cuenta. */}
             {hasVariants && (
-              <button
+              <button data-use="export.list.sheet"
                 className="option simple"
                 onClick={() => {
                   setSheetExpansion(null)
@@ -821,7 +821,7 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
                 <b>como imagen, para compartir</b>
               </button>
             )}
-            <button className="cancel" onClick={onClose}>Cancelar</button>
+            <button data-use="export.list.cancel" className="cancel" onClick={onClose}>Cancelar</button>
           </>
         )}
 
@@ -835,7 +835,7 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
                 .map(({ exp, count }, i) => {
                   const checked = sheetExpansion === exp.id
                   return (
-                    <button
+                    <button data-use="export.sheet.expansion"
                       key={exp.id}
                       className={`option simple selectable${checked ? ' checked' : ''}`}
                       onClick={() => setSheetExpansion(exp.id)}
@@ -849,12 +849,12 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
                   )
                 })}
             </div>
-            <button className="show" onClick={() => setShowingSheet(true)} disabled={!sheetExpansion}>
+            <button data-use="export.sheet.show" className="show" onClick={() => setShowingSheet(true)} disabled={!sheetExpansion}>
               {sheetExpansion ? 'Ver la planilla' : 'Marcá una'}
             </button>
             <div className="exits">
-              <button className="cancel" onClick={() => setSheetPicking(false)}>Elegir otra lista</button>
-              <button className="cancel" onClick={onClose}>Cerrar</button>
+              <button data-use="export.sheet.other" className="cancel" onClick={() => setSheetPicking(false)}>Elegir otra lista</button>
+              <button data-use="export.sheet.close" className="cancel" onClick={onClose}>Cerrar</button>
             </div>
           </>
         )}
@@ -866,7 +866,7 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
               {CONDITIONS.map((e, i) => {
                 const checked = selectedConditions.has(e.id)
                 return (
-                  <button
+                  <button data-use="export.condition.toggle"
                     key={e.id}
                     className={`option simple selectable${checked ? ' checked' : ''}`}
                     onClick={() => toggleCondition(e.id)}
@@ -880,14 +880,14 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
                 )
               })}
             </div>
-            <button className="show" onClick={confirmConditions} disabled={!selectedConditions.size}>
+            <button data-use="export.condition.next" className="show" onClick={confirmConditions} disabled={!selectedConditions.size}>
               {selectedConditions.size ? 'Seguir' : 'Marcá al menos uno'}
             </button>
             <div className="exits">
-              <button className="cancel" onClick={() => { setPickingConditions(false); setMode(null) }}>
+              <button data-use="export.condition.other" className="cancel" onClick={() => { setPickingConditions(false); setMode(null) }}>
                 Elegir otra lista
               </button>
-              <button className="cancel" onClick={onClose}>Cerrar</button>
+              <button data-use="export.condition.close" className="cancel" onClick={onClose}>Cerrar</button>
             </div>
           </>
         )}
@@ -898,7 +898,7 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
             {expansions.length ? (
               <>
                 <div className="options">
-                  <button
+                  <button data-use="export.expansions.all"
                     className={`option simple selectable${allChecked ? ' checked' : ''}`}
                     onClick={toggleAll}
                     aria-pressed={allChecked}
@@ -910,7 +910,7 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
                   {expansions.map(({ exp, count }) => {
                     const checked = selectedExpansions.has(exp.id)
                     return (
-                      <button
+                      <button data-use="export.expansions.toggle"
                         key={exp.id}
                         className={`option simple selectable${checked ? ' checked' : ''}`}
                         onClick={() => toggleExpansion(exp.id)}
@@ -923,7 +923,7 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
                     )
                   })}
                 </div>
-                <button className="show" onClick={() => setShowingText(true)} disabled={!checkedExpansions.length}>
+                <button data-use="export.expansions.show" className="show" onClick={() => setShowingText(true)} disabled={!checkedExpansions.length}>
                   {checkedExpansions.length ? `Ver la lista · ${checkedTotal} cartas` : 'Marcá al menos una'}
                 </button>
               </>
@@ -931,13 +931,13 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
               <p className="nothing">No hay ninguna para listar.</p>
             )}
             <div className="exits">
-              <button
+              <button data-use="export.expansions.other"
                 className="cancel"
                 onClick={() => (mode === 'owned' && usesCondition ? setPickingConditions(true) : setMode(null))}
               >
                 {mode === 'owned' && usesCondition ? 'Elegir otro estado' : 'Elegir otra lista'}
               </button>
-              <button className="cancel" onClick={onClose}>Cerrar</button>
+              <button data-use="export.expansions.close" className="cancel" onClick={onClose}>Cerrar</button>
             </div>
           </>
         )}
@@ -952,12 +952,12 @@ export default function ExportDialog({ catalog, collectionData, variantsByExpans
               ref={areaRef}
               onFocus={(e) => e.target.select()}
             />
-            <button className="option copy" onClick={copyText} autoFocus>
+            <button data-use="export.text.copy" className="option copy" onClick={copyText} autoFocus>
               {copyStatus ?? 'Copiar'}
             </button>
             <div className="exits">
-              <button className="cancel" onClick={() => setShowingText(false)}>Elegir otras expansiones</button>
-              <button className="cancel" onClick={onClose}>Cerrar</button>
+              <button data-use="export.text.other" className="cancel" onClick={() => setShowingText(false)}>Elegir otras expansiones</button>
+              <button data-use="export.text.close" className="cancel" onClick={onClose}>Cerrar</button>
             </div>
           </>
         )}

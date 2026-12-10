@@ -513,6 +513,15 @@ body:has(.panel-page) {
 .stats table.people td { text-align: right; padding: 5px 0 5px 10px; border-top: 1px solid var(--p-line); }
 .stats table.people th:first-child, .stats table.people td:first-child { text-align: left; padding-left: 0; }
 .stats table.people .person { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* LA TABLA DE «BOTONES»: cuánto se usa cada uno. Es la tabla de las cuentas con otra primera
+   columna: el nombre del botón puede partirse en dos renglones (es una frase, no un mail) y
+   debajo, más callado, dice en qué parte de la app está. Las dos de números no se achican. */
+.stats table.uses .use-name { padding-right: 6px; }
+.stats table.uses .use-name span { display: block; color: var(--p-text); line-height: 1.3; }
+.stats table.uses .use-name small { display: block; font-size: 11.5px; color: var(--p-text3); line-height: 1.3; }
+.stats table.uses .dim .use-name span { color: var(--p-text2); }
+.stats table.uses th:not(:first-child), .stats table.uses td:not(:first-child) { white-space: nowrap; width: 1%; padding-left: 16px; }
 /* Callada cuando está bien; sólo se hace ver cuando hay algo que mirar. */
 .stats .summary-table {
   margin: 0 0 8px;
@@ -581,6 +590,10 @@ body:has(.panel-page) {
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 8px;
 }
+/* Un desplegable solo (la pantalla «Botones») no se estira de lado a lado: en escritorio era
+   una caja de 700 px para elegir entre quince palabras. Y lleva aire abajo, porque lo que
+   sigue es la tabla y no otra fila de filtros. */
+.panel-selects.one { grid-template-columns: minmax(0, 320px); margin-bottom: 14px; }
 .panel-select { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 /* El rótulo arriba y no adentro de la lista: adentro, el criterio desaparecía apenas
    elegías algo y el desplegable pasaba a decir «Cargaron» sin decir de qué. */

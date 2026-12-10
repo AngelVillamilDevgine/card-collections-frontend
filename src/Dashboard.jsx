@@ -5,7 +5,8 @@
 // detalle. Si alguna vez se cobra algo, se le cobra a los que vuelven.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnEscape, useCloseOnBack, trapFocus } from './dialog'
-import { fetchAdminSummary, resetUserPassword } from './api'
+import { fetchAdminSummary, fetchButtonUses, resetUserPassword } from './api'
+import { rankUses, USE_ZONES } from './use-labels'
 import { albumPercent } from './collections'
 import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './health'
 import NoticesAdmin from './NoticesAdmin'
@@ -570,7 +571,7 @@ function BarRow({ label, value, max, note, thin }) {
 const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado']]
 const PERIOD_KEY = 'dbz-cromeros-panel-period'
 
-export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', onOpenView, onBackToNumbers, covered = false, topbarAccount, topbarStart }) {
+export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', title, onOpenView, onBackToNumbers, covered = false, topbarAccount, topbarStart }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
   /* El período elegido se recuerda en el aparato, como las expansiones plegadas: es una
@@ -670,6 +671,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
      en pie — Atás tiene que cerrarlo, y eso ya anda. Lo que cambia es que ocupa la
      pantalla entera y scrollea como una página, sin techo y sin ancho de diálogo. */
   const isUsers = view === 'users'
+  const isButtons = view === 'buttons'
   return (
     <div className="panel-page full-page">
       {/* LA BARRA DE ARRIBA es la de toda la app (`TopBar`), igual a la del inicio y a la del
@@ -681,9 +683,10 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
       {/* Lo que scrollea es esto y no la página: la barra queda quieta arriba. */}
       <div className="panel-scroll" ref={pageRef}>
       <div className="panel-body stats">
-        {/* De la lista de cuentas a los números: era el «Volver» de la barra de arriba. Deshace
-            UN paso, igual que Atrás. La clase es de la hoja principal (la comparte el Mercado). */}
-        {isUsers && (
+        {/* De una vista de adentro (las cuentas, los botones) a los números: era el «Volver» de
+            la barra de arriba. Deshace UN paso, igual que Atrás. La clase es de la hoja
+            principal (la comparte el Mercado). */}
+        {view !== 'numbers' && (
           <button type="button" className="back-link" onClick={onBackToNumbers}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -698,7 +701,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
             era el borde de su barra— va debajo. Las clases son de la hoja principal: las usa
             también la cáscara que se ve mientras este pedazo todavía viaja. */}
         <div className="page-head page-head-holo">
-          <h1 className="page-title" tabIndex={-1} ref={titleRef}>{isUsers ? 'Usuarios' : 'Los números'}</h1>
+          <h1 className="page-title" tabIndex={-1} ref={titleRef}>{title ?? 'Los números'}</h1>
         </div>
         {/* EL FILTRO DE PERÍODO, PRIMERO EN EL CUERPO y NO en la cabecera — lo marcó
             Angel: un filtro no comparte estructura con un título y un botón de volver.
@@ -707,7 +710,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
             En la lista de cuentas NO va: esa pantalla no muestra nada por período —cada
             renglón es una cuenta con sus totales de siempre— y dejarlo ahí prometería un
             recorte que no existe. Sus filtros son los suyos. */}
-        {summary?.periodos && !isUsers && (
+        {(isButtons || (summary?.periodos && !isUsers)) && (
           <div className="periods" role="group" aria-label="Período">
             {PERIODS.map(([id, label]) => (
               <button key={id} type="button" aria-pressed={period === id}
@@ -718,15 +721,141 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
             ))}
           </div>
         )}
-        {error && <p className="nothing">{error}</p>}
-        {!summary && !error && <p className="nothing">Buscando…</p>}
-        {summary && (isUsers
-          ? <UsersPage d={summary} collections={collections ?? []} onSessionExpired={onSessionExpired} />
-          : <DashboardBody d={summary} collections={collections ?? []} period={period}
-                           onOpenUsers={() => onOpenView?.('users')} onSessionExpired={onSessionExpired} />)}
+        {/* LOS BOTONES NO ESPERAN AL RESUMEN: piden lo suyo (`/api/admin/uses`) y se dibujan
+            con eso, llegue o no lo otro. */}
+        {isButtons
+          ? <ButtonsPage period={period} periodLabel={PERIODS.find(([id]) => id === period)?.[1] ?? ''}
+                         onSessionExpired={onSessionExpired} />
+          : (
+            <>
+              {error && <p className="nothing">{error}</p>}
+              {!summary && !error && <p className="nothing">Buscando…</p>}
+              {summary && (isUsers
+                ? <UsersPage d={summary} collections={collections ?? []} onSessionExpired={onSessionExpired} />
+                : <DashboardBody d={summary} collections={collections ?? []} period={period}
+                                 onOpenUsers={() => onOpenView?.('users')}
+                                 onOpenButtons={() => onOpenView?.('buttons')}
+                                 onSessionExpired={onSessionExpired} />)}
+            </>
+          )}
       </div>
       </div>
     </div>
+  )
+}
+
+/* CUÁNTO SE USA CADA BOTÓN (2026-12-10). Angel: «¿vos podés poner en cada botón un contador de
+   cuántas veces se usa, para saber cuáles son los más usados y cuáles los menos usados?». Los
+   cuenta `uses.js` (un oyente para toda la app) y acá se leen: un ranking, del más usado al
+   menos usado, con los que nadie tocó al final. Tocando «Veces» se da vuelta, y entonces lo
+   primero que se ve son justamente los que no usa nadie.
+
+   LAS DOS COLUMNAS HACEN FALTA. «Veces» sola engaña: un botón con doscientos toques de una
+   sola cuenta no es un botón popular. «Personas» son cuentas distintas.
+
+   LOS QUE ESTÁN EN CERO SALEN DE LA LISTA DEL FRONT (`use-labels.js`), no del servidor, que
+   sólo sabe de lo que recibió. Y un cero de antes de que se empezara a contar no quiere decir
+   «nadie lo usa»: por eso la nota dice desde cuándo se cuenta.
+
+   Se pide aparte del resumen (`/api/admin/uses`), al abrir esta pantalla y no en cada
+   apertura del panel. */
+function ButtonsPage({ period, periodLabel, onSessionExpired }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [zone, setZone] = useState('')
+  const [leastFirst, setLeastFirst] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    fetchButtonUses()
+      .then((d) => { if (alive) setData(d) })
+      .catch((e) => {
+        if (e?.sessionExpired) onSessionExpired?.()
+        else if (alive) setError(e.message)
+      })
+    return () => { alive = false }
+  }, [])
+
+  const rows = useMemo(() => rankUses(data?.periodos?.[period]?.usos ?? []), [data, period])
+  /* Las zonas del desplegable: las de la lista, en su orden, y detrás cualquier otra que haya
+     llegado del servidor (un botón de una versión que este panel no conoce). */
+  const zones = useMemo(() => {
+    const present = new Set(rows.map((r) => r.zone))
+    return [...Object.keys(USE_ZONES).filter((z) => present.has(z)), ...[...present].filter((z) => !(z in USE_ZONES))]
+  }, [rows])
+  /* Si la zona elegida dejó de existir en este período, se muestra todo: un desplegable con
+     un valor que no está entre sus opciones no deja ver qué filtro hay puesto. */
+  const activeZone = zones.includes(zone) ? zone : ''
+  const list = useMemo(() => (activeZone ? rows.filter((r) => r.zone === activeZone) : rows), [rows, activeZone])
+  /* Al revés, los ceros primero y después de menos a más. El orden de adentro de cada grupo
+     no cambia (`sort` es estable). */
+  const shown = useMemo(() => (leastFirst ? [...list].sort((a, b) => a.times - b.times) : list), [list, leastFirst])
+
+  if (error) return <p className="nothing">{error}</p>
+  if (!data) return <p className="nothing">Buscando…</p>
+
+  const used = list.filter((r) => r.times > 0).length
+  const touches = list.reduce((sum, r) => sum + r.times, 0)
+  return (
+    <>
+      <section className="panel-card">
+        <h4>{periodLabel}</h4>
+        <div className="tiles small three">
+          <StatTile value={used} label="Botones con algún toque" outOf={list.length} />
+          <StatTile value={list.length - used} label="Sin ningún toque" />
+          <StatTile value={touches} label="Toques" />
+        </div>
+        <p className="summary-table">
+          {data.desde
+            ? <>Se cuenta desde el <b>{formatDayMonth(data.desde)}</b>: un cero de antes no quiere decir que nadie lo use. </>
+            : <>Todavía no llegó ningún toque: empieza a contar cuando cada persona abre la versión nueva de la app. </>}
+          No entran los toques de las cuentas admin ni las cartas, que ya están en «Movieron cartas».
+          Lo que alguien toca sin sesión cuenta sólo si después entra.
+        </p>
+      </section>
+
+      <section className="panel-card">
+        <div className="panel-selects one">
+          <label className="panel-select">
+            <span>Dónde</span>
+            <select value={activeZone} className={activeZone ? 'on' : undefined} onChange={(e) => setZone(e.target.value)}>
+              <option value="">Toda la app ({rows.length})</option>
+              {zones.map((z) => (
+                <option key={z} value={z}>{USE_ZONES[z] ?? z} ({rows.filter((r) => r.zone === z).length})</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="board">
+          <table className="people uses">
+            <thead>
+              <tr>
+                <th>Botón</th>
+                <th aria-sort={leastFirst ? 'ascending' : 'descending'}>
+                  <button type="button" className="sort" onClick={() => setLeastFirst((v) => !v)}
+                          title={leastFirst ? 'Ver primero los más usados' : 'Ver primero los menos usados'}>
+                    Veces<span aria-hidden="true">{leastFirst ? ' ↑' : ' ↓'}</span>
+                  </button>
+                </th>
+                <th title="Cuentas distintas que lo tocaron">Personas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.key} className={r.times ? undefined : 'dim'}>
+                  <td className="use-name">
+                    <span>{r.label}</span>
+                    <small>{USE_ZONES[r.zone] ?? r.zone}</small>
+                  </td>
+                  <td>{r.times.toLocaleString('es-AR')}</td>
+                  <td>{r.people.toLocaleString('es-AR')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
   )
 }
 
@@ -1076,7 +1205,7 @@ function UsersPage({ d, collections, onSessionExpired }) {
   )
 }
 
-function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }) {
+function DashboardBody({ d, collections, period, onOpenUsers, onOpenButtons, onSessionExpired }) {
   const { usuarios: u, cartas: cardTotals } = d
 
   /* EL PERÍODO ELEGIDO, si el back ya lo manda. Sin `periodos` (back viejo) el panel cae
@@ -1200,6 +1329,22 @@ function DashboardBody({ d, collections, period, onOpenUsers, onSessionExpired }
           </svg>
         </button>
         <i>con filtros por provincia, cartas, WhatsApp y nombre</i>
+      </p>
+      </section>
+
+      {/* LA PUERTA A «BOTONES»: cuánto se usa cada botón de la app. Es otra pantalla, como la de
+          las cuentas, y sus números se piden recién al abrirla. */}
+      <section className="panel-card">
+      <h4>Botones</h4>
+      <p className="panel-go">
+        <button type="button" className="panel-go-btn" onClick={onOpenButtons}>
+          Ver cuánto se usa cada botón
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+        <i>del más usado al menos usado, con los que no toca nadie</i>
       </p>
       </section>
 

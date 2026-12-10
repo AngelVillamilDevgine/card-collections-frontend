@@ -49,6 +49,23 @@ export function pulse(key) {
   try { navigator.sendBeacon?.(`${API_BASE}/pulse`, body) } catch { /* es una estadística */ }
 }
 
+/* LA TANDA DE TOQUES DE LOS BOTONES (ver uses.js). Va por su propio `fetch` y NO por `request`,
+   a propósito, por tres cosas:
+     · un 401 acá no puede echar a nadie ni borrar el token: es una estadística, y `request`
+       trata el 401 como «se venció la sesión»;
+     · sale con el token que había cuando se juntaron los toques (`sessionToken`), que puede no
+       ser el de ahora;
+     · va con `keepalive`, porque la última tanda sale cuando la página se está yendo.
+   Si el pedido no sale (no hay red) la promesa se RECHAZA y quien llama guarda los toques para
+   la próxima; si el servidor contesta, lo que sea, no se insiste. */
+export const sendUses = (counts, sessionToken) =>
+  fetch(`${API_BASE}/uses`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+    body: JSON.stringify(counts),
+  }).then(() => true)
+
 function storeToken(t) {
   try { t ? localStorage.setItem(TOKEN_STORAGE_KEY, t) : localStorage.removeItem(TOKEN_STORAGE_KEY) }
   catch { /* modo privado: la sesión dura lo que dure la pestaña */ }
@@ -281,6 +298,10 @@ export const fetchAdminSummary = (expansionIdsByCollection, uncountedIds = []) =
     : ''))
 
 /* ---------------------------------- colección ---------------------------------- */
+
+/* Cuánto se usa cada botón, para el panel. Aparte del resumen: sólo se pide al abrir esa
+   pantalla. */
+export const fetchButtonUses = () => request('/admin/uses')
 
 export const fetchCollection = () => request('/coleccion')
 

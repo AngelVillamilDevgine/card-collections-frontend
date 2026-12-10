@@ -51,7 +51,7 @@ export class ErrorBoundary extends Component {
       <div className="sheet">
         <p className="loading">{this.props.message ?? 'Algo se rompió en la pantalla.'}</p>
         <p className="error-actions">
-          <button className="retry" onClick={this.retry}>
+          <button data-use="app.error.retry" className="retry" onClick={this.retry}>
             {this.props.onReset ? 'Reintentar' : 'Recargar'}
           </button>
         </p>

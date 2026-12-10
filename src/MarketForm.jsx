@@ -207,7 +207,7 @@ export default function MarketForm({
       {profileOk === false && (
         <div className="market-form-profile">
           <p><b>Antes de publicar:</b> hacen falta tu WhatsApp y tu provincia. Es cómo te van a contactar.</p>
-          <button type="button" className="market-button" onClick={onEditProfile} ref={ref('profile')}
+          <button data-use="publish.profile" type="button" className="market-button" onClick={onEditProfile} ref={ref('profile')}
                   aria-describedby={describe('profile')}>
             Completar mi perfil
           </button>
@@ -329,14 +329,14 @@ export default function MarketForm({
               {photo.uploaded || sending
                 ? <img src={photo.uploaded?.url ?? photo.preview} alt={`Foto ${i + 1}`} />
                 : (
-                  <button type="button" className="market-photo-edit" aria-label={`Recortar la foto ${i + 1}`}
+                  <button data-use="publish.photo.crop" type="button" className="market-photo-edit" aria-label={`Recortar la foto ${i + 1}`}
                           onClick={() => openCrop(photo)}>
                     <img src={photo.preview} alt="" />
                   </button>
                 )}
               {i === 0 && <em className="market-photo-cover">Portada</em>}
               {!photo.uploaded && !sending && (
-                <button type="button" className="market-photo-remove" aria-label={`Sacar la foto ${i + 1}`}
+                <button data-use="publish.photo.remove" type="button" className="market-photo-remove" aria-label={`Sacar la foto ${i + 1}`}
                         onClick={() => setPhotos((list) => list.filter((p) => p.key !== photo.key))}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -346,7 +346,7 @@ export default function MarketForm({
           ))}
           {photos.length < MAX_PHOTOS && (
             <li className="market-photo market-photo-empty">
-              <button type="button" className="market-photo-add" disabled={preparing || sending}
+              <button data-use="publish.photo.add" type="button" className="market-photo-add" disabled={preparing || sending}
                       onClick={() => fileInput.current?.click()} ref={ref('photos')}
                       aria-describedby={describe('photos')}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -406,14 +406,14 @@ export default function MarketForm({
       </div>
 
       <div className="market-actions market-form-actions">
-        <button type="submit" className="market-button market-button-primary" disabled={sending || preparing}>
+        <button data-use="publish.submit" type="submit" className="market-button market-button-primary" disabled={sending || preparing}>
           {sending ? 'Publicando…'
             : phase === 'failed' ? 'Probar de nuevo'
               : price !== null ? `Publicar por ${formatPrice(price)}` : 'Publicar'}
         </button>
         {draftId !== null && !sending
-          ? <button type="button" className="market-button" onClick={discard}>Descartar</button>
-          : <button type="button" className="market-button" onClick={onCancel} disabled={sending}>Cancelar</button>}
+          ? <button data-use="publish.discard" type="button" className="market-button" onClick={discard}>Descartar</button>
+          : <button data-use="publish.cancel" type="button" className="market-button" onClick={onCancel} disabled={sending}>Cancelar</button>}
       </div>
     </form>
 

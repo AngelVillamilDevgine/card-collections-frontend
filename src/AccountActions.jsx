@@ -101,13 +101,13 @@ export default function AccountActions({ username, name = '', initials = '?', th
       {/* `title` y `aria-label` dicen LO MISMO a propósito: el primero es la pista para quien
           pasa el mouse por un botón sin texto, y con dos frases distintas un lector de
           pantalla lee las dos. */}
-      <button type="button" className="topbar-icon" onClick={onToggleTheme}
+      <button data-use="bar.theme" type="button" className="topbar-icon" onClick={onToggleTheme}
               aria-label={dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'}
               title={dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'}>
         <Icon name={dark ? 'sun' : 'moon'} size={24} />
       </button>
       <div className="account-menu" onBlur={onBlur}>
-        <button type="button" className="account-button" ref={button}
+        <button data-use="bar.account" type="button" className="account-button" ref={button}
                 aria-label="Tu cuenta" title="Tu cuenta" aria-expanded={open} aria-controls="account-popover"
                 onClick={() => setOpen(!open)}>
           <span className="account-avatar" aria-hidden="true">{initials}</span>
@@ -118,8 +118,8 @@ export default function AccountActions({ username, name = '', initials = '?', th
             <div className="account-who">
               <AccountWho username={username} name={name} initials={initials} />
             </div>
-            <button type="button" className="account-item" onClick={pick(onProfile)}>Mi perfil</button>
-            <button type="button" className="account-item" onClick={pick(onLogout)} disabled={loggingOut}>
+            <button data-use="bar.account.profile" type="button" className="account-item" onClick={pick(onProfile)}>Mi perfil</button>
+            <button data-use="bar.account.logout" type="button" className="account-item" onClick={pick(onLogout)} disabled={loggingOut}>
               {loggingOut ? 'Saliendo…' : 'Cerrar sesión'}
             </button>
           </div>
