@@ -12,6 +12,7 @@ import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './h
 import NoticesAdmin from './NoticesAdmin'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
+import { SectionIcon } from './Sidebar'
 import { displayInternational, whatsappLink } from './phone'
 import './dashboard.css'
 
@@ -576,7 +577,7 @@ function BarRow({ label, value, max, note, thin }) {
 const PERIODS = [['hoy', 'Hoy'], ['semana', '7 días'], ['mes', 'Este mes'], ['mesPasado', 'Mes pasado']]
 const PERIOD_KEY = 'dbz-cromeros-panel-period'
 
-export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', title, onOpenView, onBackToNumbers, covered = false, topbarAccount, topbarStart }) {
+export default function Dashboard({ onClose, onSessionExpired, collections, view = 'numbers', title, icon, onOpenView, onBackToNumbers, covered = false, topbarAccount, topbarStart }) {
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState(null)
   /* El período elegido se recuerda en el aparato, como las expansiones plegadas: es una
@@ -692,11 +693,13 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
         {/* EL ENCABEZADO ES EL DE TODAS LAS PANTALLAS (`PageHead`, 2026-12-10): de una vista de
             adentro (las cuentas, los botones) se vuelve a los números con su enlace, que deshace
             UN paso, igual que Atrás; el título recibe el foco al cambiar de vista, que es lo que
-            anuncia el cambio a un lector de pantalla; y debajo va la cinta de colores de la
-            landing —la firma del Panel, que fue el borde de su barra—. Lo usa también la
-            cáscara que se ve mientras este pedazo todavía viaja. */}
+            anuncia el cambio a un lector de pantalla; a su izquierda va el dibujo de esa vista
+            (el del Panel en el menú, o el de su puerta), y debajo la cinta de colores de la
+            landing, que nació acá y hoy cierra el encabezado de todas. Lo usa también la
+            cáscara que se ve mientras este pedazo todavía viaja, y por eso el título y el
+            dibujo llegan por prop. */}
         <PageHead backLabel={view !== 'numbers' ? 'Volver a los números' : null} onBack={onBackToNumbers}
-                  title={title ?? 'Los números'} titleRef={titleRef} holo />
+                  title={title ?? 'Los números'} icon={icon ?? 'panel'} titleRef={titleRef} />
         {/* EL FILTRO DE PERÍODO, PRIMERO EN EL CUERPO y NO en la cabecera — lo marcó
             Angel: un filtro no comparte estructura con un título y un botón de volver.
             Sólo aparece si el back ya manda los períodos.
@@ -1200,16 +1203,14 @@ function UsersPage({ d, collections, onSessionExpired }) {
 }
 
 /* UNA PUERTA A OTRA PANTALLA DEL PANEL: la tarjeta entera es el botón, con el dibujo grande en
-   su cuadro teñido, el nombre y la flecha. El dibujo llega como `children` (los trazos de un
-   SVG de 24 × 24): es decoración, lo que se lee es el nombre. */
-function Door({ name, onClick, children }) {
+   su cuadro teñido, el nombre y la flecha. `icon` es el NOMBRE del dibujo (`SectionIcon`): el
+   mismo que esa pantalla lleva a la izquierda de su título (`PANEL_ICONS`, en `App.jsx`). Es
+   decoración, lo que se lee es el nombre. */
+function Door({ name, icon, onClick }) {
   return (
     <button type="button" className="panel-door" onClick={onClick}>
       <span className="panel-door-icon" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          {children}
-        </svg>
+        <SectionIcon section={icon} size={28} />
       </span>
       <span className="panel-door-name">{name}</span>
       <svg className="panel-door-go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1340,19 +1341,8 @@ function DashboardBody({ d, collections, period, onOpenUsers, onOpenButtons, onS
           cada pantalla se ve al entrar. Cada puerta se llama como la pantalla a la que lleva
           (`PANEL_TITLES`, en `App.jsx`). */}
       <div className="panel-doors">
-        <Door name="Usuarios" onClick={onOpenUsers}>
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </Door>
-        <Door name="Botones" onClick={onOpenButtons}>
-          <path d="M14 4.1 12 6" />
-          <path d="m5.1 8-2.9-.8" />
-          <path d="m6 12-1.9 2" />
-          <path d="M7.2 2.2 8 5.1" />
-          <path d="M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z" />
-        </Door>
+        <Door name="Usuarios" icon="users" onClick={onOpenUsers} />
+        <Door name="Botones" icon="buttons" onClick={onOpenButtons} />
       </div>
 
       {/* LA SALUD DEL FIERRO, AL FONDO — Angel: «ese cuadro con datos de la vm no va

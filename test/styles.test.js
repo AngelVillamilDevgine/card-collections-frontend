@@ -168,7 +168,7 @@ test('el ancho y la canaleta del contenido están UNA vez: los usan la barra de 
    tiene que parecer hecha por un mismo diseñador». Hasta ese día el Mercado y el Panel
    escribían a mano el enlace de volver y el renglón del título, y el inicio tenía otra cosa.
    Lo que no puede volver: una pantalla que arme el suyo, o dos dibujos de botón de encabezado. */
-const HEAD_CLASSES = ['page-head', 'page-head-row', 'page-title', 'page-tag', 'page-lead', 'page-actions', 'page-head-holo', 'back-link']
+const HEAD_CLASSES = ['page-head', 'page-head-row', 'page-title', 'page-title-icon', 'page-title-text', 'page-tag', 'page-lead', 'page-actions', 'page-head-holo', 'back-link']
 test('el encabezado de cada pantalla es PageHead: nadie más escribe sus clases, y el botón de encabezado es uno', () => {
   const head = withoutJsComments(read('PageHead.jsx'))
   for (const name of HEAD_CLASSES) assert.match(head, new RegExp(`["' ]${name}["' ]`), `PageHead no dibuja «${name}»`)
@@ -329,9 +329,11 @@ const withoutJsComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '').re
 /* Las props de cada <TopBar>, sin lo que va adentro de sus llaves: `<TopBar width={} start={}
    account={} brand={}>`. Una prop puede traer JSX adentro (el logo), así que la etiqueta no
    termina en el primer `>`: termina en el primero que está FUERA de toda llave. */
-function topBarProps(source) {
+const topBarProps = (source) => tagProps(source, 'TopBar')
+/* Lo mismo para cualquier componente: lo usa también el test de `<PageHead>`. */
+function tagProps(source, name) {
   const out = []
-  for (const m of source.matchAll(/<TopBar\b/g)) {
+  for (const m of source.matchAll(new RegExp(`<${name}\\b`, 'g'))) {
     let depth = 0, tag = ''
     for (let i = m.index; i < source.length; i++) {
       const c = source[i]
@@ -424,4 +426,71 @@ test('las píldoras del selector de álbum no llevan el resaltado de toque del t
   assert.match(pill, /-webkit-tap-highlight-color:\s*transparent/, 'vuelve el recuadro azul de Android al tocar una píldora')
   assert.match(pill, /(?:^|[;\s])user-select:\s*none/, 'mantener apretada una píldora selecciona su texto')
   assert.match(pill, /-webkit-touch-callout:\s*none/, 'mantener apretada una píldora abre el menú de iOS')
+})
+
+/* LA CINTA Y EL DIBUJO SON DEL ENCABEZADO DE TODAS LAS PANTALLAS (2026-12-10). Angel: «me gusta
+   que el panel tiene un título que dice los números y abajo una línea, esa línea la podrías poner
+   en el componente del título así se ve en mercado y las otras pages también, y estaría bueno que
+   el mismo ícono que tiene una sección en la navbar, por ejemplo el kiosquito en Mercado, esté
+   también a la izquierda del título». Lo que no puede volver sin que nadie lo decida: la cinta
+   como una opción que una pantalla puede no pedir, un título sin dibujo, o un dibujo «parecido»
+   al del menú en vez del mismo. */
+const SCREEN_ICONS = ['home', 'market', 'panel', 'users', 'buttons']
+test('la cinta cierra el encabezado de todas las pantallas, y el título lleva EL MISMO dibujo con el que se ofrece esa pantalla', () => {
+  const head = withoutJsComments(read('PageHead.jsx'))
+  /* La cinta no es una opción de quien usa el componente, y se dibuja sin condición. */
+  assert.doesNotMatch(head, /\bholo\s*[=,}&?]/, 'la cinta volvió a ser una opción de PageHead')
+  const ribbon = head.split('\n').filter((line) => line.includes('page-head-holo'))
+  assert.equal(ribbon.length, 1, 'PageHead dibuja la cinta en UN lugar')
+  assert.doesNotMatch(ribbon[0], /&&/, 'la cinta se dibuja siempre que el encabezado dibuje algo')
+  /* El dibujo se pide por NOMBRE al mismo lugar que lo pide el menú. */
+  assert.match(head, /import \{ SectionIcon \} from '\.\/Sidebar'/)
+  assert.match(head, /<SectionIcon section=\{icon\}/, 'el dibujo del título sale de SectionIcon')
+  const side = withoutJsComments(read('Sidebar.jsx'))
+  for (const section of ['home', 'market', 'panel'])
+    assert.match(side, new RegExp(`<SectionIcon section="${section}" />`), `el menú no dibuja «${section}» con SectionIcon`)
+  const menu = side.slice(side.indexOf('export default function Sidebar'))
+  assert.ok(menu.length > 500, 'no leí el menú')
+  assert.doesNotMatch(menu.replace('<Icon name="collections" />', ''), /<Icon\b|<MarketIcon\b/, 'un ítem de pantalla del menú volvió a dibujar su ícono por afuera de SectionIcon')
+  const known = new Set(['market', ...[...side.matchAll(/^  (\w+): \(/gm)].map((m) => m[1])])
+  for (const name of SCREEN_ICONS) assert.ok(known.has(name), `no existe el dibujo «${name}»`)
+
+  /* Cada <PageHead> dice su dibujo, y ninguno pide ni apaga la cinta. */
+  const named = []
+  for (const file of ['App.jsx', 'Market.jsx', 'Dashboard.jsx']) {
+    const source = withoutJsComments(read(file))
+    const heads = tagProps(source, 'PageHead')
+    assert.equal(heads.length, source.match(/<PageHead\b/g)?.length, `${file}: no leí todos sus <PageHead>`)
+    for (const tag of heads) {
+      assert.doesNotMatch(tag, /\bholo\b/, `${file}: un <PageHead> volvió a pedir la cinta: va siempre`)
+      assert.match(tag, /\bicon=/, `${file}: hay un <PageHead> sin el dibujo de su pantalla (\`icon\`)`)
+      const literal = tag.match(/\bicon="([^"]+)"/)
+      if (literal) named.push(literal[1])
+    }
+    for (const m of source.matchAll(/<Door\b[^>]*\bicon="([^"]+)"/g)) named.push(m[1])
+  }
+  assert.ok(named.length >= 4, 'no leí los dibujos que piden las pantallas')
+  for (const name of named) assert.ok(SCREEN_ICONS.includes(name), `«${name}» no es el dibujo de ninguna pantalla`)
+  /* Las vistas del Panel: el dibujo del título es el de su puerta, y lo sabe también la cáscara
+     de carga (por eso el mapa vive en App.jsx, al lado de los títulos). */
+  const app = withoutJsComments(read('App.jsx'))
+  assert.match(app, /const PANEL_ICONS = \{ numbers: 'panel', users: 'users', buttons: 'buttons' \}/)
+  assert.equal(app.match(/icon=\{PANEL_ICONS\[panelView\]\}/g)?.length, 2, 'la cáscara de carga y el panel reciben el mismo dibujo')
+  const panel = withoutJsComments(read('Dashboard.jsx'))
+  assert.match(panel, /<Door name="Usuarios" icon="users"/)
+  assert.match(panel, /<Door name="Botones" icon="buttons"/)
+  assert.match(panel, /icon=\{icon \?\? 'panel'\}/)
+
+  /* El cuadro del dibujo: 40 px (el alto del renglón), con los colores del ítem ELEGIDO del menú. */
+  const outside = outsideMedia(read('styles.css'))
+  const chip = ruleIn(outside, '.page-title-icon'), active = ruleIn(outside, '.sidebar-item.active')
+  assert.match(chip, /width:\s*40px/)
+  assert.match(chip, /height:\s*40px/)
+  const paint = (rule) => [rule.match(/background:\s*([^;]+)/)?.[1].trim(), rule.match(/(?:^|[;\s])color:\s*([^;]+)/)?.[1].trim()]
+  assert.ok(paint(chip)[0] && paint(chip)[1], 'no leí los colores del cuadro')
+  assert.deepEqual(paint(chip), paint(active), 'el cuadro del dibujo lleva los colores del ítem elegido del menú')
+  assert.match(ruleIn(outside, '.page-head-holo'), /height:\s*3px/)
+  /* La etiqueta baja debajo del NOMBRE, no del dibujo: van en su caja. */
+  assert.match(ruleIn(outside, '.page-title-text'), /flex-wrap:\s*wrap/)
+  assert.doesNotMatch(ruleIn(outside, '.page-title'), /flex-wrap/)
 })

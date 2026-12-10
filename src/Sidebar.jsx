@@ -61,6 +61,24 @@ const ICONS = {
       <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" />
     </>
   ),
+  /* Las dos pantallas de adentro del Panel: el dibujo de su puerta y el de su título. */
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  buttons: (
+    <>
+      <path d="M14 4.1 12 6" />
+      <path d="m5.1 8-2.9-.8" />
+      <path d="m6 12-1.9 2" />
+      <path d="M7.2 2.2 8 5.1" />
+      <path d="M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z" />
+    </>
+  ),
 }
 
 /* Los comparte la barra de arriba (`AccountActions`): el mismo dibujo en los dos lados. */
@@ -71,6 +89,17 @@ export function Icon({ name, size = 20 }) {
       {ICONS[name]}
     </svg>
   )
+}
+
+/* EL DIBUJO DE UNA PANTALLA, UNO SOLO PARA DONDE SE LA OFRECE Y PARA SU TÍTULO (2026-12-10).
+   Angel: «estaría bueno que el mismo ícono que tiene una sección en la navbar, por ejemplo el
+   kiosquito en Mercado, esté también a la izquierda del título». Para que sea EL MISMO y no uno
+   parecido, los dos lados piden el dibujo acá y por nombre: este menú (`home`, `market`,
+   `panel`), las puertas del Panel (`users`, `buttons`) y el encabezado (`PageHead`, que recibe
+   ese nombre en `icon`). El del Mercado vive en su archivo porque lo usa también la barra de
+   abajo del teléfono. */
+export function SectionIcon({ section, size = 20 }) {
+  return section === 'market' ? <MarketIcon size={size} /> : <Icon name={section} size={size} />
 }
 
 /* QUIÉN ES LA CUENTA: el círculo con las iniciales y, al lado, el nombre con el mail debajo.
@@ -126,7 +155,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
                     className={`sidebar-item${homeActive ? ' active' : ''}`}
                     aria-current={homeActive ? 'page' : undefined}
                     onClick={onHome}>
-              <Icon name="home" /><span>Inicio</span>
+              <SectionIcon section="home" /><span>Inicio</span>
             </button>
           </li>
           {/* EL MERCADO. Abierto a todos desde el 2026-12-02, con la etiqueta «Beta». Al admin, si
@@ -139,7 +168,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
                     aria-current={marketActive ? 'page' : undefined}
                     aria-label={marketLabel(marketEnabled, marketPending)}
                     disabled={!marketEnabled} onClick={onMarket}>
-              <MarketIcon /><span>Mercado</span>
+              <SectionIcon section="market" /><span>Mercado</span>
               {!marketEnabled ? <em className="sidebar-soon">Pronto</em>
                 : marketPending > 0 ? <em className="sidebar-soon sidebar-count">{marketPending}</em>
                   : <em className="sidebar-soon sidebar-beta">Beta</em>}
@@ -151,7 +180,7 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
                       className={`sidebar-item${panelActive ? ' active' : ''}${panelAlert ? ' has-alert' : ''}`}
                       aria-label={panelLabel} aria-current={panelActive ? 'page' : undefined}
                       onClick={onPanel}>
-                <Icon name="panel" /><span>Panel</span>
+                <SectionIcon section="panel" /><span>Panel</span>
               </button>
             </li>
           )}

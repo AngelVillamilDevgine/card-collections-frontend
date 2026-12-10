@@ -112,17 +112,22 @@ encabezado**, para que al pasar de una a otra nada salte de lugar:
 - **Una página entera** (el Mercado, el Panel) es `.full-page` > `TopBar` + `.page-scroll` >
   `.page-body`. Esa cáscara también vive en `styles.css`, no en la hoja de cada sección.
 - **El encabezado es `src/PageHead.jsx`**: el enlace para salir de una vista de adentro, el
-  título con su etiqueta (o, en el inicio, el selector de álbum en su lugar), los botones de
-  esa pantalla a la derecha y, en el Panel, la cinta de colores. No dibuja lo que no le pasan.
-  Los botones de encabezado son todos `.page-action` (y `primary` el lleno).
+  título con su dibujo y su etiqueta (o, en el inicio, el selector de álbum en su lugar), los
+  botones de esa pantalla a la derecha y, debajo, la cinta de colores, que va siempre. No
+  dibuja lo que no le pasan. Los botones de encabezado son todos `.page-action` (y `primary`
+  el lleno).
+- **El dibujo del título es el mismo con el que se ofrece esa pantalla** en el menú (o en su
+  puerta, en las dos pantallas de adentro del Panel): `icon` es un NOMBRE (`home`, `market`,
+  `panel`, `users`, `buttons`) y los dos lados se lo piden a `SectionIcon`, en `src/Sidebar.jsx`.
 
 ```jsx
 <PageHead backLabel="Volver al Mercado" onBack={back} backUse="market.back"
-          title="Publicar" titleRef={title} />
+          title="Publicar" icon="market" titleRef={title} />
 ```
 
-`test/styles.test.js` ata las dos cosas: una regla que le ponga su propio ancho a una de esas
-cajas, o una pantalla que arme su encabezado a mano, es un test en rojo.
+`test/styles.test.js` ata las tres cosas: una regla que le ponga su propio ancho a una de esas
+cajas, una pantalla que arme su encabezado a mano, o un título sin el dibujo de su pantalla, es
+un test en rojo.
 
 ## Correrlo
 

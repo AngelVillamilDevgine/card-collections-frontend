@@ -41,6 +41,10 @@ const PANEL_HASH = { numbers: '#panel', users: '#panel/users', buttons: '#panel/
 /* Las vistas del panel, con su título. Vive acá y no en `Dashboard.jsx` porque la cáscara que
    se ve mientras ese pedazo todavía viaja tiene que decir lo mismo; al panel le llega por prop. */
 const PANEL_TITLES = { numbers: 'Los números', users: 'Usuarios', buttons: 'Botones' }
+/* Y con su dibujo, el que va a la izquierda del título (`PageHead`): el del Panel en el menú
+   para los números, y el de su puerta para las dos pantallas de adentro. Por lo mismo que el
+   título: la cáscara de carga tiene que dibujar el mismo. */
+const PANEL_ICONS = { numbers: 'panel', users: 'users', buttons: 'buttons' }
 const VIEW_BY_HASH = Object.fromEntries(Object.entries(PANEL_HASH).map(([view, hash]) => [hash, view]))
 /* EL MERCADO SÍ VA POR PREFIJO, al revés que el panel: sus vistas de adentro
    (`#mercado/nueva`, `#mercado/p/12`) las maneja `Market.jsx`, que a cualquier cosa que no
@@ -2600,7 +2604,7 @@ export default function App() {
           <PageHead
             lead={albumSwitch}
             title={albumSwitch ? null : albumName}
-            titleAs="h2"
+            titleAs="h2" icon="home"
             actions={album ? (
               <>
                 {/* «AGREGAR POR NÚMERO» — lo pidió Angel. Es una entrada y no tiene que competir
@@ -3053,7 +3057,7 @@ export default function App() {
               <div className="page-scroll">
                 <div className="page-body stats">
                   <PageHead backLabel={panelView !== 'numbers' ? 'Volver a los números' : null} onBack={backToPanelNumbers}
-                            title={PANEL_TITLES[panelView]} holo />
+                            title={PANEL_TITLES[panelView]} icon={PANEL_ICONS[panelView]} />
                   <p className="nothing">Buscando…</p>
                 </div>
               </div>
@@ -3061,7 +3065,7 @@ export default function App() {
           }>
             <Dashboard onClose={closeDashboard} onSessionExpired={handleSessionExpired}
                           collections={dashboardCollections}
-                          view={panelView} title={PANEL_TITLES[panelView]}
+                          view={panelView} title={PANEL_TITLES[panelView]} icon={PANEL_ICONS[panelView]}
                           onOpenView={openPanelView} onBackToNumbers={backToPanelNumbers}
                           covered={isDialogOpen} topbarAccount={accountActions} topbarStart={menuButton} />
           </Suspense>

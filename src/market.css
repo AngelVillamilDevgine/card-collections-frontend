@@ -16,8 +16,11 @@
    nombres para lo que es sólo del Mercado. */
 
 /* En angosto «Crear publicación» no entra al lado del título: queda «Crear». El rótulo
-   entero lo sigue diciendo el aria-label. El corte sale de barrer anchos, no de medir uno. */
-@media (max-width: 399px) {
+   entero lo sigue diciendo el aria-label. El corte sale de barrer anchos, no de medir uno:
+   fueron 400 px hasta que el título ganó su dibujo (50 px más); con él, entero entra justo a
+   412 —sin un píxel de sobra, y la letra del teléfono no es la de esta máquina—, así que el
+   rótulo corto va hasta 480, donde sobran más de 60. */
+@media (max-width: 479px) {
   .market-create-rest { display: none; }
 }
 

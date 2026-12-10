@@ -646,13 +646,15 @@ export default function Market({
               · EL TÍTULO recibe el foco al cambiar de vista —es lo que anuncia el cambio a un
                 lector de pantalla—, y por eso existe también en una publicación, donde no se
                 ve (`titleHidden`): ahí el título a la vista es el de la publicación. El
-                cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre.
+                cartelito «Beta» (Angel, al lanzarlo) va pegado al nombre. A su izquierda, el
+                puesto con toldo: el mismo dibujo del Mercado en el menú (`icon`).
               · «CREAR PUBLICACIÓN» va a su derecha, en el feed. */}
         <PageHead
           backLabel={view !== 'feed' || sellerMode ? (sellerMode ? 'Todo el Mercado' : 'Volver al Mercado') : null}
           onBack={back} backUse="market.back"
           title={view === 'detail' ? 'Publicación' : view === 'form' ? 'Publicar' : 'Mercado'}
           titleHidden={view === 'detail'}
+          icon="market"
           tag={view === 'feed' ? 'Beta' : null}
           titleRef={title}
           actions={!guest && view === 'feed' ? (
