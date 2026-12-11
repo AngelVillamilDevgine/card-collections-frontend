@@ -72,6 +72,21 @@ test('las Cartas Especiales: trece huecos más encima de la corrida, las tres co
   /* Y CUENTAN (decisión de Angel, ese mismo día): Cromeros son 1936 + 13. */
   assert.notEqual(e.contabiliza, false)
   assert.notEqual(e.exporta, false)
+  /* CADA UNA LLEVA SU TÍTULO (2026-12-11, Angel: «ponele título a las especiales»): la banda
+     pasa a fichas, como las únicas de Leyenda. Es lo IMPRESO en la carta, leído en las fotos
+     de dragonball.center una por una. En las tres corregidas es lo único que las separa de
+     la carta de la corrida: sin título, nadie sabe cuál de las dos 109 es la 109E. Y si una
+     expansión trae detalle, lo trae para TODAS: una ficha ancha con sólo un número adentro
+     es peor que el cuadradito. */
+  assert.deepEqual(Object.keys(e.detalle).map(Number).sort((a, b) => a - b), numbersOf(e))
+  assert.deepEqual(numbersOf(e).map((n) => e.detalle[n].nombre), [
+    'No me detendrán', 'Egos enfrentados', 'Los deberes de Gohan',
+    'El nuevo Gohan', 'Picnic', 'Gato encerrado', 'Feliz cumple Gohan', 'Resaca',
+    /* «NO SEAS REVELDE», con V: así está impreso en la 511E. No se corrige. */
+    'El nuevo Kami Sama', 'El campeón mundial', 'No seas revelde', 'Regalo divino', 'Burla mundial',
+  ])
+  /* Sólo el título: la tirada no se sabe y la foto no se pidió. Nada inventado. */
+  for (const n of numbersOf(e)) assert.deepEqual(Object.keys(e.detalle[n]), ['nombre'], `la ${n}E`)
   /* El sufijo es lo que separa «504E» de la 504 común en el diálogo, el lector de
      pantalla y el texto exportado: sin él, dos cartas distintas se llaman igual. */
   assert.equal(e.sufijo, 'E')

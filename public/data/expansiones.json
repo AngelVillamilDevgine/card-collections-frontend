@@ -6,6 +6,7 @@
     "Cada carta tiene un numero unico: la coleccion es la numeracion corrida del 1 al 1936, sin repetidos ni huecos.",
     "La excepcion son las Cartas Especiales: trece cartas que repiten un numero de la corrida. Van como expansion aparte con sufijo E, igual que las F de Leyenda pero con la letra atras, que es como las nombra Angel, y CUENTAN: Cromeros son 1936 + 13. Diez son cartas DISTINTAS que repiten los numeros 504 a 513 de Expansion 4 (la 504 comun es CONSEJOS PATERNOS, la especial es EL NUEVO GOHAN): 504E a 513E, desde el 2026-10-29.",
     "Las otras tres son las CORREGIDAS de Expansion 1, desde el 2026-12-11: el mismo numero y el mismo dibujo, reimpresos con el titulo arreglado. La carta de la corrida es la primera impresion y la E es la corregida: 103 COOLER / 103E NO ME DETENDRAN (el dibujo es Freezer; tambien cambia el texto de abajo), 109 HERMANO VS HERMANO / 109E EGOS ENFRENTADOS (son Vegeta y Goku), 124 SON GOTEN / 124E LOS DEBERES DE GOHAN. Angel: hay una 109 especial, revisa todo el catalogo. Fuente: dragonball.center, coleccion 500, leida entera ese dia (1949 cartas sobre 1936 numeros): los unicos numeros con dos cartas son estos trece. La planilla original de Angel ya tenia la 124 con las especiales. Por eso esta expansion lleva numeros (una lista, ordenada) y no desde/hasta.",
+    "Cada especial lleva su TITULO en detalle (2026-12-11, Angel: ponele titulo a las especiales): la banda pasa a fichas con el titulo, como las Cartas unicas de Leyenda. Es lo IMPRESO en la carta, leido una por una en las fotos de dragonball.center, pasado a minusculas y con las tildes que la mayuscula no lleva (EL CAMPEON MUNDIAL es El campeon mundial, con tilde en la o). La 511E dice NO SEAS REVELDE, con V: asi esta impreso, no es un error de tipeo nuestro. En las tres corregidas el titulo es justo lo que las separa de la carta de la corrida. Sin tirada ni foto: no se sabe la una y no se pidio la otra.",
     "Los Manuales son los diez manuales del juego (v1.0 a v10.0), documentados en dragonball.center (seccion Extras de la coleccion). No son cartas: llevan contabiliza en false, asi que se marcan igual que todo pero no cuentan en el avance ni en los filtros, y exporta en false, asi que tampoco salen en el texto exportado. Son dos campos desde el 2026-12-09: hay cosas que no cuentan y SI se exportan (las unicas de Leyenda, las limitadas de Daima), porque son cartas que se cambian. El color es nuestro, elegido para la banda; la planilla original no los tenia (2026-10-29).",
     "El rotulo de cada manual es Manual 1 a Manual 10 -- Angel: esos titulos no me gusta, ponele manual 1, manual 2 (2026-10-29). Lo impreso en las tapas queda documentado aca y no en la app: REGLAS DE JUEGO (v1, roja), REGLAS DE JUEGO 2a Edicion (v2, azul) y REGLAS REVISADAS 3.0 a 10.0. La foto de la banda (cajas/manuales.jpg) es la tapa del v1.0; las nueve tapas conocidas estan en docs/manuales/ de la raiz y, achicadas, en public/manuales/ para la ficha de cada uno. La 6.0 no tiene foto en dragonball.center ni aparece en Google, por eso su detalle va vacio; si la tapa aparece, se agrega la imagen aca.",
     "Podes editar este archivo para corregir rangos o agregar sets sin recompilar la app."
@@ -160,7 +161,22 @@
       "corto": "CE",
       "sufijo": "E",
       "color": "#c27ba0",
-      "numeros": [103, 109, 124, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513]
+      "numeros": [103, 109, 124, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513],
+      "detalle": {
+        "103": { "nombre": "No me detendrán" },
+        "109": { "nombre": "Egos enfrentados" },
+        "124": { "nombre": "Los deberes de Gohan" },
+        "504": { "nombre": "El nuevo Gohan" },
+        "505": { "nombre": "Picnic" },
+        "506": { "nombre": "Gato encerrado" },
+        "507": { "nombre": "Feliz cumple Gohan" },
+        "508": { "nombre": "Resaca" },
+        "509": { "nombre": "El nuevo Kami Sama" },
+        "510": { "nombre": "El campeón mundial" },
+        "511": { "nombre": "No seas revelde" },
+        "512": { "nombre": "Regalo divino" },
+        "513": { "nombre": "Burla mundial" }
+      }
     },
     {
       "id": "manuales",
