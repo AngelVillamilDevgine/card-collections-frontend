@@ -27,7 +27,7 @@ for (const c of COLLECTIONS) {
 test('el panel divide por los huecos que CUENTAN, y sabe qué expansiones van aparte', () => {
   const panel = panelCollections(catalogs)
   assert.deepEqual(panel.map((c) => [c.id, c.name, c.total, c.uncountedIds]), [
-    ['cromeros', 'Cromeros', 1946, ['manuales']],
+    ['cromeros', 'Cromeros', 1949, ['manuales']],
     ['leyenda', 'Leyenda', 1225, ['ley-unicas']],
     ['serie-dorada', 'Serie Dorada', 232, []],
     ['daima', 'Daima', 207, ['dai-limitadas']],

@@ -23,8 +23,10 @@ const expansions = JSON.parse(
 ).expansiones
 
 /* Dos expansiones quedan FUERA de la corrida a propósito. Las «Cartas Especiales» son
-   diez cartas DISTINTAS que repiten los números 504 a 513 de Expansión 4 (la 504 común
-   es «CONSEJOS PATERNOS», la especial «EL NUEVO GOHAN») y se rotulan con el sufijo E —
+   trece cartas que repiten un número de la corrida: diez DISTINTAS sobre los números 504 a
+   513 de Expansión 4 (la 504 común es «CONSEJOS PATERNOS», la especial «EL NUEVO GOHAN») y,
+   desde el 2026-12-11, las tres «corregidas» de Expansión 1 (103, 109 y 124: el mismo
+   dibujo con el título arreglado). Se rotulan con el sufijo E —
    el mismo trato que `leyenda.test.js` le da a las F: un duplicado deliberado y
    documentado no puede volver ciego al test que existe para cazar duplicados por error.
    Y los «Manuales» directamente no son cartas: sus números (1 a 10) son nuestros, no
@@ -56,10 +58,20 @@ test('la corrida es exacta del 1 al 1936: sin duplicados y sin huecos', () => {
   assert.deepEqual(missing, [], 'no puede faltar ningún número del 1 al 1936')
 })
 
-test('las Cartas Especiales: diez huecos más, 504E a 513E, encima de la corrida', () => {
+test('las Cartas Especiales: trece huecos más encima de la corrida, las tres corregidas y de la 504E a la 513E', () => {
   const e = expansions.find((x) => x.id === SPECIALS_ID)
   assert.ok(e, 'la expansión de las especiales tiene que existir')
-  assert.deepEqual(numbersOf(e), [504, 505, 506, 507, 508, 509, 510, 511, 512, 513])
+  /* ES TODO LO QUE HAY. dragonball.center (colección 500, leída entera el 2026-12-11) lista
+     1949 cartas sobre 1936 números, y los trece números con dos cartas son éstos: las tres
+     «corregidas» de Expansión 1 y las diez especiales de Expansión 4. Una decimocuarta pide
+     una fuente. Va como lista ORDENADA: el primero y el último son lo que dice la banda. */
+  assert.deepEqual(numbersOf(e), [103, 109, 124, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513])
+  /* Con `numeros`, un desde/hasta al lado sería un segundo dato que lo puede contradecir. */
+  assert.equal(e.desde, undefined)
+  assert.equal(e.hasta, undefined)
+  /* Y CUENTAN (decisión de Angel, ese mismo día): Cromeros son 1936 + 13. */
+  assert.notEqual(e.contabiliza, false)
+  assert.notEqual(e.exporta, false)
   /* El sufijo es lo que separa «504E» de la 504 común en el diálogo, el lector de
      pantalla y el texto exportado: sin él, dos cartas distintas se llaman igual. */
   assert.equal(e.sufijo, 'E')

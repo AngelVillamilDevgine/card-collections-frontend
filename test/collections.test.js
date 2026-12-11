@@ -12,7 +12,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {
-  parseNumberList, bulkTargets, bulkPlan, expansionRangeText,
+  parseNumberList, bulkTargets, bulkPlan, expansionRangeText, bandRangeText, numberRuns,
   COLLECTIONS, DEFAULT_COLLECTION, readCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, albumNames, cardLabel, cardDetail, listLabel, albumPercent,
   withVariants, variantsFor, slotKey, slotsOf, missingVariantsOf, albumTally, closestToComplete, drawableVariants, pointsToASlot, numbersOf,
   slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, expansionForNumber, plainNumberRun, finishGuide, holeOwned,
@@ -481,7 +481,7 @@ test('el doble prefijo, contra los CATÁLOGOS DE VERDAD y no contra un fixture',
   }
   for (const col of Object.values(cats)) for (const exp of col.expansiones) {
     if (!exp.prefijo && !exp.sufijo) continue
-    const n = exp.desde
+    const n = exp.cardNumbers[0]
     const label = slotName(`${exp.id}:${n}`, cats, false)
     assert.ok(!label.startsWith(`${exp.corto} `),
       `${exp.id}: «${label}» apila el corto sobre el prefijo o el sufijo`)
@@ -597,9 +597,10 @@ test('cardLabel: LOS 29 HUECOS QUE REPITEN NÚMERO quedan distinguidos', () => {
   assert.equal(cardLabel(byId('ley-inicial'), 1), '1')
 })
 
-test('cardLabel: Y LOS 20 DE CROMEROS, entre especiales y manuales', () => {
+test('cardLabel: Y LOS 23 DE CROMEROS, entre especiales y manuales', () => {
   /* Desde el 2026-10-29 Cromeros tiene sus propios números repetidos: `especiales`
-     repite 504 a 513 sobre el tramo de Expansión 4, y `manuales` numera sus diez del 1
+     repite 504 a 513 sobre el tramo de Expansión 4 (y, desde el 2026-12-11, la 103, la 109
+     y la 124 de Expansión 1: las tres corregidas), y `manuales` numera sus diez del 1
      al 10, que también son cartas de Expansión 1 — ahí el número es nuestro, no impreso,
      y lo que separa es el rótulo entero («Manual 1» contra «1»). Mismo seguro que el
      de arriba: el día que alguien saque el `sufijo` o el `prefijo`, esto se pone rojo. */
@@ -612,13 +613,15 @@ test('cardLabel: Y LOS 20 DE CROMEROS, entre especiales y manuales', () => {
     if (a.id >= b.id) continue
     for (const n of a.cardNumbers) if (b.cardNumbers.includes(n)) collisions.push([a, b, n])
   }
-  assert.equal(collisions.length, 20, 'diez de las especiales y diez de los manuales')
+  assert.equal(collisions.length, 23, 'trece de las especiales y diez de los manuales')
   for (const [a, b, n] of collisions)
     assert.notEqual(cardLabel(a, n), cardLabel(b, n),
       `${a.id} y ${b.id} llaman igual a la ${n}: hablado no hay banda que los separe`)
 
   assert.equal(cardLabel(byId('especiales'), 504), '504E')
   assert.equal(cardLabel(byId('exp-4'), 504), '504')
+  assert.equal(cardLabel(byId('especiales'), 109), '109E')
+  assert.equal(cardLabel(byId('exp-1'), 109), '109')
   assert.equal(cardLabel(byId('manuales'), 1), 'Manual 1')
   assert.equal(cardLabel(byId('exp-1'), 1), '1')
 })
@@ -731,14 +734,16 @@ test('albumTally: lo que no contabiliza no entra ni al total ni a lo tenido', ()
   assert.deepEqual(albumTally(catalog, { 'a:1': 1, 'man:1': 1 }), { total: 2, owned: 1 })
 })
 
-test('albumTally contra el catálogo DE VERDAD: Cromeros sigue siendo «de 1946»', () => {
+test('albumTally contra el catálogo DE VERDAD: Cromeros es «de 1949»', () => {
   /* El seguro de que el número grande no cambió el día que entraron los Manuales: el
-     catálogo tiene 1956 huecos dibujables y el avance cuenta 1946. Si esto se pone rojo,
-     o se tocó la corrida o alguien le sacó el `contabiliza` a los manuales. */
+     catálogo tiene 1959 huecos dibujables y el avance cuenta 1949 (la corrida del 1 al 1936
+     y las trece Especiales; fueron 1946 hasta el 2026-12-11, cuando entraron las tres
+     corregidas). Si esto se pone rojo, o se tocó la corrida o alguien le sacó el
+     `contabiliza` a los manuales. */
   const raw = JSON.parse(fs.readFileSync(new URL('../public/data/expansiones.json', import.meta.url), 'utf8'))
   const exps = raw.expansiones.map((e) => withVariants(e, raw))
-  assert.equal(exps.reduce((a, e) => a + e.cardNumbers.length, 0), 1956, 'los huecos dibujables')
-  assert.equal(albumTally(exps, {}).total, 1946, 'las cartas que contabilizan')
+  assert.equal(exps.reduce((a, e) => a + e.cardNumbers.length, 0), 1959, 'los huecos dibujables')
+  assert.equal(albumTally(exps, {}).total, 1949, 'las cartas que contabilizan')
 })
 
 test('closestToComplete: estar a uno de completar los Manuales no es noticia', () => {
@@ -808,6 +813,9 @@ test('expansionForNumber y plainNumberRun contra el catálogo DE VERDAD de Crome
   assert.equal(expansionForNumber(exps, 1).id, 'exp-1', 'la 1 es la carta, no el Manual 1')
   assert.equal(expansionForNumber(exps, 504).id, 'exp-4', 'la 504 pelada es la común, no la 504E')
   assert.equal(expansionForNumber(exps, 504, 'e').id, 'especiales', 'con la letra, la especial')
+  assert.equal(expansionForNumber(exps, 109).id, 'exp-1', 'la 109 pelada es la de la corrida, no la corregida')
+  assert.equal(expansionForNumber(exps, 109, 'E').id, 'especiales', 'con la letra, la corregida')
+  assert.equal(expansionForNumber(exps, 110, 'e'), null, 'la 110E no existe: las Especiales van salteadas')
   assert.equal(expansionForNumber(exps, 1936).id, 'bf-2', 'la última de la corrida')
   assert.equal(expansionForNumber(exps, 1937), null, 'después de la corrida no hay nada')
   assert.equal(expansionForNumber(exps, 0), null)
@@ -949,14 +957,15 @@ test('bulkTargets: los errores del tramo dicen qué hacer', () => {
   assert.match(err('-3', '5'), /sólo números/)
 })
 
-test('bulkTargets: todo el álbum son las 1946 que cuentan, sin los Manuales', () => {
+test('bulkTargets: todo el álbum son las 1949 que cuentan, sin los Manuales', () => {
   const r = bulkTargets(cromeros, { scope: 'all' })
-  assert.equal(r.targets.length, 1946)
+  assert.equal(r.targets.length, 1949)
+  assert.ok(r.targets.some((x) => x.cardKey === 'especiales:109'), 'las corregidas también')
   assert.ok(!r.targets.some((x) => x.exp.id === 'manuales'))
   assert.ok(r.targets.some((x) => x.cardKey === 'especiales:504'), 'las Especiales sí')
   // Menos algunas: por número pelado y por letra.
   const menos = bulkTargets(cromeros, { scope: 'all', except: '5, 504e, 100-102' })
-  assert.equal(menos.targets.length, 1946 - 5)
+  assert.equal(menos.targets.length, 1949 - 5)
   const keys = new Set(menos.targets.map((x) => x.cardKey))
   assert.ok(!keys.has('exp-1:5') && !keys.has('especiales:504') && keys.has('exp-4:504'), 'la 504 pelada y la 504E son cartas distintas')
   assert.match(bulkTargets(cromeros, { scope: 'all', except: '2000' }).error, /no existe/)
@@ -1021,7 +1030,7 @@ test('bulkPlan en Cromeros no cambia: no hay variantes, así que nada se salta',
   const targets = bulkTargets(cromeros, { scope: 'all' }).targets
   const plan = bulkPlan(targets, {})
   assert.equal(plan.skipped.length, 0)
-  assert.equal(plan.toMark.length, 1946)
+  assert.equal(plan.toMark.length, 1949)
 })
 
 test('bulkTargets en Leyenda: el álbum entero son los 1225 huecos que cuentan, y el tramo usa sólo números pelados', () => {
@@ -1055,6 +1064,54 @@ test('Serie Dorada: no hay tramo porque 1–116 se repite, pero sí una expansi�
 test('expansionRangeText: usa el mismo rótulo que el resto', () => {
   const by = (id) => cromeros.find((e) => e.id === id)
   assert.equal(expansionRangeText(by('exp-1')), '1–129')
-  assert.equal(expansionRangeText(by('especiales')), '504E–513E')
+  /* Las Especiales van salteadas: se dicen sus tramos, no «103E–513E». */
+  assert.equal(expansionRangeText(by('especiales')), '103E, 109E, 124E, 504E–513E')
   assert.equal(expansionRangeText(by('manuales')), 'Manual 1–Manual 10')
+  assert.equal(expansionRangeText({ id: 'x', desde: 7, hasta: 7, prefijo: 'F' }), 'F7', 'una sola carta no es un rango')
+  assert.equal(expansionRangeText({ id: 'x', numeros: [] }), '')
+})
+
+/* UNA EXPANSIÓN PUEDE SER UNA LISTA DE NÚMEROS SUELTOS (2026-12-11): las Cartas Especiales de
+   Cromeros son la 103, la 109, la 124 y de la 504 a la 513. Todo lo que decía «de tal a tal»
+   tiene que decir otra cosa para ella, y seguir diciendo lo mismo para las que son una corrida. */
+test('numberRuns y bandRangeText: una expansión salteada no se dice como una corrida', () => {
+  assert.deepEqual(numberRuns([1, 2, 3]), [[1, 3]])
+  assert.deepEqual(numberRuns([103, 109, 124, 504, 505, 506]), [[103, 103], [109, 109], [124, 124], [504, 506]])
+  assert.deepEqual(numberRuns([5]), [[5, 5]])
+  assert.deepEqual(numberRuns([]), [])
+  const by = (id) => cromeros.find((e) => e.id === id)
+  /* La banda va sin prefijo ni sufijo. La salteada, con puntos suspensivos y no con raya. */
+  assert.equal(bandRangeText(by('especiales')), '103 … 513')
+  assert.equal(bandRangeText(by('exp-1')), '1–129')
+  assert.equal(bandRangeText(by('manuales')), '1–10')
+  assert.equal(bandRangeText({ id: 'x', numeros: [] }), '')
+  /* TODAS las que son una corrida dicen lo que decía la banda cuando leía desde–hasta. */
+  let runs = 0
+  for (const c of COLLECTIONS) {
+    const raw = JSON.parse(fs.readFileSync(new URL('../public/' + c.file, import.meta.url), 'utf8'))
+    for (const exp of raw.expansiones) {
+      if (exp.numeros) continue
+      runs++
+      assert.equal(bandRangeText(withVariants(exp, raw)), `${exp.desde}–${exp.hasta}`, exp.id)
+    }
+  }
+  assert.ok(runs > 30, 'se miraron las bandas de los cuatro catálogos')
+  /* Y la banda lo pide de ahí: con `desde`/`hasta` a mano, las Especiales dirían «undefined». */
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  assert.match(app, /<span className="range">\{bandRangeText\(exp\)\}<\/span>/)
+  for (const file of fs.readdirSync(new URL('../src/', import.meta.url)).filter((f) => /\.jsx?$/.test(f) && f !== 'collections.js'))
+    assert.doesNotMatch(fs.readFileSync(new URL('../src/' + file, import.meta.url), 'utf8'), /\bexp\.(desde|hasta)\b/, file + ' lee desde/hasta a mano')
+})
+
+test('bulkTargets con las Especiales: las trece, y el error de una que no es dice cuáles son', () => {
+  const all = bulkTargets(cromeros, { scope: 'expansion', expansionId: 'especiales' })
+  assert.deepEqual(all.targets.map((t) => t.cardKey), [103, 109, 124, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513].map((n) => 'especiales:' + n))
+  const less = bulkTargets(cromeros, { scope: 'expansion', expansionId: 'especiales', except: '109, 504e' })
+  assert.equal(less.targets.length, 11)
+  assert.ok(!less.targets.some((t) => t.cardKey === 'especiales:109'))
+  /* La 110 cae ENTRE la primera y la última, pero no es de las Especiales. */
+  const wrong = bulkTargets(cromeros, { scope: 'expansion', expansionId: 'especiales', except: '110' })
+  assert.match(wrong.error, /La 110E no es de Cartas Especiales: sus cartas son 103E, 109E, 124E, 504E–513E\./)
+  /* Una corrida lo sigue diciendo como siempre. */
+  assert.match(bulkTargets(cromeros, { scope: 'expansion', expansionId: 'exp-1', except: '500' }).error, /esa expansión va de la 1 a la 129\./)
 })

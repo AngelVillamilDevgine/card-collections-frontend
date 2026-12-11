@@ -245,8 +245,9 @@ export function missingVariantsOf(exp, n, quantities, drawable) {
  *
  * Y desde el 2026-10-29 Cromeros tiene lo mismo: las «Cartas Especiales» repiten los
  * números 504 a 513 de Expansión 4 y van con `sufijo` — `504E` contra `504`, con la
- * letra ATRÁS porque así las nombra Angel. Prefijo o sufijo es dato del catálogo;
- * acá sólo se pegan. */
+ * letra ATRÁS porque así las nombra Angel. Desde el 2026-12-11 son trece: se suman las
+ * tres «corregidas» de Expansión 1 (103E, 109E y 124E). Prefijo o sufijo es dato del
+ * catálogo; acá sólo se pegan. */
 export const cardLabel = (exp, n) => `${exp?.prefijo ?? ''}${n}${exp?.sufijo ?? ''}`
 
 /* AGREGAR POR NÚMERO: a qué expansión pertenece un número TIPEADO, sin más contexto que
@@ -304,14 +305,40 @@ export function parseNumberList(text) {
   return { items }
 }
 
-/* «1–129», «504E–513E», «Manual 1–Manual 10»: de qué carta a qué carta va una expansión, con
-   el mismo rótulo que usa todo lo demás. */
+/* LOS TRAMOS de una lista de números: [103, 109, 124, 504, …, 513] son [[103, 103], [109, 109],
+   [124, 124], [504, 513]]. Una corrida de verdad es UN tramo. */
+export function numberRuns(numbers) {
+  const runs = []
+  for (const n of numbers) {
+    const last = runs.at(-1)
+    if (last && n === last[1] + 1) last[1] = n
+    else runs.push([n, n])
+  }
+  return runs
+}
+
+/* «1–129», «Manual 1–Manual 10»: de qué carta a qué carta va una expansión, con el mismo
+   rótulo que usa todo lo demás.
+   UNA EXPANSIÓN SALTEADA DICE SUS TRAMOS. Las Cartas Especiales son, desde el 2026-12-11, la
+   103, la 109, la 124 y de la 504 a la 513: «103E, 109E, 124E, 504E–513E». «103E–513E»
+   prometería cuatrocientas cartas donde hay trece. */
 export function expansionRangeText(exp) {
   const numbers = exp.cardNumbers ?? numbersOf(exp)
+  return numberRuns(numbers)
+    .map(([from, to]) => (from === to ? cardLabel(exp, from) : `${cardLabel(exp, from)}–${cardLabel(exp, to)}`))
+    .join(', ')
+}
+
+/* EL RANGO QUE MUESTRA LA BANDA, sin prefijo ni sufijo: ahí el contexto es el nombre de la
+   expansión, que está al lado, y con prefijo no entra (está medido, ver la banda en App.jsx).
+   Una corrida es «504–513», como siempre. Una expansión SALTEADA es «103 … 513»: de dónde a
+   dónde va, y que no es todo lo del medio. La lista entera («103, 109, 124, 504–513») no
+   entra en la banda de un teléfono; cuántas son lo dice la cuenta de al lado, y cuáles, las
+   cartas. */
+export function bandRangeText(exp) {
+  const numbers = exp.cardNumbers ?? numbersOf(exp)
   if (!numbers.length) return ''
-  const first = cardLabel(exp, numbers[0])
-  const last = cardLabel(exp, numbers.at(-1))
-  return first === last ? first : `${first}–${last}`
+  return `${numbers[0]}${numberRuns(numbers).length > 1 ? ' … ' : '–'}${numbers.at(-1)}`
 }
 
 /* QUÉ CARTAS ALCANZA UNA CARGA MASIVA. `spec` es lo que eligió la persona:
@@ -385,7 +412,9 @@ export function bulkTargets(catalog, spec) {
         const label = exp ? cardLabel(exp, n) : `${n}${(item.suffix ?? '').toUpperCase()}`
         if (!exp || !numbersIn(exp).includes(n)) {
           return fail(singleExp
-            ? `La ${label} no es de ${exp.nombre}: esa expansión va de la ${cardLabel(exp, numbersIn(exp)[0])} a la ${cardLabel(exp, numbersIn(exp).at(-1))}.`
+            ? `La ${label} no es de ${exp.nombre}: ${numberRuns(numbersIn(exp)).length > 1
+              ? `sus cartas son ${expansionRangeText(exp)}`
+              : `esa expansión va de la ${cardLabel(exp, numbersIn(exp)[0])} a la ${cardLabel(exp, numbersIn(exp).at(-1))}`}.`
             : `La carta ${label} no existe.`)
         }
         const key = keyOf(exp, n)
@@ -572,7 +601,7 @@ export function drawableVariants(expansions, quantities) {
 /* ¿ESTA EXPANSIÓN CUENTA EN EL AVANCE? Los Manuales de Cromeros declaran
    `"contabiliza": false`: se dibujan y se marcan igual que todo —ésa fue la consigna de
    Angel, «visualmente igual»— pero no son cartas, así que quedan fuera de TODA cuenta
-   global: el «N de 1946» del encabezado y las píldoras del selector (`albumTally`), los
+   global: el «N de 1949» del encabezado y las píldoras del selector (`albumTally`), los
    contadores y las vistas de los filtros que no son «Todas», el festejo de completar
    (`completionBy`), el «te falta N» (`closestToComplete`) y «todo el álbum» de la carga
    masiva. La banda propia sigue diciendo su «3 de 10», que es lo visualmente igual.
@@ -701,7 +730,7 @@ export function completionBy(cardKey, before, after, album) {
   if (!slot) return null
   /* Un manual no completa nada ni frena nada: completar los Manuales no festeja —el
      diálogo diría «las 10 cartas» de algo que no son cartas— y, al revés, el álbum está
-     completo cuando están las 1946 CARTAS, tengas los manuales o no. */
+     completo cuando están las 1949 CARTAS, tengas los manuales o no. */
   if (!countsInTally(slot.exp)) return null
   const owns = (exp, n, quantities, drawable) =>
     slotsOf(exp, n, drawable[exp.id], quantities).some((s) => (quantities[s.cardKey] ?? 0) > 0)
@@ -794,7 +823,9 @@ export function orphanName(cardKey, catalogs) {
 
 /* Los números de una expansión: un rango, o una lista de números sueltos.
  *
- * LA LISTA HACE FALTA AUNQUE HOY NINGUNA EXPANSIÓN LA USE, y la razón es un agujero que
+ * LA LISTA LA USAN LAS CARTAS ESPECIALES DE CROMEROS desde el 2026-12-11 (103, 109, 124 y de
+ * la 504 a la 513), y va ORDENADA de menor a mayor: el primero y el último son lo que dice la
+ * banda. Hizo falta antes de que nadie la usara, y la razón es un agujero que
  * estuvo abierto: los dos archivos de test traían su propia copia de esta función y ESÍA
  * copia sí leía `numeros`, mientras que la app sólo leía `desde`/`hasta`. O sea que un
  * catálogo con un set de números sueltos —que es exactamente la forma que pide, por

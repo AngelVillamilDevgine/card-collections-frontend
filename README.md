@@ -179,7 +179,7 @@ caliente: se pueden corregir sin recompilar.
 
 | | | |
 |---|---|---|
-| `expansiones.json` | Cromeros | 1946 cartas en 18 expansiones, más 10 manuales que se marcan pero no cuentan |
+| `expansiones.json` | Cromeros | 1949 cartas en 18 expansiones (la corrida del 1 al 1936 y trece Cartas Especiales, con la letra E), más 10 manuales que se marcan pero no cuentan |
 | `leyenda.json` | Leyenda | 1225 cartas en 9 expansiones (383 tienen variantes), más las 18 Cartas únicas, que se marcan pero no cuentan |
 | `serie-dorada.json` | Serie Dorada | 232 cartas en 2 expansiones |
 | `daima.json` | Daima | 207 cartas en 4 expansiones (las 100 base tienen variantes), más 9 limitadas que se marcan pero no cuentan |

@@ -64,7 +64,7 @@ import { pathFor, syncPath, settleUrl, routeHash, hrefFor, atLogin, openLogin, u
 import { whatIsStale, staleText } from './health'
 import { ErrorBoundary } from './ErrorBoundary'
 import { whatsappTo, suggestionText } from './contact'
-import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, panelCollections, expansionForNumber, plainNumberRun } from './collections'
+import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, panelCollections, expansionForNumber, plainNumberRun, bandRangeText } from './collections'
 import ConnectionTrouble, { AUTO_RETRY_SECONDS } from './ConnectionTrouble'
 import {
   saveBatch,
@@ -1967,7 +1967,7 @@ export default function App() {
     [catalog, quantities])
 
   /* El rango que acepta «Agregar por número» (1 a 1936 en Cromeros) y el ejemplo de cómo
-     se escribe una especial («504E»), los dos sacados del catálogo y no escritos a mano —
+     se escribe una especial («103E»), los dos sacados del catálogo y no escritos a mano —
      perseguir al catálogo con números fijos es el error documentado del 1936. */
   const numberRun = useMemo(() => (catalog ? plainNumberRun(catalog) : null), [catalog])
   const suffixExample = useMemo(() => {
@@ -2884,8 +2884,10 @@ export default function App() {
                     es el nombre de la expansión, que está a diez píxeles. Y medido a 320,
                     360 y 412 px, «Leyenda 1–Leyenda 9» lleva la banda de 35 a 54 px en los
                     tres, y a 320 se corta. El CLAUDE.md ya avisaba que ahí estaba al
-                    límite: hacen falta 311 px de texto en 292 de ancho útil. */}
-                <span className="range">{exp.desde}–{exp.hasta}</span>
+                    límite: hacen falta 311 px de texto en 292 de ancho útil.
+                    Sale de `bandRangeText` y no de `desde`/`hasta`: una expansión puede ser
+                    una lista de números sueltos (las Cartas Especiales: «103 … 513»). */}
+                <span className="range">{bandRangeText(exp)}</span>
                 {/* EL AVANCE DE LA FICHA ES UNA BARRA, y reemplazó a una dona con el porcentaje adentro.
                     La fila de abajo juntaba tres cosas rígidas —un círculo de 34 px, un texto que no
                     se parte y los espacios— y por debajo de unos 290 px no entraban: se salía de la
