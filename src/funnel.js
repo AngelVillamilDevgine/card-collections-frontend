@@ -14,7 +14,7 @@
      llegaron: los del botón siguen el embudo y los otros van aparte, SIN porcentaje — no son
      un paso de este embudo.
 
-   Y entre las dos faltaba «Empezaron a escribir», que es donde ese paso se pierde de verdad:
+   Y entre las dos faltaba «Escribieron en el formulario de registro», que es donde ese paso se pierde de verdad:
    medido, la mitad de los que tocan el botón no tipea nada, y el que empieza, termina.
 
    CADA DATO NUEVO TIENE SU «DESDE»: un período que empieza antes de que se midiera llega con
@@ -52,7 +52,7 @@ export function funnelStations(p, formatDay = (day) => day) {
   }
 
   const typed = people != null && p.typedPeople != null ? p.typedPeople : null
-  if (typed != null) stations.push({ n: typed, label: 'Empezaron a escribir', conv: pct(typed, people) })
+  if (typed != null) stations.push({ n: typed, label: 'Escribieron en el formulario de registro', conv: pct(typed, people) })
 
   const split = p.signupsByButton != null
   const others = split ? p.signupsOther ?? 0 : 0

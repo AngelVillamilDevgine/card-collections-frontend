@@ -42,12 +42,12 @@ test('el click a anotarse se calcula sobre los que VIERON la landing, y lo dice'
   assert.equal(same['Clicks a anotarse'].note, undefined)
 })
 
-test('«Empezaron a escribir» va entre los clicks y los registros, sobre los que clickearon', () => {
+test('«Escribieron en el formulario de registro» va entre los clicks y los registros, sobre los que clickearon', () => {
   const s = funnelStations({ ...OLD, visitorsGuest: 74, typedPeople: 17, typedSince: '2026-11-14', signupsByButton: null, pathsSince: null }, day)
-  assert.deepEqual(labels(s), ['Visitantes únicos de la landing', 'Visitantes únicos nuevos', 'Clicks a anotarse', 'Empezaron a escribir', 'Registros', 'Cargaron más de 20 cartas'])
+  assert.deepEqual(labels(s), ['Visitantes únicos de la landing', 'Visitantes únicos nuevos', 'Clicks a anotarse', 'Escribieron en el formulario de registro', 'Registros', 'Cargaron más de 20 cartas'])
   const b = byLabel(s)
-  assert.equal(b['Empezaron a escribir'].n, 17)
-  assert.equal(b['Empezaron a escribir'].conv, 46)
+  assert.equal(b['Escribieron en el formulario de registro'].n, 17)
+  assert.equal(b['Escribieron en el formulario de registro'].conv, 46)
 })
 
 test('mientras los registros no se puedan partir por camino, van SIN porcentaje y dicen por qué', () => {
@@ -65,7 +65,7 @@ test('mientras los registros no se puedan partir por camino, van SIN porcentaje 
 test('con el camino anotado, los registros del botón siguen el embudo y los otros van aparte', () => {
   const p = { ...OLD, visitorsGuest: 74, typedPeople: 17, signupsByButton: 16, signupsOther: 7, signupsMarket: 4, pathsSince: '2026-12-01' }
   const s = funnelStations(p, day)
-  assert.deepEqual(labels(s), ['Visitantes únicos de la landing', 'Visitantes únicos nuevos', 'Clicks a anotarse', 'Empezaron a escribir',
+  assert.deepEqual(labels(s), ['Visitantes únicos de la landing', 'Visitantes únicos nuevos', 'Clicks a anotarse', 'Escribieron en el formulario de registro',
     'Registros por el botón', 'Registros por otro camino', 'Cargaron más de 20 cartas'])
   const b = byLabel(s)
   assert.equal(b['Registros por el botón'].n, 16)
