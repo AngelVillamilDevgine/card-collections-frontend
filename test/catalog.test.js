@@ -25,8 +25,9 @@ const expansions = JSON.parse(
 /* Dos expansiones quedan FUERA de la corrida a propósito. Las «Cartas Especiales» son
    trece cartas que repiten un número de la corrida: diez DISTINTAS sobre los números 504 a
    513 de Expansión 4 (la 504 común es «CONSEJOS PATERNOS», la especial «EL NUEVO GOHAN») y,
-   desde el 2026-12-11, las tres «corregidas» de Expansión 1 (103, 109 y 124: el mismo
-   dibujo con el título arreglado). Se rotulan con el sufijo E —
+   desde el 2026-12-11, tres de Expansión 1 que salieron con el TÍTULO EQUIVOCADO (103, 109
+   y 124: la de la corrida es la reimpresión, con el mismo dibujo y el título arreglado). Se
+   rotulan con el sufijo E —
    el mismo trato que `leyenda.test.js` le da a las F: un duplicado deliberado y
    documentado no puede volver ciego al test que existe para cazar duplicados por error.
    Y los «Manuales» directamente no son cartas: sus números (1 a 10) son nuestros, no
@@ -58,12 +59,12 @@ test('la corrida es exacta del 1 al 1936: sin duplicados y sin huecos', () => {
   assert.deepEqual(missing, [], 'no puede faltar ningún número del 1 al 1936')
 })
 
-test('las Cartas Especiales: trece huecos más encima de la corrida, las tres corregidas y de la 504E a la 513E', () => {
+test('las Cartas Especiales: trece huecos más encima de la corrida, las tres del título equivocado y de la 504E a la 513E', () => {
   const e = expansions.find((x) => x.id === SPECIALS_ID)
   assert.ok(e, 'la expansión de las especiales tiene que existir')
   /* ES TODO LO QUE HAY. dragonball.center (colección 500, leída entera el 2026-12-11) lista
-     1949 cartas sobre 1936 números, y los trece números con dos cartas son éstos: las tres
-     «corregidas» de Expansión 1 y las diez especiales de Expansión 4. Una decimocuarta pide
+     1949 cartas sobre 1936 números, y los trece números con dos cartas son éstos: los tres
+     de Expansión 1 que se reimprimieron con el título arreglado y las diez especiales de Expansión 4. Una decimocuarta pide
      una fuente. Va como lista ORDENADA: el primero y el último son lo que dice la banda. */
   assert.deepEqual(numbersOf(e), [103, 109, 124, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513])
   /* Con `numeros`, un desde/hasta al lado sería un segundo dato que lo puede contradecir. */
@@ -74,13 +75,19 @@ test('las Cartas Especiales: trece huecos más encima de la corrida, las tres co
   assert.notEqual(e.exporta, false)
   /* CADA UNA LLEVA SU TÍTULO (2026-12-11, Angel: «ponele título a las especiales»): la banda
      pasa a fichas, como las únicas de Leyenda. Es lo IMPRESO en la carta, leído en las fotos
-     de dragonball.center una por una. En las tres corregidas es lo único que las separa de
+     de dragonball.center una por una. En las tres de Expansión 1 es lo único que las separa de
      la carta de la corrida: sin título, nadie sabe cuál de las dos 109 es la 109E. Y si una
      expansión trae detalle, lo trae para TODAS: una ficha ancha con sólo un número adentro
      es peor que el cuadradito. */
   assert.deepEqual(Object.keys(e.detalle).map(Number).sort((a, b) => a - b), numbersOf(e))
   assert.deepEqual(numbersOf(e).map((n) => e.detalle[n].nombre), [
-    'No me detendrán', 'Egos enfrentados', 'Los deberes de Gohan',
+    /* LA «E» ES LA DEL TÍTULO EQUIVOCADO (Angel, 2026-12-14: «pusiste los títulos de las que
+       están bien de la 103, 109 y 124, eran los otros títulos»). La 103E dice COOLER y el
+       dibujo es Freezer; la 109E, HERMANO VS HERMANO, y son Vegeta y Goku; la 124E, SON GOTEN,
+       y es Gohan. Los títulos arreglados («No me detendrán», «Egos enfrentados», «Los deberes
+       de Gohan») son de la carta de la CORRIDA, que en la app no lleva título: acá no pueden
+       volver. Del 2026-12-11 al 14 estuvieron acá, por una decisión de Claude. */
+    'Cooler', 'Hermano vs hermano', 'Son Goten',
     'El nuevo Gohan', 'Picnic', 'Gato encerrado', 'Feliz cumple Gohan', 'Resaca',
     /* «NO SEAS REVELDE», con V: así está impreso en la 511E. No se corrige. */
     'El nuevo Kami Sama', 'El campeón mundial', 'No seas revelde', 'Regalo divino', 'Burla mundial',

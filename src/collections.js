@@ -246,8 +246,8 @@ export function missingVariantsOf(exp, n, quantities, drawable) {
  * Y desde el 2026-10-29 Cromeros tiene lo mismo: las «Cartas Especiales» repiten los
  * números 504 a 513 de Expansión 4 y van con `sufijo` — `504E` contra `504`, con la
  * letra ATRÁS porque así las nombra Angel. Desde el 2026-12-11 son trece: se suman las
- * tres «corregidas» de Expansión 1 (103E, 109E y 124E). Prefijo o sufijo es dato del
- * catálogo; acá sólo se pegan. */
+ * tres de Expansión 1 que salieron con el título equivocado (103E, 109E y 124E). Prefijo
+ * o sufijo es dato del catálogo; acá sólo se pegan. */
 export const cardLabel = (exp, n) => `${exp?.prefijo ?? ''}${n}${exp?.sufijo ?? ''}`
 
 /* AGREGAR POR NÚMERO: a qué expansión pertenece un número TIPEADO, sin más contexto que

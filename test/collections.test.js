@@ -600,7 +600,7 @@ test('cardLabel: LOS 29 HUECOS QUE REPITEN NÚMERO quedan distinguidos', () => {
 test('cardLabel: Y LOS 23 DE CROMEROS, entre especiales y manuales', () => {
   /* Desde el 2026-10-29 Cromeros tiene sus propios números repetidos: `especiales`
      repite 504 a 513 sobre el tramo de Expansión 4 (y, desde el 2026-12-11, la 103, la 109
-     y la 124 de Expansión 1: las tres corregidas), y `manuales` numera sus diez del 1
+     y la 124 de Expansión 1: las tres del título equivocado), y `manuales` numera sus diez del 1
      al 10, que también son cartas de Expansión 1 — ahí el número es nuestro, no impreso,
      y lo que separa es el rótulo entero («Manual 1» contra «1»). Mismo seguro que el
      de arriba: el día que alguien saque el `sufijo` o el `prefijo`, esto se pone rojo. */
@@ -738,7 +738,7 @@ test('albumTally contra el catálogo DE VERDAD: Cromeros es «de 1949»', () => 
   /* El seguro de que el número grande no cambió el día que entraron los Manuales: el
      catálogo tiene 1959 huecos dibujables y el avance cuenta 1949 (la corrida del 1 al 1936
      y las trece Especiales; fueron 1946 hasta el 2026-12-11, cuando entraron las tres
-     corregidas). Si esto se pone rojo, o se tocó la corrida o alguien le sacó el
+     de Expansión 1). Si esto se pone rojo, o se tocó la corrida o alguien le sacó el
      `contabiliza` a los manuales. */
   const raw = JSON.parse(fs.readFileSync(new URL('../public/data/expansiones.json', import.meta.url), 'utf8'))
   const exps = raw.expansiones.map((e) => withVariants(e, raw))
@@ -813,8 +813,8 @@ test('expansionForNumber y plainNumberRun contra el catálogo DE VERDAD de Crome
   assert.equal(expansionForNumber(exps, 1).id, 'exp-1', 'la 1 es la carta, no el Manual 1')
   assert.equal(expansionForNumber(exps, 504).id, 'exp-4', 'la 504 pelada es la común, no la 504E')
   assert.equal(expansionForNumber(exps, 504, 'e').id, 'especiales', 'con la letra, la especial')
-  assert.equal(expansionForNumber(exps, 109).id, 'exp-1', 'la 109 pelada es la de la corrida, no la corregida')
-  assert.equal(expansionForNumber(exps, 109, 'E').id, 'especiales', 'con la letra, la corregida')
+  assert.equal(expansionForNumber(exps, 109).id, 'exp-1', 'la 109 pelada es la de la corrida («Egos enfrentados»), no la 109E')
+  assert.equal(expansionForNumber(exps, 109, 'E').id, 'especiales', 'con la letra, la del título equivocado («Hermano vs hermano»)')
   assert.equal(expansionForNumber(exps, 110, 'e'), null, 'la 110E no existe: las Especiales van salteadas')
   assert.equal(expansionForNumber(exps, 1936).id, 'bf-2', 'la última de la corrida')
   assert.equal(expansionForNumber(exps, 1937), null, 'después de la corrida no hay nada')
@@ -960,7 +960,7 @@ test('bulkTargets: los errores del tramo dicen qué hacer', () => {
 test('bulkTargets: todo el álbum son las 1949 que cuentan, sin los Manuales', () => {
   const r = bulkTargets(cromeros, { scope: 'all' })
   assert.equal(r.targets.length, 1949)
-  assert.ok(r.targets.some((x) => x.cardKey === 'especiales:109'), 'las corregidas también')
+  assert.ok(r.targets.some((x) => x.cardKey === 'especiales:109'), 'las tres de Expansión 1 también')
   assert.ok(!r.targets.some((x) => x.exp.id === 'manuales'))
   assert.ok(r.targets.some((x) => x.cardKey === 'especiales:504'), 'las Especiales sí')
   // Menos algunas: por número pelado y por letra.
