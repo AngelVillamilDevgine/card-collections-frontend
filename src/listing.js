@@ -112,6 +112,31 @@ export function buildListing(form, catalogs, collections) {
   return { payload: { kind: form.kind, title, description, price, negotiable: form.negotiable === true, collection, cardKey, condition } }
 }
 
+/* --- La tarjeta del feed -------------------------------------------------------------- */
+
+/* LA TARJETA NO MUESTRA EL TÍTULO DE CORRIDO (2026-12-14): lo parte en renglones, que es lo
+   que deja leer veinte cartas parecidas de un vistazo. Arriba la colección (`eyebrow`),
+   grande el número con su variante (`title`) y debajo la expansión (`sub`). `state` es el
+   estado de la carta, con la clase de sus colores, o null.
+
+   El título de una carta lo armó `cardTitle` con « · » entre las partes: partirlo por ahí es
+   desarmar lo que esa función armó, y un test recorre todas las cartas de todos los catálogos
+   para que las dos no se separen. El de un lote o un sellado lo escribió una persona: va
+   entero, tenga lo que tenga adentro.
+
+   La colección sale de la lista de la app; si esta versión no la conoce —una pestaña abierta
+   de antes de que se sumara—, del propio título. */
+export function cardParts(listing, collections = []) {
+  const collection = collections.find((c) => c.id === listing.collection)?.name ?? null
+  const condition = CONDITIONS.find((c) => c.id === listing.condition)
+  const state = condition ? { label: condition.label, css: condition.css } : null
+  if (listing.kind !== 'card') {
+    return { eyebrow: [kindLabel(listing.kind), collection].filter(Boolean).join(' · '), title: listing.title, sub: null, state }
+  }
+  const [head, expansion = null, named = null] = String(listing.title).split(' · ')
+  return { eyebrow: collection ?? named ?? kindLabel('card'), title: head, sub: expansion, state }
+}
+
 /* --- En qué anda una publicación ------------------------------------------------------ */
 
 const STATUS_LABELS = {

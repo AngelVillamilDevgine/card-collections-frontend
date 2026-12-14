@@ -7,7 +7,7 @@ import {
 } from './api'
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
-  shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView,
+  shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView, cardParts,
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -174,6 +174,14 @@ const ShareIcon = () => (
   </svg>
 )
 
+/* El globito de «dónde está», al lado de la provincia en la tarjeta. Dibujo y no emoji. */
+const PinIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" />
+  </svg>
+)
+
 /* EL CATÁLOGO DE UN VENDEDOR (2026-12-02). Angel: «me gustaría que cada vendedor tenga su propio
    compartir catálogo (…) un listado de /collection#mercado invisible en los selectores». Es el
    feed de siempre con un filtro que no está en los desplegables: todo lo que ESA cuenta tiene a
@@ -233,27 +241,53 @@ function CatalogCall({ seller, onView }) {
   )
 }
 
-function ListingCard({ listing, showStatus, onOpen }) {
+/* LA TARJETA DE UNA PUBLICACIÓN (la segunda forma, 2026-12-14). Angel, con una captura de la
+   primera: «¿me podrías tirar una propuesta más piola de card?». Eligió la que se le mostró
+   sobre las publicaciones de verdad, y lo que hay que sostener es:
+     · la foto es VERTICAL, 3 a 4, la proporción de una carta: el cuadrado le cortaba arriba y
+       abajo a casi todas (23 de las 25 publicadas ese día eran verticales);
+     · el título va partido en renglones (`cardParts`): la colección, el número, la expansión;
+     · el precio y la provincia, juntos al pie;
+     · lo vendido se apaga: la foto y el precio en gris. */
+function ListingCard({ listing, collections, showStatus, onOpen }) {
   const status = statusOf(listing)
   const cover = listing.photos[0]?.url
+  const sold = isSold(listing)
+  const { eyebrow, title, sub, state } = cardParts(listing, collections)
+  const showsStatus = showStatus || sold
   return (
-    <button data-use="market.card" className="market-card" onClick={() => onOpen(listing)}>
+    <button data-use="market.card" className={`market-card${sold ? ' market-card-sold' : ''}`} onClick={() => onOpen(listing)}>
       <span className="market-card-photo">
         {cover ? <img src={cover} alt="" loading="lazy" /> : <MarketIcon size={28} />}
-        {/* EL CARTEL «VENDIDO» VA SIEMPRE, EN CUALQUIER LISTA (2026-12-10). Angel: «cuando marco
-            algo como vendido no quiero que deje de mostrarse, sólo que se agregue un chip que
-            diga vendido sobre la miniatura». Los otros estados sólo le importan a su dueño, y
-            por eso van sólo en «Las mías» y en la revisión (`showStatus`). */}
-        {(showStatus || isSold(listing)) && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
+        {/* LOS CARTELES VAN TODOS EN EL MISMO LUGAR, arriba a la izquierda de la foto. Angel:
+            «el chip de vendido y el de estado los pondría en el mismo lugar, así cuando una
+            persona mira las cards siempre mira al mismo lugar para ver info extra».
+            «VENDIDO» VA SIEMPRE, EN CUALQUIER LISTA (2026-12-10: «cuando marco algo como vendido
+            no quiero que deje de mostrarse, sólo que se agregue un chip que diga vendido sobre
+            la miniatura»). Los otros estados de la publicación sólo le importan a su dueño, y
+            por eso van sólo en «Las mías» y en la revisión (`showStatus`). Después, el estado
+            de la carta. */}
+        {(showsStatus || state) && (
+          <span className="market-card-chips">
+            {showsStatus && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
+            {state && <em className={`market-status market-state-${state.css}`}>{state.label}</em>}
+          </span>
+        )}
       </span>
       <span className="market-card-text">
-        <span className="market-card-title">{listing.title}</span>
-        <span className="market-card-price">
-          {formatPrice(listing.price)}
-          {listing.negotiable && <small>Negociable</small>}
+        <span className="market-card-what">
+          <span className="market-card-eyebrow">{eyebrow}</span>
+          <span className="market-card-title">{title}</span>
+          {sub && <span className="market-card-sub">{sub}</span>}
         </span>
-        <span className="market-card-meta">
-          {[kindLabel(listing.kind), listing.seller.province].filter(Boolean).join(' · ')}
+        <span className="market-card-foot">
+          <span className="market-card-price">
+            <b>{formatPrice(listing.price)}</b>
+            {listing.negotiable && <small>Negociable</small>}
+          </span>
+          {listing.seller.province && (
+            <span className="market-card-place"><PinIcon /><span>{listing.seller.province}</span></span>
+          )}
         </span>
       </span>
     </button>
@@ -770,7 +804,7 @@ export default function Market({
               <ul className="market-grid">
                 {list.map((listing) => (
                   <li key={listing.id}>
-                    <ListingCard listing={listing} showStatus={shownTab !== 'feed'}
+                    <ListingCard listing={listing} collections={collections} showStatus={shownTab !== 'feed'}
                                  onOpen={(l) => { setOpened(l); openView(`p/${l.id}`) }} />
                   </li>
                 ))}

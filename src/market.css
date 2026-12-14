@@ -142,6 +142,8 @@
 @media (min-width: 640px) { .market-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
 @media (min-width: 900px) { .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
+/* LA TARJETA (la segunda forma, 2026-12-14; el porqué de cada parte está en `ListingCard`).
+   Lleva la sombra suave de las tarjetas del Panel y se levanta al pasarle el mouse. */
 .market-card {
   display: flex;
   flex-direction: column;
@@ -150,23 +152,39 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--white);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 1px 2px rgba(64, 50, 30, .05), 0 4px 14px rgba(64, 50, 30, .06);
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
 }
-@media (hover: hover) { .market-card:hover { border-color: var(--accent); } }
+@media (hover: hover) {
+  .market-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--line2);
+    box-shadow: 0 2px 4px rgba(64, 50, 30, .06), 0 14px 26px -10px rgba(64, 50, 30, .22);
+  }
+}
+.market-card:active { transform: scale(.985); }
 .market-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* La foto es un cuadrado. Con `padding-top` y no `aspect-ratio`, que los Android viejos que
-   esta app se toma en serio no tienen. */
+@media (prefers-reduced-motion: reduce) {
+  .market-card { transition: none; }
+  .market-card:hover,
+  .market-card:active { transform: none; }
+}
+/* LA FOTO ES VERTICAL, 3 A 4: la proporción de una carta, y la del recorte (`CROP_ASPECT` en
+   photo.js: si se toca una, se toca la otra). Con `padding-top` y no `aspect-ratio`, que los
+   Android viejos que esta app se toma en serio no tienen. */
 .market-card-photo {
   position: relative;
   display: block;
+  flex: none;
   width: 100%;
-  padding-top: 100%;
+  padding-top: 133.334%;
   background: var(--paper);
   color: var(--ink3);
 }
@@ -179,22 +197,67 @@
   object-fit: cover;
 }
 .market-card-photo svg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
-.market-card-photo .market-status { position: absolute; top: 8px; left: 8px; }
-.market-card-text { display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 12px; min-width: 0; }
-.market-card-title {
+/* Los carteles, TODOS en el mismo lugar: arriba a la izquierda de la foto. Si no entran en un
+   renglón, bajan. La sombra los despega de una foto del mismo tono. */
+.market-card-chips { position: absolute; top: 8px; right: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
+.market-card-chips .market-status { box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+/* Lo vendido se apaga. El cartel no: es lo que hay que leer. */
+.market-card-sold .market-card-photo img { filter: grayscale(1); opacity: .5; }
+
+.market-card-text { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 10px 12px 12px; }
+.market-card-what { display: flex; flex-direction: column; min-width: 0; padding-bottom: 10px; }
+.market-card-eyebrow {
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.market-card-title,
+.market-card-sub {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.market-card-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 16px; font-weight: 800; }
+.market-card-title { margin-top: 3px; font-size: 15.5px; font-weight: 800; line-height: 1.25; }
+.market-card-sub { margin-top: 1px; font-size: 12.5px; line-height: 1.3; color: var(--ink2); }
+/* El pie va pegado abajo, así los precios de una misma fila quedan a la misma altura. La
+   línea punteada es la del Panel. Si la provincia no entra al lado del precio, baja entera. */
+.market-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px dashed var(--line2);
+}
+.market-card-price { display: flex; flex-direction: column; min-width: 0; font-size: 17px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.market-card-price b { font-weight: inherit; }
 .market-card-price small,
 .market-detail-price small { font-size: 11.5px; font-weight: 600; color: var(--ink2); }
-.market-card-meta { font-size: 12px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.market-card-price small { margin-top: 2px; }
+.market-card-sold .market-card-price b { font-weight: 700; color: var(--ink3); }
+.market-card-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  padding-bottom: 1px;
+  font-size: 12px;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+.market-card-place svg { flex: none; }
+.market-card-place span { overflow: hidden; text-overflow: ellipsis; }
 
 /* EN QUÉ ANDA una publicación. Los pares de fondo y tinta son los de los estados de las
    cartas, que ya están medidos por contraste. */
@@ -220,6 +283,11 @@
    —una vendida sigue a la vista—, así que va en tinta llena, para leerse sobre cualquier imagen
    y no confundirse con los avisos de arriba, que son para el dueño. */
 .market-status-sold { border-color: var(--ink); background: var(--ink); color: var(--white); }
+/* EL ESTADO DE LA CARTA (Buen estado, Perfecta, Para reemplazar), con los colores que la app
+   ya usa para eso. Es un cartel más, con la forma de los otros, y en la tarjeta va a su lado. */
+.market-state-good { border-color: var(--good-line); background: var(--good-bg); color: var(--good-ink); }
+.market-state-perfect { border-color: var(--perfect-line); background: var(--perfect-bg); color: var(--perfect-ink); }
+.market-state-replace { border-color: var(--replace-line); background: var(--replace-bg); color: var(--replace-ink); }
 
 /* UNA PUBLICACIÓN: la foto y, al lado o debajo, todo lo demás. */
 .market-detail { display: grid; gap: 20px; }

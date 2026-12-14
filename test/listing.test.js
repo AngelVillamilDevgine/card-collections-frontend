@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import { COLLECTIONS, withVariants, variantsFor, numbersOf } from '../src/collections.js'
 import {
   TITLE_MAX, PRICE_MAX, parsePrice, formatPrice, cardTitle, buildListing, statusOf, ownerActions, contactUrl,
-  isSold, isOnView,
+  isSold, isOnView, cardParts,
 } from '../src/listing.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
@@ -193,7 +193,15 @@ test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista
 
   const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
   /* La tarjeta: el cartel va si la lista muestra estados O si está vendida. */
-  assert.match(market, /\{\(showStatus \|\| isSold\(listing\)\) && <em className=\{`market-status market-status-\$\{status\.id\}`\}>/, 'el cartel «Vendido» no sale en el feed')
+  assert.match(market, /const showsStatus = showStatus \|\| sold\n/, 'el cartel «Vendido» no sale en el feed')
+  assert.match(market, /\{showsStatus && <em className=\{`market-status market-status-\$\{status\.id\}`\}>/, 'el cartel «Vendido» no sale en el feed')
+  /* Y EL ESTADO DE LA CARTA VA EN EL MISMO LUGAR, a su lado (2026-12-14, Angel: «el chip de
+     vendido y el de estado los pondría en el mismo lugar, así cuando una persona mira las cards
+     siempre mira al mismo lugar para ver info extra»): los dos adentro de la misma caja, sobre
+     la foto. */
+  assert.match(market, /<span className="market-card-photo">[\s\S]*?<span className="market-card-chips">\s*\{showsStatus && <em [^\n]*\n\s*\{state && <em className=\{`market-status market-state-\$\{state\.css\}`\}>\{state\.label\}<\/em>\}\s*<\/span>/,
+    'el cartel de la publicación y el del estado de la carta dejaron de ir juntos sobre la foto')
+  assert.equal(market.match(/market-state-/g).length, 1, 'el estado de la carta se dibuja en otro lugar de la tarjeta además del de los carteles')
   /* La publicación abierta: el estado se le muestra a cualquiera si se vendió, con su línea. */
   assert.match(market, /\{\(listing\.mine \|\| reviewing \|\| sold\) && \(/)
   assert.match(market, /sold && <span>Esta publicación ya se vendió\.<\/span>/)
@@ -209,7 +217,10 @@ test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista
   /* El cartel tiene su dibujo: en tinta llena, que se lee sobre cualquier foto. */
   const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
   assert.match(css, /\.market-status-sold \{[^}]*background: var\(--ink\);[^}]*color: var\(--white\);/)
-  assert.match(css, /\.market-card-photo \.market-status \{ position: absolute;/)
+  assert.match(css, /\.market-card-chips \{ position: absolute; top: 8px; right: 8px; left: 8px;/, 'los carteles ya no van arriba de la foto')
+  /* Los tres estados de una carta tienen sus colores: sin la regla, el cartel sale gris. */
+  for (const state of ['good', 'perfect', 'replace'])
+    assert.match(css, new RegExp(`\\.market-state-${state} \\{ border-color: var\\(--${state}-line\\); background: var\\(--${state}-bg\\); color: var\\(--${state}-ink\\); \\}`), state)
 })
 
 test('a cada estado, lo que su dueño puede hacer: son los movimientos que acepta el servidor', () => {
@@ -232,6 +243,64 @@ test('el WhatsApp al vendedor va a SU número y dice por qué publicación es', 
   const text = decodeURIComponent(url.split('?text=')[1])
   assert.match(text, /«Carta 5 · Expansión 1 · Cromeros»/)
   assert.match(text, /www\.cromeros\.com\.ar/)
+})
+
+/* --- LA TARJETA DEL FEED (2026-12-14). El título de una carta lo arma la app de corrido
+   —«Carta 1088 Azul · Guerreros Legendarios 1 · Leyenda»— y la tarjeta lo muestra en tres
+   renglones. Los dos lados tienen que hablar el mismo idioma: por eso lo que se parte acá es
+   lo que arma `cardTitle` de verdad, para TODAS las cartas de todos los catálogos. */
+
+test('la tarjeta parte el título de cualquier carta: el número con su variante, la expansión, la colección', () => {
+  let seen = 0
+  for (const { id, name } of COLLECTIONS) {
+    for (const exp of catalogs[id].expansiones) {
+      for (const n of numbersOf(exp)) {
+        for (const variant of [null, ...variantsFor(exp, n)]) {
+          const title = cardTitle(name, exp, n, variant)
+          const parts = cardParts({ kind: 'card', title, collection: id, condition: null }, COLLECTIONS)
+          const where = `${id} ${exp.id}:${n} ${variant?.id ?? ''}`
+          assert.equal(parts.eyebrow, name, where)
+          assert.equal(parts.sub, exp.nombre, where)
+          assert.ok(title.startsWith(`${parts.title} · `), `${where}: «${parts.title}» no es el principio de «${title}»`)
+          assert.ok(!parts.title.includes(exp.nombre), `${where}: la expansión quedó en el renglón del número`)
+          if (variant) assert.ok(parts.title.endsWith(variant.nombre), `${where}: el renglón grande perdió la variante`)
+          seen++
+        }
+      }
+    }
+  }
+  assert.ok(seen > 3600, `recorrió ${seen} cartas`)
+})
+
+test('en un lote o un sellado el título va entero, y arriba dice qué es y de qué colección', () => {
+  const lot = { kind: 'lot', title: '24 cartas nuevas · GL2', collection: 'cromeros', condition: null }
+  assert.deepEqual(cardParts(lot, COLLECTIONS), { eyebrow: 'Lote · Cromeros', title: '24 cartas nuevas · GL2', sub: null, state: null })
+  /* «Varias» es no decir ninguna colección: arriba queda sólo el tipo. */
+  const sealed = { kind: 'sealed', title: 'Caja sellada', collection: null, condition: null }
+  assert.deepEqual(cardParts(sealed, COLLECTIONS), { eyebrow: 'Sellado', title: 'Caja sellada', sub: null, state: null })
+})
+
+test('el estado de la carta sale con su nombre y con la clase de sus colores; sin estado, nada', () => {
+  const of = (condition) => cardParts({ kind: 'card', title: 'Carta 5 · Expansión 1 · Cromeros', collection: 'cromeros', condition }, COLLECTIONS).state
+  assert.deepEqual(of('bien'), { label: 'Buen estado', css: 'good' })
+  assert.deepEqual(of('perfecta'), { label: 'Perfecta', css: 'perfect' })
+  assert.deepEqual(of('reemplazar'), { label: 'Para reemplazar', css: 'replace' })
+  assert.equal(of(null), null)
+  assert.equal(of('impecable'), null)
+})
+
+test('una colección que esta versión de la app no conoce se lee del propio título, y si no, dice «Carta»', () => {
+  /* Una pestaña abierta de antes de que se sumara una colección no la tiene en su lista. */
+  const known = cardParts({ kind: 'card', title: 'Carta 7 · Base · Nueva', collection: 'nueva', condition: null }, COLLECTIONS)
+  assert.deepEqual(known, { eyebrow: 'Nueva', title: 'Carta 7', sub: 'Base', state: null })
+  /* El título largo pierde la colección (ver `cardTitle`): la dice la lista. */
+  const short = cardParts({ kind: 'card', title: 'Carta 7 · Base', collection: 'leyenda', condition: null }, COLLECTIONS)
+  assert.equal(short.eyebrow, 'Leyenda')
+  /* Sin ninguna de las dos, y sin lista. */
+  assert.equal(cardParts({ kind: 'card', title: 'Carta 7 · Base', collection: 'nueva', condition: null }).eyebrow, 'Carta')
+  /* Un título de carta que no trae separador no rompe nada: va entero. */
+  assert.deepEqual(cardParts({ kind: 'card', title: 'Carta 7', collection: 'cromeros', condition: null }, COLLECTIONS),
+    { eyebrow: 'Cromeros', title: 'Carta 7', sub: null, state: null })
 })
 
 test('la foto se achica sin deformarse y nunca se agranda', () => {
