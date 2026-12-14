@@ -128,6 +128,20 @@ export function openLogin(signup) {
   history.pushState({ dbzGuestLogin: true }, '', loginHref(signup))
 }
 
+/* POR QUÉ CAMINO LLEGÓ AL FORMULARIO esta carga de página (2026-12-14). Lo manda el alta y el
+   servidor lo guarda en `usuario.signup_from`, para que el panel pueda partir los registros:
+   los que vienen del botón de la landing siguen el embudo, y los demás van aparte. Tres
+   respuestas: el botón de la landing con el que se llegó (el `?f=`, de la lista cerrada que le
+   pasa `Login`), `market` si se vino mirando el Mercado sin cuenta —el llamador a entrar
+   conserva el hash de lo que se miraba—, y `direct` para todo lo demás. Son los nombres de
+   `SIGNUP_PATHS` (backend/src/signup.js); lo que no esté ahí, el servidor no lo guarda. */
+export function signupArrival(search, hash, landingButtons) {
+  let f = null
+  try { f = new URLSearchParams(search).get('f') } catch { /* una query que no se puede leer */ }
+  if (landingButtons.has(f)) return f
+  return String(hash).startsWith('#mercado') ? 'market' : 'direct'
+}
+
 /* …Y AL ENTRAR, ESA ENTRADA SE DESHACE. Si no, quedaban dos seguidas de la misma publicación
    —la de antes de tocar «Entrar» y la del formulario, ya convertida— y el primer Atrás no hacía
    nada en pantalla. Antes de volver, a la entrada del formulario se le deja la dirección que le

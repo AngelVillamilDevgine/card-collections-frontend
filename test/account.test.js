@@ -151,3 +151,25 @@ test('un 200 que NO es JSON no le muestra a la persona el error del parser', asy
     })
   } finally { globalThis.fetch = original }
 })
+
+/* EL ALTA DICE POR QUÉ CAMINO LLEGÓ (2026-12-14): el servidor lo guarda para partir los
+   registros del panel. Entrar no lo manda: ahí no se crea nada. */
+test('registrarse manda el camino por el que se llegó, y entrar no', async () => {
+  const original = globalThis.fetch
+  const sent = []
+  globalThis.fetch = async (url, options = {}) => {
+    const path = new URL(url).pathname
+    if (options.body) sent.push([path, JSON.parse(options.body)])
+    return new Response(JSON.stringify(path === '/api/yo' ? WHOAMI : SESSION), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    await signup('ana', 'kamehameha', 'hero')
+    await signup('ana', 'kamehameha')
+    await login('ana', 'kamehameha')
+    assert.deepEqual(sent, [
+      ['/api/registro', { usuario: 'ana', clave: 'kamehameha', from: 'hero' }],
+      ['/api/registro', { usuario: 'ana', clave: 'kamehameha' }],
+      ['/api/sesion', { usuario: 'ana', clave: 'kamehameha' }],
+    ])
+  } finally { globalThis.fetch = original }
+})

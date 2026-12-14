@@ -159,6 +159,20 @@ test('el parámetro que pone la landing es el que lee Login.jsx', () => {
   assert.equal(formParam, landingParam)
 })
 
+test('Login.jsx le pasa al alta el camino por el que llegó la página', () => {
+  /* El camino se lee UNA vez, al cargar el módulo: la query (`?f=hero`) se va de la barra apenas
+     monta la app, y para cuando la persona termina de escribir ya no está. Si el alta dejara de
+     recibirlo, el servidor guardaría NULL y el panel volvería a mezclar los registros sin que
+     nada fallara. */
+  const form = read('src/Login.jsx')
+  assert.match(form, /const ARRIVAL = /, 'Login.jsx no guarda cómo llegó')
+  assert.match(form, /signupArrival\(location\.search, routeHash\(\), FROM\)/, 'el camino sale de la dirección y de los botones de la landing')
+  assert.match(form, /signup\(username\.trim\(\), password, ARRIVAL\)/, 'el alta no manda el camino')
+  /* Y el aviso de llegada sigue saliendo con los nombres de siempre: «market» no es una clave
+     del pulso (PULSE_KEYS), cuenta como directo. */
+  assert.match(form, /pulse\(FROM\.has\(ARRIVAL\) \? `login:\$\{ARRIVAL\}` : 'login:direct'\)/)
+})
+
 test('Login.jsx manda las marcas del alta que el backend tiene en su lista blanca', () => {
   /* `PULSE_KEYS` (backend/src/pulse.js) descarta en silencio lo que no conoce, así que una
      marca que se renombra de un solo lado deja de contar sin ningún error. Los literales

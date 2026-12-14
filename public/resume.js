@@ -72,9 +72,24 @@
         }
       }
     } catch (e) { vid = '' /* modo privado: visita cruda sin único */ }
+    /* DE DÓNDE VIENE (2026-12-14): el quinto campo es el NOMBRE DEL SITIO de donde llegó la
+       visita —`l.facebook.com`—, o `app:<paquete>` cuando Android dice qué app abrió el enlace.
+       NUNCA la dirección entera: el camino y los parámetros de la página de origen no son
+       nuestros para guardar. El servidor lo reduce a una lista cerrada (`sourceOf`, en
+       pulse.js). Vacío es «sin referencia», y van los cinco campos igual: con cuatro, el
+       servidor entiende que es un front de antes y que no se sabe. Sólo letras, números, puntos
+       y guiones: el servidor parte el aviso por `|`. */
+    var from = ''
+    try {
+      var m = /^([a-z][a-z0-9+.-]*):\/\/([^\/?#]+)/i.exec(document.referrer || '')
+      if (m) {
+        var site = m[2].toLowerCase().replace(/:\d+$/, '')
+        if (/^[a-z0-9._-]{1,80}$/.test(site)) from = (m[1].toLowerCase() === 'android-app' ? 'app:' : '') + site
+      }
+    } catch (e) { from = '' }
     if (navigator.sendBeacon) {
       var api = /(^|\.)cromeros\.com\.ar$/.test(location.hostname) ? 'https://api.cromeros.com.ar' : ''
-      navigator.sendBeacon(api + '/api/pulse', 'v1|' + vid + '|' + (hasToken ? 1 : 0) + '|' + (runningAsApp ? 1 : 0))
+      navigator.sendBeacon(api + '/api/pulse', 'v1|' + vid + '|' + (hasToken ? 1 : 0) + '|' + (runningAsApp ? 1 : 0) + '|' + from)
     }
   } catch (e) { /* medir jamás puede frenar el ruteo */ }
 

@@ -11,7 +11,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { routeHash, hrefFor, pathToSync, pathFor, atLogin, loginHref, COLLECTION, LOGIN, LISTING } from '../src/routes.js'
+import { routeHash, hrefFor, pathToSync, pathFor, atLogin, loginHref, signupArrival, COLLECTION, LOGIN, LISTING } from '../src/routes.js'
 import { shareUrl, sellerUrl } from '../src/listing.js'
 import { sharePage, sellerPage, SITE } from '../src/share-page.js'
 
@@ -238,4 +238,29 @@ test('nadie más lee `location.hash` ni le pasa una dirección suelta al histori
     }
   }
   assert.ok(writes >= 9, `esperaba encontrar las escrituras del historial y encontró ${writes}`)
+})
+
+/* POR QUÉ CAMINO LLEGÓ AL FORMULARIO la carga de página que crea una cuenta (2026-12-14). El
+   panel dividía «Registros» por los clicks a anotarse, y desde que el Mercado se ve sin cuenta
+   hay altas que no pasan por ese botón. El servidor lo guarda en `usuario.signup_from` y sólo
+   acepta estos seis nombres (`SIGNUP_PATHS`, en backend/src/signup.js: no se puede importar). */
+test('el camino del alta: el botón de la landing, el Mercado, o directo', () => {
+  const BUTTONS = new Set(['hero', 'closing', 'hero-acct', 'closing-acct'])
+  for (const f of BUTTONS) assert.equal(signupArrival(`?new=1&f=${f}`, '', BUTTONS), f)
+  // Mirando el Mercado sin cuenta: el llamador a entrar lleva el hash de lo que se miraba.
+  assert.equal(signupArrival('?new=1', '#mercado/p/12', BUTTONS), 'market')
+  assert.equal(signupArrival('', '#mercado', BUTTONS), 'market')
+  assert.equal(signupArrival('', '#mercado/v/7', BUTTONS), 'market')
+  // Todo lo demás es directo: la dirección escrita, un marcador, una `f` inventada.
+  assert.equal(signupArrival('', '', BUTTONS), 'direct')
+  assert.equal(signupArrival('?new=1', '', BUTTONS), 'direct')
+  assert.equal(signupArrival('?f=inventada', '', BUTTONS), 'direct')
+  assert.equal(signupArrival('?new=1', '#panel', BUTTONS), 'direct')
+  assert.equal(signupArrival('?new=1', '#cartas', BUTTONS), 'direct')
+  // El botón de la landing manda aunque haya un hash.
+  assert.equal(signupArrival('?new=1&f=hero', '#mercado', BUTTONS), 'hero')
+  // Y nunca sale un nombre que el servidor no conozca.
+  const SERVER = ['hero', 'closing', 'hero-acct', 'closing-acct', 'market', 'direct']
+  for (const [search, hash] of [['?f=hero', ''], ['?f=x', '#mercado'], ['', ''], ['?f=__proto__', ''], ['%', '#x']])
+    assert.ok(SERVER.includes(signupArrival(search, hash, BUTTONS)), `${search} ${hash}`)
 })

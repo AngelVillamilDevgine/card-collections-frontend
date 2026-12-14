@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnEscape, useCloseOnBack, trapFocus } from './dialog'
 import { fetchAdminSummary, fetchButtonUses, resetUserPassword } from './api'
 import { rankUses, USE_ZONES } from './use-labels'
+import { funnelStations, SOURCE_NAMES } from './funnel'
 import { albumPercent } from './collections'
 import { isStale, isStorageLow, storageUse, uploadsUse, STORAGE_WARN } from './health'
 import NoticesAdmin from './NoticesAdmin'
@@ -276,6 +277,37 @@ function DevicesModal({ rows, total, periodLabel, onClose }) {
   )
 }
 
+/* DE DÓNDE VIENEN, desde el 2026-12-14: el segundo enlace del primer renglón del embudo. Una
+   tabla y no una torta: lo que se viene a leer es, de cada origen, cuántos tocaron «anotarse»,
+   y eso son dos números por renglón. Cuenta a los que VIERON la landing en el período (el que
+   pasa con sesión no viene a anotarse) y sólo desde que se anota el origen: si el período
+   empezó antes, el subtítulo dice desde cuándo. */
+function SourcesModal({ rows, periodLabel, since, from, onClose }) {
+  const partial = since && from && since > from
+  return (
+    <PanelModal titleId="sources-modal-title" title="De dónde vienen" onClose={onClose}
+                sub={`${periodLabel} · los que vieron la landing${partial ? ` · se anota desde el ${formatDayMonth(since)}` : ''}`}>
+      <table className="sources-table">
+        <thead>
+          <tr><th scope="col">Origen</th><th scope="col">Visitantes</th><th scope="col">Tocaron anotarse</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.source}>
+              <th scope="row">{SOURCE_NAMES[r.source] ?? r.source}</th>
+              <td>{r.n}</td>
+              <td>{r.clicked}{r.n > 0 && <i>{Math.round((r.clicked / r.n) * 100)}%</i>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="sources-note">
+        «Directo» es escribir la dirección, un marcador… y también WhatsApp, que no avisa de dónde viene el toque.
+      </p>
+    </PanelModal>
+  )
+}
+
 /* LA FICHA DE UN USUARIO, al tocar su cuenta en la lista. Lo pidió Angel: un botón para
    sacarle la clave provisoria a quien se la olvidó — y como la ficha ya existe, muestra
    también su perfil, que es lo que hace falta para contactarlo.
@@ -469,8 +501,10 @@ function Spine({ nodes, title = null }) {
    paso dos; este front ya no los lee. */
 function PeriodFunnel({ p, periodLabel, title }) {
   const [showDevices, setShowDevices] = useState(false)
+  const [showSources, setShowSources] = useState(false)
   const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null)
   const devices = p.devices ?? []
+  const sources = p.sources ?? []
   /* Rótulos de DATO, no de relato — Angel: «quiero datos puros, es un dashboard».
 
      ARRIBA VAN DOS: los visitantes únicos de la landing en el período y, de ésos, los NUEVOS
@@ -492,33 +526,29 @@ function PeriodFunnel({ p, periodLabel, title }) {
      El subtítulo de arriba era «N cargas» y Angel lo bajó («al pedo»): ahora es el botón
      que abre el reparto por aparato. Sin visitantes en el período no hay torta que
      mostrar, así que el botón no aparece — un modal vacío es peor que no ofrecerlo. */
+  /* LAS ESTACIONES DE LA CONVERSIÓN —de la landing a «cargaron más de 20»— salen de
+     `funnelStations` (funnel.js), que es donde se decide sobre qué se calcula cada porcentaje
+     y donde está el porqué de cada una; acá se les ponen los enlaces del primer renglón.
+
+     «Cargaron más de 20 cartas» lo pidió Angel —«si carga 1 o ninguna no me interesa»— después
+     de ver que 5 de los 9 registros de una semana no habían marcado ni una. */
+  const LINKS = {
+    devices: ['Ver dispositivos', () => setShowDevices(true)],
+    sources: ['Ver de dónde vienen', () => setShowSources(true)],
+  }
   const nodes = [
-    {
-      n: p.visitors, label: 'Visitantes únicos de la landing',
-      note: devices.length > 0 && (
-        <button type="button" className="journey-link" onClick={() => setShowDevices(true)}>
-          Ver dispositivos
-        </button>
-      ),
-    },
-    { n: p.visitorsNew, label: 'Visitantes únicos nuevos', conv: pct(p.visitorsNew, p.visitors) },
-    /* Personas y no cargas (recargar no suma dos) desde que el servidor las anota; el
-       porcentaje es sobre los visitantes de la landing, que también son personas. Para un
-       período que empezó antes, quedan las cargas de siempre y la nota dice desde cuándo. */
-    p.toSignupPeople != null
-      ? { n: p.toSignupPeople, label: 'Clicks a anotarse', conv: pct(p.toSignupPeople, p.visitors) }
-      : {
-          n: p.toSignup, label: 'Clicks a anotarse', conv: pct(p.toSignup, p.visitorsNew),
-          note: p.clicksSince ? `cuenta cargas · por persona desde el ${formatDayMonth(p.clicksSince)}` : undefined,
-        },
-    { n: p.signups, label: 'Registros', conv: pct(p.signups, p.toSignupPeople ?? p.toSignup) },
-    /* De los que se registraron en el período, los que de verdad la usan: más de 20 cartas
-       marcadas hoy. Lo pidió Angel —«si carga 1 o ninguna no me interesa»— después de ver
-       que 5 de los 9 registros de una semana no habían marcado ni una. Un back viejo no
-       manda el número, y entonces la estación no se dibuja. */
-    ...(p.signupsLoaded != null
-      ? [{ n: p.signupsLoaded, label: 'Cargaron más de 20 cartas', conv: pct(p.signupsLoaded, p.signups) }]
-      : []),
+    ...funnelStations(p, formatDayMonth).map(({ links, ...station }) => (links?.length
+      ? {
+          ...station,
+          note: (
+            <span className="journey-links">
+              {links.map((id) => (
+                <button type="button" className="journey-link" key={id} onClick={LINKS[id][1]}>{LINKS[id][0]}</button>
+              ))}
+            </span>
+          ),
+        }
+      : station)),
     /* El uso, partido por dónde entraron — lo pidió Angel: «usuarios que usaron la
        página, y abajo uno nuevo que diga usuarios que usaron la app». La bandera es por
        día, así que web y app pueden solaparse y no tienen por qué sumar el total; la
@@ -546,6 +576,10 @@ function PeriodFunnel({ p, periodLabel, title }) {
       {showDevices && (
         <DevicesModal rows={devices} total={devices.reduce((a, r) => a + r.n, 0)}
                       periodLabel={periodLabel} onClose={() => setShowDevices(false)} />
+      )}
+      {showSources && (
+        <SourcesModal rows={sources} periodLabel={periodLabel} since={p.sourcesSince} from={p.desde}
+                      onClose={() => setShowSources(false)} />
       )}
     </>
   )

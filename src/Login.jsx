@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { login, signup, pulse } from './api'
 import { albumNames } from './collections'
 import { whatsappTo, forgotPasswordText } from './contact'
+import { routeHash, signupArrival } from './routes'
 
 /* LA LLEGADA AL FORMULARIO, para la pasarela del panel: con qué botón de la landing se
    llegó (`?f=`), o directo. Lista cerrada — lo que no está acá cuenta como directo, así
@@ -19,6 +20,14 @@ import { whatsappTo, forgotPasswordText } from './contact'
    StrictMode tampoco. */
 const FROM = new Set(['hero', 'closing', 'hero-acct', 'closing-acct'])
 let arrivalSent = false
+
+/* POR QUÉ CAMINO LLEGÓ ESTA CARGA DE PÁGINA, leído UNA vez al cargar el módulo: la query
+   (`?f=hero`) se va de la barra apenas monta la app —`syncPath` la tira— y para cuando la
+   persona termina de escribir ya no está. Lo usan el aviso de llegada y el alta, que se lo manda
+   al servidor para que el panel pueda partir los registros por camino. */
+const ARRIVAL = (() => {
+  try { return signupArrival(location.search, routeHash(), FROM) } catch { return 'direct' }
+})()
 
 /* El mismo mínimo que `MIN_PASSWORD_LENGTH` del backend (auth.js). El servidor es el que
    manda; esto sólo evita un viaje para decir lo que ya se sabe. */
@@ -47,9 +56,8 @@ export default function Login({ onLogin, notice }) {
   useEffect(() => {
     if (arrivalSent) return
     arrivalSent = true
-    let f = null
-    try { f = new URLSearchParams(location.search).get('f') } catch { /* sin query */ }
-    pulse(FROM.has(f) ? `login:${f}` : 'login:direct')
+    /* «market» no es una clave del pulso: llegar desde el Mercado cuenta como directo. */
+    pulse(FROM.has(ARRIVAL) ? `login:${ARRIVAL}` : 'login:direct')
   }, [])
 
   /* DÓNDE SE CAE EL ALTA. Dos marcas, las dos sólo al crear la cuenta y con el visitante
@@ -76,7 +84,7 @@ export default function Login({ onLogin, notice }) {
     }
     setSubmitting(true)
     try {
-      onLogin(await (isSignup ? signup : login)(username.trim(), password))
+      onLogin(await (isSignup ? signup(username.trim(), password, ARRIVAL) : login(username.trim(), password)))
     } catch (e) {
       setError(e.message)
       setSubmitting(false)

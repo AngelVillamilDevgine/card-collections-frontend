@@ -342,6 +342,10 @@ body:has(.panel-page) {
   cursor: pointer;
 }
 .stats .journey-link::after { content: ''; position: absolute; inset: -13px -10px; }
+/* Los dos enlaces del primer renglón («Ver dispositivos», «Ver de dónde vienen»): lado a lado
+   y, si no entran, uno debajo del otro, enteros. El aire entre los dos es más que el estirón
+   de cada blanco de toque, para que no se pisen. */
+.stats .journey-links { display: inline-flex; flex-wrap: wrap; gap: 6px 22px; }
 .stats .journey-link:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 3px; border-radius: 2px; }
 
 /* La conversión, adentro del subtítulo: es el dato que se viene a leer. Va en una pastilla
@@ -838,6 +842,32 @@ body:has(.panel-page) {
 .devices-legend .swatch { width: 12px; height: 12px; border-radius: 3px; }
 .devices-legend b { color: var(--p-text); font-variant-numeric: tabular-nums; }
 .devices-legend i { font-style: normal; text-align: right; color: var(--p-text3); font-variant-numeric: tabular-nums; }
+
+/* De dónde vienen: una tabla de tres columnas, con los números alineados a la derecha y el
+   porcentaje de los que tocaron «anotarse» al lado de su cuenta, más callado. */
+.panel-modal .sources-table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--p-text2); }
+.panel-modal .sources-table th,
+.panel-modal .sources-table td { padding: 8px 0; text-align: right; font-variant-numeric: tabular-nums; }
+.panel-modal .sources-table th:first-child { text-align: left; }
+.panel-modal .sources-table thead th {
+  padding-top: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p-text3);
+}
+.panel-modal .sources-table tbody th { font-weight: 600; color: var(--p-text2); }
+.panel-modal .sources-table tbody td { color: var(--p-text); font-weight: 700; }
+.panel-modal .sources-table tbody tr { border-top: 1px solid var(--p-line); }
+.panel-modal .sources-table td i {
+  display: inline-block;
+  min-width: 44px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--p-text3);
+}
+.panel-modal .sources-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--p-text3); }
 
 /* ----------------------------- la ficha de un usuario ----------------------------- */
 /* La cuenta de cada renglón es el botón de su ficha. Se ve como el texto que era, con

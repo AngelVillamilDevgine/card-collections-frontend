@@ -151,8 +151,8 @@ async function request(path, options = {}) {
 
 // Devuelve la cuenta, no el nombre a secas: el front necesita saber además si es
 // administrador, para mostrarle el panel de números.
-async function authenticate(path, username, password) {
-  const data = await request(path + appQuery(), { method: 'POST', json: { usuario: username, clave: password }, credentialsInBody: true })
+async function authenticate(path, username, password, extra = {}) {
+  const data = await request(path + appQuery(), { method: 'POST', json: { usuario: username, clave: password, ...extra }, credentialsInBody: true })
   storeToken(data.token)
   /* LA CUENTA ENTERA SALE DE /api/yo, TAMBIÉN AL ENTRAR (2026-12-02). Lo que contestan /sesion
      y /registro es lo mínimo —quién sos, si sos admin, si la clave es provisoria—, y con eso
@@ -171,7 +171,9 @@ async function authenticate(path, username, password) {
   return (await fetchAccount().catch(() => null)) ?? minimal
 }
 
-export const signup = (username, password) => authenticate('/registro', username, password)
+/* El alta dice además por qué camino llegó la página al formulario (`signupArrival`, en
+   routes.js): el servidor lo guarda para partir los registros del panel. Entrar no lo manda. */
+export const signup = (username, password, from) => authenticate('/registro', username, password, from ? { from } : {})
 export const login = (username, password) => authenticate('/sesion', username, password)
 
 /* Cambiar la clave. Devuelve cuántas OTRAS sesiones se cerraron, que es lo que el
