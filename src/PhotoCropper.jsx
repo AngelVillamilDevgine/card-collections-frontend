@@ -1,20 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { trapFocus } from './dialog'
 import {
-  loadPhoto, exportPhoto, drawCrop, turnedSize, coverCrop, wholeCrop, panCrop, zoomCrop, sizeAt, positionOf,
+  loadPhoto, exportPhoto, drawCrop, turnedSize, coverCrop, wholeCrop, panCrop, zoomCrop, sizeAt, positionOf, cropHeight,
 } from './photo'
 
 /* RECORTAR UNA FOTO antes de publicarla. Lo pidió Angel el 2026-12-02: «que las imágenes que
  * se cargan se puedan recortar, vos sabrás las convenciones».
  *
- * La convención es la de cualquier app que muestra fotos en una grilla: EL CUADRO ESTÁ QUIETO
- * Y ES CUADRADO; lo que se mueve es la foto de abajo. Se arrastra para moverla y se pellizca
- * para acercarla —o con la barra, o con la rueda del mouse, o con el teclado: cada gesto
- * tiene su camino sin dedos—. Cuadrado porque así se ve en el feed: lo que queda adentro es
- * exactamente lo que va a salir.
+ * La convención es la de cualquier app que muestra fotos en una grilla: EL CUADRO ESTÁ QUIETO;
+ * lo que se mueve es la foto de abajo. Se arrastra para moverla y se pellizca para acercarla
+ * —o con la barra, o con la rueda del mouse, o con el teclado: cada gesto tiene su camino sin
+ * dedos—. El cuadro tiene la forma de la foto en el feed: lo que queda adentro es exactamente
+ * lo que va a salir. ES VERTICAL, DE 3 A 4, desde el 2026-12-14 (fue cuadrado hasta ese día):
+ * la proporción de una carta, y la de la tarjeta nueva (`CROP_ASPECT` en photo.js).
  *
- * Alejando del todo entra la foto ENTERA, con blanco a los costados: es lo que necesita quien
- * le sacó la foto a una sola carta, que es vertical, y quiere que se vea completa.
+ * Alejando del todo entra la foto ENTERA, con blanco a los costados o arriba y abajo: es lo
+ * que necesita quien sacó la foto acostada y quiere que se vea completa.
  *
  * Lo que se ve acá se dibuja con `drawCrop`, la misma función que arma lo que se sube.
  *
@@ -79,7 +80,8 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
     if (!element || !photo || !edit) return
     const side = Math.round(element.clientWidth * Math.min(2, window.devicePixelRatio || 1))
     if (!side) return
-    if (element.width !== side) { element.width = side; element.height = side }
+    const tall = Math.round(cropHeight(side))
+    if (element.width !== side || element.height !== tall) { element.width = side; element.height = tall }
     drawCrop(element.getContext('2d'), photo, edit, side)
   }, [photo, edit, stageSide])
 
@@ -99,7 +101,8 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
     if (pointers.current.size === 1) {
       const dx = (now.x - before.x) / rect.width
       const dy = (now.y - before.y) / rect.height
-      change((c) => panCrop(c, dx * c.size, dy * c.size, width, height))
+      /* `dx` y `dy` son fracciones del cuadro: el ancho del cuadro es `size`; el alto, no. */
+      change((c) => panCrop(c, dx * c.size, dy * cropHeight(c.size), width, height))
     } else if (pointers.current.size === 2) {
       const other = [...pointers.current].find(([id]) => id !== ev.pointerId)[1]
       const spreadBefore = Math.hypot(before.x - other.x, before.y - other.y)
@@ -113,7 +116,7 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
       const dy = (now.y - before.y) / 2 / rect.height
       change((c) => {
         const zoomed = zoomCrop(c, factor, width, height, fx, fy)
-        return panCrop(zoomed, dx * zoomed.size, dy * zoomed.size, width, height)
+        return panCrop(zoomed, dx * zoomed.size, dy * cropHeight(zoomed.size), width, height)
       })
     }
   }
@@ -148,7 +151,7 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
     if (moves[ev.key]) {
       ev.preventDefault()
       const [dx, dy] = moves[ev.key]
-      change((c) => panCrop(c, dx * c.size, dy * c.size, width, height))
+      change((c) => panCrop(c, dx * c.size, dy * cropHeight(c.size), width, height))
     } else if (ev.key === '+' || ev.key === '=') {
       ev.preventDefault()
       change((c) => zoomCrop(c, 1.15, width, height))
@@ -193,7 +196,7 @@ export default function PhotoCropper({ file, initial, onDone, onCancel }) {
         </p>
 
         <div className="market-crop-stage">
-          <div className="market-crop-square">
+          <div className="market-crop-frame">
             <canvas ref={canvas} tabIndex={0}
                     aria-label="La foto adentro del cuadro. Con las flechas se mueve; con más y menos se acerca y se aleja."
                     onPointerDown={onPointerDown} onPointerMove={onPointerMove}

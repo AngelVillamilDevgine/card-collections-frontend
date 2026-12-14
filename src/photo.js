@@ -8,23 +8,33 @@
  *
  * Y SE PUEDEN RECORTAR (2026-12-02, pedido de Angel: «que las imágenes que se cargan se
  * puedan recortar, vos sabrás las convenciones»). La convención que se eligió es la de
- * cualquier app que muestra fotos en una grilla: UN CUADRO FIJO Y CUADRADO, y lo que se
- * mueve y se acerca es la foto de abajo. Cuadrado porque así se ve en el feed: lo que queda
- * adentro del cuadro es exactamente lo que va a salir, sin sorpresas. El recorte es opcional;
- * una foto que nadie tocó se sube entera, como antes.
+ * cualquier app que muestra fotos en una grilla: UN CUADRO FIJO, y lo que se mueve y se
+ * acerca es la foto de abajo. El cuadro tiene la forma de la foto en el feed: lo que queda
+ * adentro es exactamente lo que va a salir, sin sorpresas. El recorte es opcional; una foto
+ * que nadie tocó se sube entera, como antes.
  *
- * El recorte se guarda como un cuadrado EN PÍXELES DE LA FOTO (ya girada): { x, y, size }.
- * Puede salirse de la foto —cuando se aleja para que entre entera—, y lo que queda afuera
- * sale blanco. Toda la cuenta de acá abajo es pura y está probada en `listing.test.js`. */
+ * EL CUADRO ES VERTICAL, DE 3 A 4, DESDE EL 2026-12-14 (fue cuadrado hasta ese día): es la
+ * proporción de una carta y la de la foto de la tarjeta nueva del feed (`.market-card-photo`
+ * en market.css). Las dos cosas se cambiaron juntas; un test las ata, con la miniatura del
+ * formulario.
+ *
+ * El recorte se guarda EN PÍXELES DE LA FOTO (ya girada): { x, y, size }, donde `size` es el
+ * ANCHO del cuadro; el alto sale de la proporción (`cropHeight`). Puede salirse de la foto
+ * —cuando se aleja para que entre entera—, y lo que queda afuera sale blanco. Toda la cuenta
+ * de acá abajo es pura y está probada en `listing.test.js`. */
 
 export const PHOTO_MAX_SIDE = 1280
 /* El mismo techo que el servidor (PHOTO_MAX_BYTES en market.js). */
 export const PHOTO_MAX_BYTES = 800 * 1024
 const PREVIEW_SIDE = 320
-/* Lo más cerca que se puede llegar: el cuadro no baja de este lado, en píxeles de la foto.
+/* Lo más cerca que se puede llegar: el cuadro no baja de este ANCHO, en píxeles de la foto.
    Más cerca, lo que se sube es un pedacito borroso. */
 const MIN_CROP_SIDE = 320
 const MAX_ZOOM = 4
+/* La forma del cuadro: ancho sobre alto. Es la de la foto de la tarjeta del feed. */
+export const CROP_ASPECT = 3 / 4
+/* El alto del cuadro, dado su ancho. */
+export const cropHeight = (size) => size / CROP_ASPECT
 
 /* Las medidas que entran en un cuadrado de `maxSide` sin deformar. Nunca agranda. */
 export function fitInside(width, height, maxSide) {
@@ -38,25 +48,25 @@ export function fitInside(width, height, maxSide) {
 export const turnedSize = (width, height, turns) =>
   (turns % 2 ? { width: height, height: width } : { width, height })
 
-/* El cuadro que LLENA: el cuadrado más grande que entra en la foto, centrado. Es lo que el
-   feed ya mostraba de una foto sin recortar, y por eso es donde arranca el recorte. */
-export function coverCrop(width, height) {
-  const size = Math.min(width, height)
-  return { x: (width - size) / 2, y: (height - size) / 2, size }
-}
+/* El ancho del cuadro que llena la foto (el más grande que entra en ella) y el del cuadro en
+   el que entra entera (el más chico que la contiene). */
+const coverWidth = (width, height) => Math.min(width, height * CROP_ASPECT)
+const wholeWidth = (width, height) => Math.max(width, height * CROP_ASPECT)
+const centered = (size, width, height) => ({ x: (width - size) / 2, y: (height - cropHeight(size)) / 2, size })
+
+/* El cuadro que LLENA: el más grande que entra en la foto, centrado. Es lo que el feed ya
+   muestra de una foto sin recortar, y por eso es donde arranca el recorte. */
+export const coverCrop = (width, height) => centered(coverWidth(width, height), width, height)
 
 /* El cuadro en el que entra la foto ENTERA, con blanco a los costados o arriba y abajo. */
-export function wholeCrop(width, height) {
-  const size = Math.max(width, height)
-  return { x: (width - size) / 2, y: (height - size) / 2, size }
-}
+export const wholeCrop = (width, height) => centered(wholeWidth(width, height), width, height)
 
 /* Entre qué tamaños puede estar el cuadro: del que deja entrar la foto entera al más
    cercano. El más cercano es cuatro veces lo que llena, sin bajar de MIN_CROP_SIDE; en una
    foto chiquita, que ya está por debajo de eso, no se puede acercar más que hasta llenar. */
 export function cropLimits(width, height) {
-  const cover = Math.min(width, height)
-  return { min: Math.min(cover, Math.max(MIN_CROP_SIDE, cover / MAX_ZOOM)), max: Math.max(width, height) }
+  const cover = coverWidth(width, height)
+  return { min: Math.min(cover, Math.max(MIN_CROP_SIDE, cover / MAX_ZOOM)), max: wholeWidth(width, height) }
 }
 
 /* Que el cuadro quede en un lugar que tenga sentido: en cada eje, si la foto alcanza a
@@ -65,8 +75,9 @@ export function cropLimits(width, height) {
 export function clampCrop(crop, width, height) {
   const { min, max } = cropLimits(width, height)
   const size = Math.min(max, Math.max(min, crop.size))
-  const along = (start, length) => (size >= length ? (length - size) / 2 : Math.min(length - size, Math.max(0, start)))
-  return { x: along(crop.x, width), y: along(crop.y, height), size }
+  /* `span` es lo que mide el cuadro en ese eje: su ancho, o su alto. */
+  const along = (start, length, span) => (span >= length ? (length - span) / 2 : Math.min(length - span, Math.max(0, start)))
+  return { x: along(crop.x, width, size), y: along(crop.y, height, cropHeight(size)), size }
 }
 
 /* Mover: `dx` y `dy` son cuánto se arrastró la FOTO, en píxeles de la foto. Arrastrarla a la
@@ -79,7 +90,7 @@ export const panCrop = (crop, dx, dy, width, height) =>
 export function zoomCrop(crop, factor, width, height, fx = 0.5, fy = 0.5) {
   const { min, max } = cropLimits(width, height)
   const size = Math.min(max, Math.max(min, crop.size / factor))
-  return clampCrop({ x: crop.x + (crop.size - size) * fx, y: crop.y + (crop.size - size) * fy, size }, width, height)
+  return clampCrop({ x: crop.x + (crop.size - size) * fx, y: crop.y + (cropHeight(crop.size) - cropHeight(size)) * fy, size }, width, height)
 }
 
 /* LA BARRA de acercar: de 0 (entra entera) a 1 (lo más cerca). Va en escala logarítmica
@@ -130,16 +141,17 @@ export async function loadPhoto(file) {
   }
 }
 
-/* DIBUJAR UN RECORTE en un cuadrado de `side` píxeles. Es UNA sola función para lo que se ve
-   mientras se recorta y para lo que se sube: si fueran dos, lo que se ve y lo que sale
-   podrían no coincidir. El fondo va blanco: es lo que asoma cuando la foto entra entera, y
-   de paso un PNG con transparencia no queda negro al pasarlo a JPEG. */
+/* DIBUJAR UN RECORTE en un cuadro de `side` píxeles de ANCHO (el alto sale de la proporción).
+   Es UNA sola función para lo que se ve mientras se recorta y para lo que se sube: si fueran
+   dos, lo que se ve y lo que sale podrían no coincidir. El fondo va blanco: es lo que asoma
+   cuando la foto entra entera, y de paso un PNG con transparencia no queda negro al pasarlo
+   a JPEG. */
 export function drawCrop(context, photo, edit, side) {
   const turned = turnedSize(photo.width, photo.height, edit.turns)
   const scale = side / edit.crop.size
   context.save()
   context.fillStyle = '#fff'
-  context.fillRect(0, 0, side, side)
+  context.fillRect(0, 0, side, Math.ceil(cropHeight(side)))
   context.imageSmoothingQuality = 'high'
   context.scale(scale, scale)
   context.translate(-edit.crop.x, -edit.crop.y)
@@ -157,13 +169,21 @@ function canvasOf(width, height) {
   return canvas
 }
 
+/* Cuánto mide lo que sale de un recorte de `size` píxeles de ancho: vertical, con el lado
+   largo —el alto— sin pasar de `maxSide`. Nunca se agranda: un recorte muy cercano sale del
+   tamaño que tiene. Y nunca un lado en cero. */
+export function cropOutput(size, maxSide) {
+  const width = Math.max(1, Math.min(Math.round(maxSide * CROP_ASPECT), Math.round(size)))
+  return { width, height: Math.max(1, Math.round(cropHeight(width))) }
+}
+
 /* La foto como se va a subir, o su miniatura: entera si nadie la recortó, y si no el cuadro
-   elegido. Nunca se agranda: un recorte muy cercano sale del tamaño que tiene. */
+   elegido. */
 function render(photo, edit, maxSide) {
   if (edit) {
-    const side = Math.max(1, Math.min(maxSide, Math.round(edit.crop.size)))
-    const canvas = canvasOf(side, side)
-    drawCrop(canvas.getContext('2d'), photo, edit, side)
+    const { width, height } = cropOutput(edit.crop.size, maxSide)
+    const canvas = canvasOf(width, height)
+    drawCrop(canvas.getContext('2d'), photo, edit, width)
     return canvas
   }
   const { width, height } = fitInside(photo.width, photo.height, maxSide)

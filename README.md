@@ -51,7 +51,7 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
 - Lleva de una a cuatro fotos. Se achican en el teléfono antes de subirlas (1280 px de lado,
   unos 200 KB cada una) y viven en un bucket aparte, que hay que nombrar en la política de
   seguridad de `public/_headers`.
-- Tocando una foto se la puede recortar: un cuadro fijo y cuadrado —así se ve en el feed—, y
+- Tocando una foto se la puede recortar: un cuadro fijo y vertical, de 3 a 4 —así se ve en el feed—, y
   la foto se mueve arrastrando y se acerca pellizcando, con la barra o con la rueda. También
   se gira. La que nadie recorta se sube entera.
 - El contacto es el WhatsApp del perfil: para publicar hacen falta el WhatsApp y la

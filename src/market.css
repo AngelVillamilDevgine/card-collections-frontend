@@ -437,13 +437,15 @@
 .market-kind input:disabled { cursor: default; }
 .market-kind input:disabled + span { background: var(--paper); color: var(--ink2); }
 
-/* LAS FOTOS: cuatro lugares en fila. La primera es la portada del feed. */
+/* LAS FOTOS: cuatro lugares en fila. La primera es la portada del feed. Cada lugar tiene la
+   forma de la foto en el feed —vertical, 3 a 4—, así la miniatura muestra lo que se va a ver. */
 .market-photos-block { display: flex; flex-direction: column; gap: 8px; }
 .market-photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .market-photo {
   position: relative;
-  /* 100% menos el borde de arriba y el de abajo: si no, el lugar sale 2 px más alto que ancho. */
-  padding-top: calc(100% - 2px);
+  /* Cuatro tercios del ancho de ADENTRO: el borde de los costados le saca 2 px a ese ancho, y
+     sin descontarlos (2 × 4/3) el lugar sale un par de píxeles más alto de lo que corresponde. */
+  padding-top: calc(133.3333% - 2.6667px);
   overflow: hidden;
   border: 1px solid var(--line2);
   border-radius: 10px;
@@ -627,17 +629,19 @@
 }
 .market-crop-hint { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink2); }
 /* El cuadro: tan ancho como entre, pero sin pasarse del alto de la pantalla (con el teléfono
-   acostado, un cuadro al ancho entero dejaba los botones fuera de vista). */
-.market-crop-stage { width: min(100%, max(220px, calc(100vh - 340px))); margin: 0 auto; }
-.market-crop-square {
+   acostado, un cuadro al ancho entero dejaba los botones fuera de vista). Es VERTICAL, de 3 a
+   4, así que su alto son cuatro tercios del ancho: lo que le queda a la pantalla, sacando los
+   340 px del resto, por tres cuartos. */
+.market-crop-stage { width: min(100%, max(220px, calc((100vh - 340px) * 0.75))); margin: 0 auto; }
+.market-crop-frame {
   position: relative;
-  padding-top: calc(100% - 2px);
+  padding-top: calc(133.3333% - 2.6667px); /* 4/3 del ancho de adentro: ver `.market-photo` */
   overflow: hidden;
   border: 1px solid var(--line2);
   border-radius: 12px;
   background: var(--white);
 }
-.market-crop-square canvas {
+.market-crop-frame canvas {
   position: absolute;
   top: 0;
   left: 0;
@@ -648,8 +652,8 @@
   touch-action: none;
   cursor: grab;
 }
-.market-crop-square canvas:active { cursor: grabbing; }
-.market-crop-square canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.market-crop-frame canvas:active { cursor: grabbing; }
+.market-crop-frame canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 /* La regla de los tercios, que es lo que trae cualquier recorte: ayuda a centrar una carta.
    Cada línea es un píxel oscuro y uno claro pegados, para que se vea sobre cualquier foto. */
 .market-crop-grid {

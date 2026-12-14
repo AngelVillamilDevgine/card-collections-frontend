@@ -16,6 +16,7 @@ import {
 } from '../src/listing.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
+  CROP_ASPECT, cropHeight, cropOutput,
 } from '../src/photo.js'
 
 /* Los catálogos de verdad, armados como los arma `loadCatalogs`. */
@@ -311,68 +312,99 @@ test('la foto se achica sin deformarse y nunca se agranda', () => {
   assert.deepEqual(fitInside(10000, 3, 1280), { width: 1280, height: 1 })
 })
 
-/* --- EL RECORTE. Un cuadro fijo y cuadrado sobre la foto: { x, y, size } en píxeles de la
-   foto. Lo que se prueba acá es la cuenta; que el dibujo coincida con ella lo mira la prueba
-   con clicks, que lee los píxeles de lo que se sube. */
+/* --- EL RECORTE. Un cuadro fijo y VERTICAL sobre la foto, de 3 a 4 como la tarjeta del feed:
+   { x, y, size } en píxeles de la foto, donde `size` es el ANCHO del cuadro y su alto sale de
+   la proporción. Lo que se prueba acá es la cuenta; que el dibujo coincida con ella lo mira la
+   prueba con clicks, que lee los píxeles de lo que se sube.
+   Las fotos de estos tests miden 3600×2400 (acostada) y 2400×3600 (parada) para que las
+   cuentas den números redondos. */
+
+test('el cuadro del recorte tiene la proporción de la foto de la tarjeta: 3 a 4, en los tres lugares', () => {
+  assert.equal(CROP_ASPECT, 3 / 4)
+  assert.equal(cropHeight(1800), 2400)
+  /* La tarjeta del feed, el cuadro del recorte y la miniatura del formulario son la MISMA
+     proporción: si una cambia sola, lo que se recorta deja de ser lo que se ve. Las tres van
+     con `padding-top` (los Android viejos no tienen `aspect-ratio`). */
+  const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
+  for (const selector of ['.market-card-photo', '.market-crop-frame', '.market-photo']) {
+    const rule = css.match(new RegExp(`\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`))
+    assert.ok(rule, `no encontré la regla de ${selector}`)
+    const percent = rule[1].match(/padding-top:\s*(?:calc\()?([\d.]+)%/)
+    assert.ok(percent, `${selector} no tiene su alto en porcentaje del ancho`)
+    assert.ok(Math.abs(Number(percent[1]) / 100 - 1 / CROP_ASPECT) < 0.001, `${selector}: ${percent[1]}% no es 3 a 4`)
+  }
+})
 
 test('el recorte arranca LLENANDO el cuadro, centrado: lo que el feed ya mostraba de esa foto', () => {
-  assert.deepEqual(coverCrop(4000, 3000), { x: 500, y: 0, size: 3000 })
-  assert.deepEqual(coverCrop(3000, 4000), { x: 0, y: 500, size: 3000 })
-  assert.deepEqual(coverCrop(1000, 1000), { x: 0, y: 0, size: 1000 })
+  /* Acostada: el cuadro toma todo el alto y sobra a los costados. */
+  assert.deepEqual(coverCrop(3600, 2400), { x: 900, y: 0, size: 1800 })
+  /* Más parada que 3 a 4 (la foto de cualquier teléfono): todo el ancho, y sobra arriba y abajo. */
+  assert.deepEqual(coverCrop(2400, 3600), { x: 0, y: 200, size: 2400 })
+  /* Justo de 3 a 4: entra entera y no sobra nada. */
+  assert.deepEqual(coverCrop(1200, 1600), { x: 0, y: 0, size: 1200 })
+  /* Cuadrada (una que se recortó con el cuadro de antes): pierde los costados. */
+  assert.deepEqual(coverCrop(1000, 1000), { x: 125, y: 0, size: 750 })
 })
 
 test('«entera» es el cuadro donde entra toda la foto, con blanco repartido a los dos lados', () => {
-  assert.deepEqual(wholeCrop(4000, 3000), { x: 0, y: -500, size: 4000 })
-  assert.deepEqual(wholeCrop(3000, 4000), { x: -500, y: 0, size: 4000 })
+  assert.deepEqual(wholeCrop(3600, 2400), { x: 0, y: -1200, size: 3600 })
+  assert.deepEqual(wholeCrop(2400, 3600), { x: -150, y: 0, size: 2700 })
 })
 
 test('mover la foto no deja asomar blanco de un solo lado: frena en el borde', () => {
-  const start = coverCrop(4000, 3000) // x 500, sobra 500 de cada lado
+  const start = coverCrop(3600, 2400) // x 900, sobra 900 de cada lado
   /* Arrastrar la foto a la derecha es mirar más a su izquierda. */
-  assert.equal(panCrop(start, 200, 0, 4000, 3000).x, 300)
-  assert.equal(panCrop(start, 5000, 0, 4000, 3000).x, 0)
-  assert.equal(panCrop(start, -5000, 0, 4000, 3000).x, 1000)
+  assert.equal(panCrop(start, 200, 0, 3600, 2400).x, 700)
+  assert.equal(panCrop(start, 5000, 0, 3600, 2400).x, 0)
+  assert.equal(panCrop(start, -5000, 0, 3600, 2400).x, 1800)
   /* En el eje donde la foto llena justo, no hay para dónde moverla. */
-  assert.equal(panCrop(start, 0, 800, 4000, 3000).y, 0)
+  assert.equal(panCrop(start, 0, 800, 3600, 2400).y, 0)
+  /* Y para arriba y para abajo el borde lo pone el ALTO del cuadro, que no es su ancho: en la
+     parada el cuadro mide 2400×3200 y sobran 200 de cada lado. */
+  const tall = coverCrop(2400, 3600)
+  assert.equal(panCrop(tall, 0, 5000, 2400, 3600).y, 0)
+  assert.equal(panCrop(tall, 0, -5000, 2400, 3600).y, 400)
+  assert.equal(panCrop(tall, 300, 0, 2400, 3600).x, 0)
 })
 
 test('con la foto entera a la vista queda centrada, se la arrastre para donde sea', () => {
-  const whole = wholeCrop(4000, 3000)
-  assert.deepEqual(panCrop(whole, 900, 900, 4000, 3000), whole)
+  const whole = wholeCrop(3600, 2400)
+  assert.deepEqual(panCrop(whole, 900, 900, 3600, 2400), whole)
   /* A medio camino: el eje que ya cubre se puede mover, el que no, sigue centrado. */
-  const mid = clampCrop({ x: 0, y: 0, size: 3500 }, 4000, 3000)
-  assert.deepEqual(mid, { x: 0, y: -250, size: 3500 })
-  assert.equal(panCrop(mid, -9999, 0, 4000, 3000).x, 500)
+  const mid = clampCrop({ x: 0, y: 0, size: 2700 }, 3600, 2400)
+  assert.deepEqual(mid, { x: 0, y: -600, size: 2700 })
+  assert.equal(panCrop(mid, -9999, 0, 3600, 2400).x, 900)
 })
 
 test('acercar deja quieto el punto que se toca', () => {
-  const start = coverCrop(4000, 3000)
+  const start = coverCrop(3600, 2400)
   /* El punto a un cuarto del ancho y tres cuartos del alto del cuadro, antes y después. */
-  const at = (c) => [c.x + c.size * 0.25, c.y + c.size * 0.75]
-  const closer = zoomCrop(start, 2, 4000, 3000, 0.25, 0.75)
-  assert.equal(closer.size, 1500)
+  const at = (c) => [c.x + c.size * 0.25, c.y + cropHeight(c.size) * 0.75]
+  const closer = zoomCrop(start, 2, 3600, 2400, 0.25, 0.75)
+  assert.equal(closer.size, 900)
   assert.deepEqual(at(closer), at(start))
   /* Sin decir dónde, el que queda quieto es el centro. */
-  const centered = zoomCrop(start, 2, 4000, 3000)
-  assert.deepEqual([centered.x + centered.size / 2, centered.y + centered.size / 2], [2000, 1500])
+  const centered = zoomCrop(start, 2, 3600, 2400)
+  assert.deepEqual([centered.x + centered.size / 2, centered.y + cropHeight(centered.size) / 2], [1800, 1200])
 })
 
 test('no se puede alejar más que hasta que entre entera, ni acercar más que cuatro veces', () => {
-  const start = coverCrop(4000, 3000)
-  assert.deepEqual(zoomCrop(start, 0.01, 4000, 3000), wholeCrop(4000, 3000))
-  assert.equal(zoomCrop(start, 100, 4000, 3000).size, 750)
-  assert.deepEqual(cropLimits(4000, 3000), { min: 750, max: 4000 })
-  /* En una foto mediana el piso son 320 px: más cerca se sube un pedacito borroso. */
+  const start = coverCrop(3600, 2400)
+  assert.deepEqual(zoomCrop(start, 0.01, 3600, 2400), wholeCrop(3600, 2400))
+  assert.equal(zoomCrop(start, 100, 3600, 2400).size, 450)
+  assert.deepEqual(cropLimits(3600, 2400), { min: 450, max: 3600 })
+  assert.deepEqual(cropLimits(2400, 3600), { min: 600, max: 2700 })
+  /* En una foto mediana el piso son 320 px de ancho: más cerca se sube un pedacito borroso. */
   assert.equal(cropLimits(1000, 800).min, 320)
   /* Y una chiquita, que ya está por debajo de eso, no se acerca más que hasta llenar. */
-  assert.deepEqual(cropLimits(300, 200), { min: 200, max: 300 })
-  assert.equal(zoomCrop(coverCrop(300, 200), 5, 300, 200).size, 200)
+  assert.deepEqual(cropLimits(300, 200), { min: 150, max: 300 })
+  assert.equal(zoomCrop(coverCrop(300, 200), 5, 300, 200).size, 150)
 })
 
 test('un recorte que llega con cualquier cosa se acomoda adentro de lo posible', () => {
-  assert.deepEqual(clampCrop({ x: -900, y: 9000, size: 1000 }, 4000, 3000), { x: 0, y: 2000, size: 1000 })
-  assert.deepEqual(clampCrop({ x: 0, y: 0, size: 99999 }, 4000, 3000), wholeCrop(4000, 3000))
-  assert.equal(clampCrop({ x: 0, y: 0, size: 1 }, 4000, 3000).size, 750)
+  assert.deepEqual(clampCrop({ x: -900, y: 9000, size: 1200 }, 3600, 2400), { x: 0, y: 800, size: 1200 })
+  assert.deepEqual(clampCrop({ x: 0, y: 0, size: 99999 }, 3600, 2400), wholeCrop(3600, 2400))
+  assert.equal(clampCrop({ x: 0, y: 0, size: 1 }, 3600, 2400).size, 450)
 })
 
 test('girada un cuarto de vuelta, la foto cambia el ancho por el alto', () => {
@@ -383,16 +415,28 @@ test('girada un cuarto de vuelta, la foto cambia el ancho por el alto', () => {
 })
 
 test('la barra de acercar va de «entera» a lo más cerca, y vuelve al mismo lugar', () => {
-  assert.equal(sizeAt(0, 4000, 3000), 4000)
-  assert.ok(Math.abs(sizeAt(1, 4000, 3000) - 750) < 1e-6)
-  assert.equal(positionOf(4000, 4000, 3000), 0)
-  assert.ok(Math.abs(positionOf(750, 4000, 3000) - 1) < 1e-9)
+  assert.equal(sizeAt(0, 3600, 2400), 3600)
+  assert.ok(Math.abs(sizeAt(1, 3600, 2400) - 450) < 1e-6)
+  assert.equal(positionOf(3600, 3600, 2400), 0)
+  assert.ok(Math.abs(positionOf(450, 3600, 2400) - 1) < 1e-9)
   for (const position of [0.1, 0.37, 0.5, 0.9]) {
-    assert.ok(Math.abs(positionOf(sizeAt(position, 4000, 3000), 4000, 3000) - position) < 1e-9)
+    assert.ok(Math.abs(positionOf(sizeAt(position, 3600, 2400), 3600, 2400) - position) < 1e-9)
   }
   /* Llenar el cuadro cae en el medio de la barra, no en una punta: se puede ir para los dos lados. */
-  const cover = positionOf(coverCrop(4000, 3000).size, 4000, 3000)
+  const cover = positionOf(coverCrop(3600, 2400).size, 3600, 2400)
   assert.ok(cover > 0.1 && cover < 0.9, String(cover))
-  /* Una foto cuadrada y chiquita no tiene recorrido: la barra no puede dividir por cero. */
-  assert.equal(positionOf(200, 200, 200), 0)
+  /* Una foto chiquita y justo de 3 a 4 no tiene recorrido: la barra no puede dividir por cero. */
+  assert.equal(positionOf(150, 150, 200), 0)
+})
+
+test('lo que se sube de un recorte es vertical, de 3 a 4, y el lado largo no pasa del máximo', () => {
+  /* Un recorte grande se achica hasta que su ALTO es el máximo. */
+  assert.deepEqual(cropOutput(1800, 1280), { width: 960, height: 1280 })
+  assert.deepEqual(cropOutput(960, 1280), { width: 960, height: 1280 })
+  /* Uno chico sale del tamaño que tiene: nunca se agranda. */
+  assert.deepEqual(cropOutput(600, 1280), { width: 600, height: 800 })
+  /* La miniatura del formulario. */
+  assert.deepEqual(cropOutput(2400, 320), { width: 240, height: 320 })
+  /* Y nunca un lado en cero: el canvas no se podría dibujar. */
+  assert.deepEqual(cropOutput(0.2, 1280), { width: 1, height: 1 })
 })
