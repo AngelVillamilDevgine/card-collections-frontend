@@ -115,6 +115,10 @@ body:has(.panel-page) {
   --p-dev-android: #b8770a; --p-dev-iphone: #2f6fd0; --p-dev-windows: #0f8f7e;
   --p-dev-mac: #8e4fb0; --p-dev-ipad: #6b6258; --p-dev-linux: #d2552b;
   --p-dev-chromeos: #4f8f2f; --p-dev-tv: #c7417f; --p-dev-consola: #5f6b82; --p-dev-otro: #8d8a7c;
+  /* El verde del logo de WhatsApp («Invitar»). El de la marca (#25d366) sobre blanco da 2,0:
+     en claro va uno más oscuro, que pasa 3:1 sobre la tarjeta y sobre el papel. */
+  --p-wa: #178a45;
+  --p-wa-tint: rgba(23, 138, 69, 0.09);
   /* La cáscara de la página (que ocupa la pantalla, la barra afuera de lo que scrollea, la
      barra lateral a la vista en escritorio) es la de toda la app: `.full-page`, en
      `styles.css`. Acá va sólo lo propio: los colores. */
@@ -150,6 +154,8 @@ body:has(.panel-page) {
   --p-dev-android: #e6b13c; --p-dev-iphone: #7fa8e6; --p-dev-windows: #7fd0c0;
   --p-dev-mac: #c78fd6; --p-dev-ipad: #f3ead7; --p-dev-linux: #f08a5d;
   --p-dev-chromeos: #9ed27e; --p-dev-tv: #f28ab2; --p-dev-consola: #b8c1d1; --p-dev-otro: #8d8a7c;
+  --p-wa: #25d366;        /* el verde de la marca: sobre la noche sí se ve */
+  --p-wa-tint: rgba(37, 211, 102, 0.1);
 }
 /* Lo que scrollea es `.page-scroll`, de `styles.css` (`.panel-scroll` queda como nombre para
    frenarlo con un modal abierto, más abajo). El telón de los modales se corre lo mismo que la
@@ -926,6 +932,75 @@ body:has(.panel-page) {
   font-variant-numeric: tabular-nums;
 }
 .panel-modal .user-facts dd a { color: var(--p-accent); text-underline-offset: 3px; }
+
+/* ----------------------------- el grupo de WhatsApp ----------------------------- */
+/* «INVITAR» (2026-12-15): un enlace con forma de botón, con el logo de WhatsApp en su verde
+   (`--p-wa`, uno por tema) y el texto en la tinta de siempre: el verde de la marca no da
+   contraste para llevar letras encima ni para ser letra. Es el mismo en la lista y en la ficha
+   (`.big`, con el alto de los otros botones de la ficha). */
+.panel-invite {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px 4px 9px;
+  border: 1px solid var(--p-wa);
+  border-radius: 999px;
+  background: var(--p-card);
+  color: var(--p-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.panel-invite .panel-wa { flex: none; color: var(--p-wa); }
+/* El blanco de toque llega a 44 px sin agrandar el renglón: se estira sólo a lo alto. */
+.panel-invite::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+.panel-invite:active { background: var(--p-wa-tint); }
+.panel-invite:focus-visible { outline: 2px solid var(--p-text); outline-offset: 2px; }
+@media (hover: hover) {
+  .panel-invite:hover { background: var(--p-wa-tint); }
+}
+.panel-invite.big { min-height: 44px; padding: 10px 18px 10px 14px; font-size: 14px; }
+.panel-invite.big::after { content: none; }
+
+/* La columna «Grupo» de la lista: alineada a la izquierda, pegada a la cuenta, y sin partirse.
+   Con el botón adentro el renglón mide 44 px, que es lo que pide un dedo. */
+.stats table.people th.left, .stats table.people td.left { text-align: left; }
+.stats table.people td.wa-cell { padding-top: 6px; padding-bottom: 6px; white-space: nowrap; }
+.stats table.people .panel-group { color: var(--p-text2); }
+.stats table.people .panel-group.in { color: var(--p-text); font-weight: 600; }
+.stats table.people .dim .panel-group { color: inherit; }
+
+/* Una marca que no se pudo anotar: en el rojo de alarma, con «Reintentar» al lado. */
+.panel-group-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--p-bad);
+}
+
+/* El bloque del grupo en la ficha de una cuenta, separado del perfil por una línea. */
+.panel-modal .user-group { margin: 0 0 18px; padding-top: 14px; border-top: 1px solid var(--p-line); }
+.panel-modal .user-group h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--p-text3);
+}
+/* Lo que sigue a ese bloque (la clave provisoria) también va debajo de su línea. */
+.panel-modal .user-group + .user-action { padding-top: 16px; border-top: 1px solid var(--p-line); }
 
 /* LOS AVISOS (NoticesAdmin.jsx): el formulario con el que Angel le manda un cartel a todos.
    Todo cuelga de `.stats`, como el resto del panel, para no pegarle a la app. Los botones

@@ -137,6 +137,18 @@ primero, o cuando la página se va), sólo con sesión. Se leen en el panel, en 
 (`#panel/buttons`): del más usado al menos usado, con cuántas personas distintas tocaron cada
 uno y, al final, los que no tocó nadie. Los toques de las cuentas admin no entran.
 
+## El grupo de WhatsApp, en el panel
+
+En **Usuarios** (`#panel/users`) cada cuenta dice en qué está respecto del grupo de WhatsApp de
+la app: **Invitar** (dejó su WhatsApp y nadie le escribió), **Invitado** con la fecha, o **En el
+grupo**. «Invitar» abre el chat de esa persona con la invitación ya escrita y deja anotado que se
+la invitó; el filtro «Grupo» da la lista de a quién falta escribirle, y en la ficha de cada
+cuenta se marca que ya entró o se saca una marca puesta de más.
+
+El texto de la invitación y las cuentas de estado viven en `src/group.js`, que viaja con el
+panel. **El enlace del grupo no está en este repo** (es público): llega del servidor, en el
+resumen del admin (`groupLink`). Sin él no se ofrece «Invitar»; lo ata `test/group.test.js`.
+
 ## El marco y el encabezado de cada pantalla
 
 Las tres pantallas —el inicio, el Mercado y el Panel— comparten **un marco** y **un

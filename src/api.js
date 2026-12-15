@@ -191,6 +191,14 @@ export const saveProfile = (profile) => request('/profile', { method: 'PUT', jso
 export const resetUserPassword = (username) =>
   request('/admin/reset-password', { method: 'POST', json: { usuario: username } })
 
+/* EL GRUPO DE WHATSAPP: anotar que a una cuenta ya se la invitó (`invited`) o que ya está
+   adentro (`member`). Sólo viaja la marca que cambia; contesta cómo quedó. Va con `keepalive`
+   porque tocar «Invitar» abre WhatsApp en ese mismo instante, y en el teléfono eso saca la
+   página de adelante: el pedido tiene que terminar igual, o la invitación quedaría sin anotar
+   y esa persona volvería a figurar como «para invitar». */
+export const setGroupState = (username, change) =>
+  request('/admin/group', { method: 'POST', json: { usuario: username, ...change }, keepalive: true })
+
 /* LOS AVISOS. Cerrar uno lo deja anotado en la cuenta; publicarlos es sólo del admin (a otro
    el servidor le contesta 404). Las tres acciones del admin devuelven la lista actualizada. */
 export const markNoticeSeen = (id) => request('/notice/seen', { method: 'POST', json: { id } })

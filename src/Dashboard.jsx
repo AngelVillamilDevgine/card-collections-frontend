@@ -5,7 +5,8 @@
 // detalle. Si alguna vez se cobra algo, se le cobra a los que vuelven.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnEscape, useCloseOnBack, trapFocus } from './dialog'
-import { fetchAdminSummary, fetchButtonUses, resetUserPassword } from './api'
+import { fetchAdminSummary, fetchButtonUses, resetUserPassword, setGroupState } from './api'
+import { inviteHref, groupStatus, groupRank, canInvite, applyGroupChange, localDay, GROUP_STATES } from './group'
 import { rankUses, USE_ZONES } from './use-labels'
 import { funnelStations, SOURCE_NAMES } from './funnel'
 import { albumPercent } from './collections'
@@ -318,7 +319,56 @@ function SourcesModal({ rows, periodLabel, since, from, onClose }) {
 
    La provisoria se muestra UNA vez, grande y con «Copiar»: el servidor no la guarda en
    claro en ningún lado, así que si se cierra la ficha sin copiarla hay que generar otra. */
-function UserModal({ user, onClose, onSessionExpired }) {
+/* EL LOGO DE WHATSAPP, para «Invitar». Un SVG y no un emoji, por lo de siempre; el color lo
+   pone la hoja (`--p-wa`), que tiene uno por tema. */
+function WhatsAppLogo({ size = 16 }) {
+  return (
+    <svg className="panel-wa" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+    </svg>
+  )
+}
+
+/* «INVITAR»: abre el chat de esa persona con la invitación al grupo ya escrita (`inviteHref`) y
+   deja anotado que se la invitó. Es un ENLACE de verdad y no un `window.open`: en el teléfono
+   abre la app de WhatsApp, y un bloqueador de ventanas no lo frena. El click del medio abre lo
+   mismo, así que también anota. */
+function InviteLink({ person, link, onInvite, className, children = 'Invitar' }) {
+  return (
+    <a className={className} href={inviteHref(person.profile.whatsapp, person.profile.firstName, link)}
+       target="_blank" rel="noopener noreferrer"
+       onClick={() => onInvite(person)} onAuxClick={(e) => { if (e.button === 1) onInvite(person) }}>
+      <WhatsAppLogo />
+      {children}
+    </a>
+  )
+}
+
+/* Lo que dice la ficha de una cuenta sobre el grupo, en una frase. */
+function groupNote(person, link) {
+  const status = groupStatus(person)
+  const invited = person.group?.invited ? ` Se le mandó la invitación el ${formatDayMonth(person.group.invited)}.` : ''
+  if (status === 'member') return `Ya está en el grupo.${invited}`
+  if (status === 'invited') return `${invited.trim()} Todavía no figura en el grupo.`
+  if (status === 'none') return 'No dejó su WhatsApp: no hay a dónde mandarle la invitación.'
+  return link
+    ? 'Dejó su WhatsApp y todavía no se le mandó la invitación.'
+    : 'Dejó su WhatsApp y todavía no se le mandó la invitación. Falta el enlace del grupo en el servidor (DBZ_GRUPO_URL): sin eso no se puede armar el mensaje.'
+}
+
+/* La celda «Grupo» de cada renglón: el botón para quien falta invitar y, para el resto, en qué
+   está. Qué es cada estado lo dice `groupStatus`, la misma cuenta del filtro y de la ficha. */
+function GroupCell({ person, link, onInvite }) {
+  const status = groupStatus(person)
+  if (status === 'member') return <span className="panel-group in">En el grupo</span>
+  if (status === 'invited') return <span className="panel-group">Invitado {formatDayMonth(person.group.invited)}</span>
+  if (status === 'none') return '—'
+  return canInvite(person, link)
+    ? <InviteLink person={person} link={link} onInvite={onInvite} className="panel-invite" />
+    : <span className="panel-group">Sin invitar</span>
+}
+
+function UserModal({ user, onClose, onSessionExpired, group }) {
   const [step, setStep] = useState('idle') // idle | confirm | working | done
   const [temp, setTemp] = useState(null)
   const [error, setError] = useState(null)
@@ -373,6 +423,35 @@ function UserModal({ user, onClose, onSessionExpired }) {
       </dl>
       {user.mustChange && step !== 'done' && (
         <p className="user-note">Tiene una clave provisoria que todavía no cambió.</p>
+      )}
+
+      {/* EL GRUPO DE WHATSAPP: en qué está esta cuenta y las marcas a mano. La lista sólo
+          invita; acá además se dice que ya está adentro, o se saca una marca puesta de más.
+          El renglón de estado es una región viva que está siempre: lo que cambia es su texto. */}
+      {group && (
+        <div className="user-group">
+          <h3>Grupo de WhatsApp</h3>
+          <p className="user-note" role="status">{groupNote(user, group.link)}</p>
+          {group.error && <p className="user-error">{group.error.text}</p>}
+          <div className="user-buttons">
+            {canInvite(user, group.link) && (
+              <InviteLink person={user} link={group.link} onInvite={(p) => group.onChange(p, { invited: true })}
+                          className="panel-invite big">
+                {user.group?.invited ? 'Invitar de nuevo' : 'Invitar'}
+              </InviteLink>
+            )}
+            <button type="button" className="user-button quiet" disabled={group.busy}
+                    onClick={() => group.onChange(user, { member: !user.group?.member })}>
+              {user.group?.member ? 'No está en el grupo' : 'Ya está en el grupo'}
+            </button>
+            {user.group?.invited && !user.group?.member && (
+              <button type="button" className="user-button quiet" disabled={group.busy}
+                      onClick={() => group.onChange(user, { invited: false })}>
+                Quitar la invitación
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Una región viva siempre en el DOM: la confirmación, el resultado y los errores
@@ -650,6 +729,13 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
       .catch((e) => (e?.sessionExpired ? onSessionExpired?.() : setError(e.message)))
   }, [])
 
+  /* UN CAMBIO EN UNA CUENTA DE LA LISTA (hoy, las marcas del grupo de WhatsApp) SE GUARDA ACÁ,
+     en el resumen, y no en la pantalla de cuentas: esa pantalla se desmonta al volver a los
+     números, y con las marcas adentro una cuenta recién invitada volvía a ofrecer «Invitar»
+     —que es justo escribirle dos veces a alguien—. */
+  const patchPerson = (username, patch) =>
+    setSummary((s) => s && { ...s, gente: s.gente.map((g) => (g.usuario === username ? { ...g, ...patch } : g)) })
+
   /* Con un modal abierto encima (los aparatos), Escape es SUYO: los dos escuchan en
      `window`, y sin esta guarda un Escape cerraba el modal Y el panel — dos
      `history.back()` seguidos. Se mira el DOM y no un estado porque el modal vive
@@ -760,7 +846,7 @@ export default function Dashboard({ onClose, onSessionExpired, collections, view
               {error && <p className="nothing">{error}</p>}
               {!summary && !error && <p className="nothing">Buscando…</p>}
               {summary && (isUsers
-                ? <UsersPage d={summary} collections={collections ?? []} onSessionExpired={onSessionExpired} />
+                ? <UsersPage d={summary} collections={collections ?? []} onSessionExpired={onSessionExpired} onPatchPerson={patchPerson} />
                 : <DashboardBody d={summary} collections={collections ?? []} period={period}
                                  onOpenUsers={() => onOpenView?.('users')}
                                  onOpenButtons={() => onOpenView?.('buttons')}
@@ -906,7 +992,7 @@ function collectionsWithTotals(d, collections) {
    lista de usuarios, lo cual es medio falopa; me gustaría que me redirija a otra
    pantalla así puedo agregarle filtros». Acá queda el dibujo y el orden; QUIÉN entra en
    la lista lo decide quien la usa, que es lo que deja filtrarla sin tocar esto. */
-function PeopleTable({ people, byCollection, onSelectUser, sort, sortBy }) {
+function PeopleTable({ people, byCollection, onSelectUser, sort, sortBy, group }) {
   /* LAS COLUMNAS SE ORDENAN, y cada una sabe de qué sacar su valor. Una sola lista para el
      encabezado y para el criterio: si se separaran, agregar una columna dejaría un botón
      que ordena por otra cosa. Lo pidió Angel.
@@ -915,6 +1001,12 @@ function PeopleTable({ people, byCollection, onSelectUser, sort, sortBy }) {
      ordenada del servidor: la tabla no cambia de aspecto hasta que la tocás. */
   const columns = useMemo(() => [
     { id: 'username', label: 'Cuenta', getValue: (g) => g.usuario.toLowerCase(), isText: true },
+    /* EL GRUPO DE WHATSAPP VA SEGUNDO, pegado a la cuenta: en el teléfono la tabla scrollea de
+       costado, y es donde más se usa «Invitar» —abre WhatsApp ahí mismo—. Al final de la fila
+       había que correrla para cada persona y la cuenta quedaba fuera de pantalla. Ordenando por
+       esta columna quedan arriba los que falta invitar. Sin `group` (un servidor de antes) no
+       hay columna. */
+    ...(group ? [{ id: 'group', label: 'Grupo', hint: 'El grupo de WhatsApp', left: true, getValue: groupRank }] : []),
     { id: 'signup', label: 'Alta', getValue: (g) => g.alta ?? '' },
     { id: 'lastSeen', label: 'Última', getValue: (g) => g.ultima ?? '' },
     { id: 'days', label: 'Días', hint: 'Días distintos en que usó la app', getValue: (g) => g.dias },
@@ -927,7 +1019,7 @@ function PeopleTable({ people, byCollection, onSelectUser, sort, sortBy }) {
         }))
       : [{ id: 'cards', label: 'Cartas', getValue: (g) => g.cartas }, { id: 'album', label: 'Álbum', getValue: () => 0 }]),
     { id: 'duplicates', label: 'Repes', getValue: (g) => g.repetidas },
-  ], [byCollection])
+  ], [byCollection, !!group])
 
   /* EL ORDEN ELEGIDO ES DE QUIEN USA LA TABLA, no de la tabla, y por eso llega por prop.
      Viviendo acá se perdía en el peor momento: filtrando, cualquier combinación que
@@ -957,7 +1049,8 @@ function PeopleTable({ people, byCollection, onSelectUser, sort, sortBy }) {
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.id} title={c.hint} aria-sort={sort.column === c.id ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+                <th key={c.id} title={c.hint} className={c.left ? 'left' : undefined}
+                    aria-sort={sort.column === c.id ? (sort.desc ? 'descending' : 'ascending') : undefined}>
                   <button type="button" className="sort" onClick={() => sortBy(c.id)}>
                     {c.label}
                     {/* La flecha sólo en la columna por la que se está ordenando: una en
@@ -984,6 +1077,13 @@ function PeopleTable({ people, byCollection, onSelectUser, sort, sortBy }) {
                     {g.usuario}
                   </button>
                 </td>
+                {/* `wa-cell` y no `group`: `.stats .group` ya es el bloque de barras del panel, y con
+                    ese nombre la celda dejaba de ser una celda. */}
+                {group && (
+                  <td className="left wa-cell">
+                    <GroupCell person={g} link={group.link} onInvite={group.onInvite} />
+                  </td>
+                )}
                 <td>{formatDayMonth(g.alta)}</td>
                 <td>{formatDayMonth(g.ultima)}</td>
                 <td>{g.dias}</td>
@@ -1061,11 +1161,22 @@ const haystack = (g) =>
    que ya significa «todas», ni el texto visible, que cambiaría el filtro si se reescribe. */
 const NO_PROVINCE = '\u0000sin-provincia'
 
-function UsersPage({ d, collections, onSessionExpired }) {
+function UsersPage({ d, collections, onSessionExpired, onPatchPerson }) {
+  /* La cuenta de la ficha abierta, por su NOMBRE y no por el objeto: la ficha tiene que ver
+     las marcas del grupo que se le acaban de cambiar, y el objeto de cuando se la abrió ya es viejo. */
   const [selectedUser, setSelectedUser] = useState(null)
   const [query, setQuery] = useState('')
   const [province, setProvince] = useState('')
   const [facets, setFacets] = useState({})
+  /* EL GRUPO DE WHATSAPP (2026-12-15; `group.js`): a quién falta invitar, a quién ya se invitó
+     y quién ya está. Un servidor de antes no manda `groupLink` —ni `null`—: ahí no se dibuja
+     nada de esto. Con `null` (el servicio no tiene el enlace) el seguimiento anda y lo único
+     que falta es el botón «Invitar». */
+  const tracksGroup = 'groupLink' in d
+  const groupLink = d.groupLink ?? null
+  const [groupFilter, setGroupFilter] = useState('')
+  const [groupError, setGroupError] = useState(null)
+  const [groupSaving, setGroupSaving] = useState(0)
   /* El orden vive acá y no en la tabla: ver la nota de `PeopleTable`. */
   const [sort, setSort] = useState(() => ({ column: null, desc: true }))
   const sortBy = (id) =>
@@ -1082,6 +1193,7 @@ function UsersPage({ d, collections, onSessionExpired }) {
       if (province === NO_PROVINCE && g.profile?.province) return false
       if (province && province !== NO_PROVINCE && g.profile?.province !== province) return false
     }
+    if (exceptId !== 'group' && groupFilter && groupStatus(g) !== groupFilter) return false
     for (const f of USER_FACETS) {
       if (f.id === exceptId) continue
       const want = facets[f.id]
@@ -1090,9 +1202,47 @@ function UsersPage({ d, collections, onSessionExpired }) {
     }
     return true
   }
-  const shown = useMemo(() => people.filter((g) => passes(g)), [people, query, province, facets])
+  const shown = useMemo(() => people.filter((g) => passes(g)), [people, query, province, facets, groupFilter])
   const countFor = (f, side) =>
     people.filter((g) => passes(g, f.id) && (side === 'yes' ? f.test(g) : !f.test(g))).length
+  /* Cuántas hay en cada estado del grupo, con los OTROS filtros puestos, como todos los
+     números de esta fila: cada uno promete lo que va a pasar al elegirlo. */
+  const groupCount = (status) => people.filter((g) => passes(g, 'group') && groupStatus(g) === status).length
+
+  /* ANOTAR UNA MARCA DEL GRUPO: que se invitó a alguien, que ya está adentro, o sacar una.
+     Tres cosas que hay que sostener:
+     · EL PEDIDO SALE EN EL MISMO CLICK. «Invitar» es un enlace que abre WhatsApp, y en el
+       teléfono eso saca esta página de adelante al instante (por eso además va con `keepalive`).
+     · EL DIBUJO CAMBIA UN INSTANTE DESPUÉS, no adentro del click: al cambiar, el enlace que
+       se acaba de tocar deja de dibujarse (pasa a «Invitado hoy»), y sacar un enlace del
+       documento en su propio click es jugar con que el navegador lo siga igual.
+     · SI NO SE PUDO ANOTAR, SE DICE Y SE OFRECE REINTENTAR, y la cuenta vuelve a como estaba:
+       una invitación que no quedó anotada es alguien a quien se le va a escribir dos veces.
+       Reintentar anota lo mismo sin volver a abrir WhatsApp. */
+  function changeGroup(person, change) {
+    const before = person.group
+    let settled = false
+    setGroupError(null)
+    setGroupSaving((n) => n + 1)
+    const saving = setGroupState(person.usuario, change)
+    setTimeout(() => {
+      if (!settled) onPatchPerson(person.usuario, { group: applyGroupChange(before, change, localDay()) })
+    }, 0)
+    saving.then(
+      (r) => { settled = true; onPatchPerson(person.usuario, { group: r.group }) },
+      (e) => {
+        settled = true
+        if (e?.sessionExpired) return onSessionExpired?.()
+        onPatchPerson(person.usuario, { group: before })
+        setGroupError({
+          text: `No se pudo anotar el cambio de ${person.usuario}: ${e.message}`,
+          retry: () => changeGroup(person, change),
+        })
+      },
+    ).finally(() => setGroupSaving((n) => n - 1))
+  }
+  const groupForTable = tracksGroup ? { link: groupLink, onInvite: (g) => changeGroup(g, { invited: true }) } : null
+  const selected = selectedUser ? people.find((g) => g.usuario === selectedUser) : null
 
   /* Las provincias que DE VERDAD aparecen, con cuántos hay en cada una. Las 24 completas
      serían una lista donde veinte opciones dan cero: el desplegable dice qué hay, no qué
@@ -1113,15 +1263,15 @@ function UsersPage({ d, collections, onSessionExpired }) {
       if (p && passes(g, 'province')) count.set(p, (count.get(p) ?? 0) + 1)
     }
     return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  }, [people, query, facets, province])
+  }, [people, query, facets, province, groupFilter])
   const withoutProvince = useMemo(
     () => people.filter((g) => !g.profile?.province && passes(g, 'province')).length,
-    [people, query, facets])
+    [people, query, facets, groupFilter])
 
   /* `plain(query)` y no `query`: un espacio solo no filtra a nadie —`includes('')` es
      siempre cierto— y encendía el renglón «Quedan 48 de 48». */
-  const anyFilter = !!plain(query) || !!province || USER_FACETS.some((f) => facets[f.id])
-  const clear = () => { setQuery(''); setProvince(''); setFacets({}) }
+  const anyFilter = !!plain(query) || !!province || !!groupFilter || USER_FACETS.some((f) => facets[f.id])
+  const clear = () => { setQuery(''); setProvince(''); setFacets({}); setGroupFilter('') }
 
   return (
     <>
@@ -1189,6 +1339,19 @@ function UsersPage({ d, collections, onSessionExpired }) {
             </label>
           ))}
 
+          {/* EL GRUPO DE WHATSAPP: «Para invitar» es la lista de trabajo —dejaron su WhatsApp
+              y nadie les escribió—, y se va achicando sola a medida que se invita. */}
+          {tracksGroup && (
+            <label className="panel-select">
+              <span>Grupo</span>
+              <select value={groupFilter} className={groupFilter ? 'on' : undefined}
+                      onChange={(e) => setGroupFilter(e.target.value)}>
+                <option value="">Todos</option>
+                {GROUP_STATES.map((s) => <option key={s.id} value={s.id}>{s.label} ({groupCount(s.id)})</option>)}
+              </select>
+            </label>
+          )}
+
           <label className="panel-select">
             <span>Provincia</span>
             <select value={province} className={province ? 'on' : undefined}
@@ -1219,16 +1382,24 @@ function UsersPage({ d, collections, onSessionExpired }) {
             <button type="button" className="panel-clear" onClick={clear}>Ver todas</button>
           </p>
         )}
+        {/* Una marca del grupo que no se pudo anotar: va en la misma región viva, para que se lea. */}
+        {groupError && (
+          <p className="panel-group-error">
+            {groupError.text}
+            <button type="button" className="panel-clear" onClick={groupError.retry}>Reintentar</button>
+          </p>
+        )}
       </div>
 
       {shown.length > 0 && (
-        <PeopleTable people={shown} byCollection={byCollection} onSelectUser={setSelectedUser}
-                     sort={sort} sortBy={sortBy} />
+        <PeopleTable people={shown} byCollection={byCollection} onSelectUser={(g) => setSelectedUser(g.usuario)}
+                     sort={sort} sortBy={sortBy} group={groupForTable} />
       )}
       </section>
 
-      {selectedUser && (
-        <UserModal user={selectedUser} onClose={() => setSelectedUser(null)} onSessionExpired={onSessionExpired} />
+      {selected && (
+        <UserModal user={selected} onClose={() => setSelectedUser(null)} onSessionExpired={onSessionExpired}
+                   group={tracksGroup ? { link: groupLink, onChange: changeGroup, busy: groupSaving > 0, error: groupError } : null} />
       )}
     </>
   )
