@@ -12,8 +12,9 @@ import fs from 'node:fs'
 import { COLLECTIONS, withVariants, variantsFor, numbersOf } from '../src/collections.js'
 import {
   TITLE_MAX, PRICE_MAX, parsePrice, formatPrice, cardTitle, buildListing, statusOf, ownerActions, contactUrl,
-  isSold, isOnView, cardParts,
+  isSold, isOnView, cardParts, canShare, publishedOn, mergePage, reloadSize, FEED_PAGE, WANTED_PAGE,
 } from '../src/listing.js'
+import { listingsQuery } from '../src/api.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
   CROP_ASPECT, cropHeight, cropOutput,
@@ -168,12 +169,26 @@ test('sin precio no hay publicación, y «negociable» sólo vale tildado', () =
   assert.equal(buildListing(card({ description: 'x'.repeat(1001) }), catalogs, COLLECTIONS).field, 'description')
 })
 
-test('una publicada a la que se le pasó el plazo es «Vencida», y sólo ésa', () => {
-  assert.deepEqual(statusOf({ status: 'approved', expired: true }), { id: 'expired', label: 'Vencida' })
-  assert.equal(statusOf({ status: 'approved', expired: false }).id, 'approved')
-  /* Pausada y vencida sigue siendo pausada: volver a publicarla le renueva el plazo. */
+/* NO VENCEN (2026-12-14). Angel: «¿por qué después de 30 días se borran? eso no está bien». No se
+   borraban —a los 30 días dejaban de mostrarse hasta que su dueño las renovara—, pero para quien
+   busca era lo mismo. Hoy una publicación en venta sigue a la vista hasta que su dueño la pausa,
+   la vende o la borra: no hay «Vencida», ni «Renovar», ni se le promete un plazo a nadie. */
+test('una publicación no vence: no hay «Vencida» ni «Renovar», y nada habla de un plazo', () => {
+  /* Aunque una respuesta vieja traiga `expired`, no cambia nada. */
+  assert.deepEqual(statusOf({ status: 'approved', expired: true }), { id: 'approved', label: 'Publicada' })
   assert.equal(statusOf({ status: 'paused', expired: true }).id, 'paused')
-  assert.equal(statusOf({ status: 'pending', expired: false }).label, 'En revisión')
+  assert.equal(statusOf({ status: 'pending' }).label, 'En revisión')
+  assert.equal(isOnView({ status: 'approved', expired: true }), true)
+  assert.equal(canShare({ status: 'approved', expired: true }), true)
+  for (const file of ['Market.jsx', 'MarketForm.jsx', 'listing.js', 'use-labels.js', 'market.css']) {
+    const code = fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    assert.doesNotMatch(code, /expired|renew|[Vv]encid|30 días|treinta días/, `${file} todavía habla de un vencimiento`)
+  }
+  /* Como ya pueden durar más de un año, la fecha de una que no es de este año lo dice. */
+  const now = new Date('2027-03-10T12:00:00Z')
+  assert.match(publishedOn({ published: '2027-03-02T15:00:00Z' }, now), /^2 (de )?mar\.?$/)
+  assert.match(publishedOn({ published: '2026-12-02T15:00:00Z' }, now), /^2 (de )?dic\.? (de )?2026$/)
+  assert.equal(publishedOn({ published: 'cualquier cosa' }, now), '')
 })
 
 /* LO VENDIDO SIGUE A LA VISTA (2026-12-10). Angel: «cuando marco algo como vendido no quiero que
@@ -183,13 +198,13 @@ test('una publicada a la que se le pasó el plazo es «Vencida», y sólo ésa',
    prometa a nadie que «deja de mostrarse». */
 test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista, y no se le escribe al vendedor por eso', () => {
   assert.deepEqual(statusOf({ status: 'sold', expired: false }), { id: 'sold', label: 'Vendido' })
-  assert.equal(statusOf({ status: 'sold', expired: true }).id, 'sold', 'una vendida no pasa a «Vencida»: lo vendido no vence')
+  assert.equal(statusOf({ status: 'sold', expired: true }).id, 'sold')
   assert.equal(isSold({ status: 'sold' }), true)
   for (const status of ['draft', 'pending', 'approved', 'paused', 'rejected']) assert.equal(isSold({ status }), false, status)
   /* Lo que ve cualquiera: la misma regla que ON_VIEW en el backend. */
-  for (const listing of [{ status: 'approved', expired: false }, { status: 'sold', expired: false }, { status: 'sold', expired: true }])
+  for (const listing of [{ status: 'approved' }, { status: 'sold' }, { status: 'approved', expired: true }, { status: 'sold', expired: true }])
     assert.equal(isOnView(listing), true, JSON.stringify(listing))
-  for (const listing of [{ status: 'approved', expired: true }, { status: 'pending' }, { status: 'paused' }, { status: 'draft' }, { status: 'rejected' }])
+  for (const listing of [{ status: 'pending' }, { status: 'paused' }, { status: 'draft' }, { status: 'rejected' }])
     assert.equal(isOnView(listing), false, JSON.stringify(listing))
 
   const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
@@ -233,7 +248,7 @@ test('a cada estado, lo que su dueño puede hacer: son los movimientos que acept
   assert.deepEqual(of('draft', { photos: [] }), ['delete'])
   assert.deepEqual(of('pending'), ['delete'])
   assert.deepEqual(of('approved'), ['pause', 'sold', 'delete'])
-  assert.deepEqual(of('approved', { expired: true }), ['renew', 'sold', 'delete'])
+  assert.deepEqual(of('approved', { expired: true }), ['pause', 'sold', 'delete'], 'ya no hay nada que renovar')
   assert.deepEqual(of('paused'), ['resume', 'sold', 'delete'])
   assert.deepEqual(of('sold'), ['delete'])
   assert.deepEqual(of('sold', { expired: true }), ['delete'])
@@ -441,4 +456,67 @@ test('lo que se sube de un recorte es vertical, de 3 a 4, y el lado largo no pas
   assert.deepEqual(cropOutput(2400, 320), { width: 240, height: 320 })
   /* Y nunca un lado en cero: el canvas no se podría dibujar. */
   assert.deepEqual(cropOutput(0.2, 1280), { width: 1, height: 1 })
+})
+
+/* EL FEED VA DE A PÁGINAS (2026-12-14). Angel: «¿por qué no tiene un auto scroll el feed?». Traía
+   las 60 más nuevas y ahí se terminaba. Ahora pide una página y, al llegar abajo, la siguiente.
+   Acá va la cuenta, que no necesita pantalla; que de verdad cargue al scrollear se prueba con
+   clicks. */
+test('las páginas del feed se pegan sin repetir, y releer trae de una vez lo que ya había en pantalla', () => {
+  const loaded = [{ id: 9 }, { id: 8 }, { id: 7 }]
+  /* Entre dos páginas alguien publicó: la segunda vuelve a traer la 7. No se dibuja dos veces. */
+  assert.deepEqual(mergePage(loaded, [{ id: 7 }, { id: 6 }]).map((l) => l.id), [9, 8, 7, 6])
+  assert.deepEqual(mergePage(loaded, []), loaded)
+  assert.deepEqual(mergePage([], loaded), loaded)
+  /* La que ya estaba queda como estaba: no se vuelve a dibujar media grilla. */
+  assert.equal(mergePage(loaded, [{ id: 7, title: 'otra' }])[2], loaded[2])
+  /* Releer después de pausar o borrar: lo que había cargado, ni menos que una página ni más que
+     el techo de un pedido (PAGE_MAX en el backend, que no se puede importar). */
+  assert.equal(reloadSize(0), FEED_PAGE)
+  assert.equal(reloadSize(10), FEED_PAGE)
+  assert.equal(reloadSize(48), 48)
+  assert.equal(reloadSize(5000), 300)
+  assert.equal(FEED_PAGE, 24)
+  assert.equal((FEED_PAGE % 2) + (FEED_PAGE % 3) + (FEED_PAGE % 4), 0, 'la grilla va de a 2, 3 y 4: una página tiene que cerrar el renglón')
+  assert.ok(WANTED_PAGE >= FEED_PAGE && WANTED_PAGE <= 60, 'por número el servidor entrega a lo sumo 60 (IDS_MAX)')
+})
+
+test('lo que se le pide al servidor: la página, el salto y, para «Me faltan», los números', () => {
+  assert.equal(listingsQuery(), '')
+  assert.equal(listingsQuery({ collection: null, kind: null, seller: null, mine: false }), '')
+  assert.equal(listingsQuery({ collection: 'leyenda', kind: 'card', limit: 24, offset: 48 }), '?collection=leyenda&kind=card&limit=24&offset=48')
+  assert.equal(listingsQuery({ limit: 24, offset: 0 }), '?limit=24', 'la primera página no manda el salto')
+  assert.equal(listingsQuery({ mine: true, seller: 7, limit: 24 }), '?seller=7&mine=1&limit=24')
+  assert.equal(listingsQuery({ ids: [5, 9, 2] }), '?ids=5%2C9%2C2')
+  /* Una lista de números vacía se manda igual, y el servidor contesta vacío: si no viajara,
+     «Me faltan» mostraría el feed entero. */
+  assert.equal(listingsQuery({ ids: [] }), '?ids=')
+})
+
+test('el Mercado pide de a páginas, trae más al llegar abajo, y «Me faltan» pide las suyas por número', () => {
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  const api = fs.readFileSync(new URL('../src/api.js', import.meta.url), 'utf8')
+  /* Con sesión y sin ella arman la dirección con la misma función; sin sesión no viaja `mine`. */
+  assert.match(api, /export const fetchListings = \(filters\) => request\(`\/market\/listings\$\{listingsQuery\(filters\)\}`\)/)
+  assert.match(api, /export const fetchPublicListings = \(\{ mine, \.\.\.filters \} = \{\}\) => request\(`\/market\/public\/listings\$\{listingsQuery\(filters\)\}`\)/)
+  /* La primera página; al releer la misma lista, todo lo que ya estaba en pantalla. */
+  assert.match(market, /const size = shownTab === 'wanted' \? WANTED_PAGE : same \? reloadSize\(listRef\.current\?\.length \?\? 0\) : FEED_PAGE\n/)
+  assert.match(market, /fetchPage\(0, size\)/)
+  /* «Me faltan»: los números de las que le faltan, de a tandas, y no «la lista cargada». */
+  assert.match(market, /const ids = wantedIds\.slice\(offset, offset \+ limit\)\n/)
+  assert.match(market, /fetchListings\(\{ \.\.\.filters, seller: null, ids \}\)/)
+  /* Lo que llega después se pega sin repetir, y una respuesta de otra lista se descarta. */
+  assert.match(market, /\.then\(\(page\) => \{\n\s+if \(run !== listRun\.current\) return\n\s+cursor\.current \+=/, 'lo que llega de otra lista no se pega')
+  assert.match(market, /\.catch\(\(e\) => \{\n\s+if \(run !== listRun\.current\) return\n/, 'ni su error marca como fallida la lista de ahora')
+  assert.match(market, /setList\(\(current\) => mergePage\(current \?\? \[\], page\.listings\)\)/)
+  /* Y si el servidor dice que hay más pero no manda nada, no se queda pidiendo para siempre. */
+  assert.match(market, /setMore\(page\.more === true && \(shownTab === 'wanted' \|\| page\.listings\.length > 0\)\)/)
+  /* AL LLEGAR ABAJO: mira el final de la lista adentro de lo que scrollea (no de la ventana),
+     con margen para pedirla antes de que se vea el final. */
+  assert.match(market, /new IntersectionObserver\(/)
+  assert.match(market, /\{ root: page\.current, rootMargin: '0px 0px 600px 0px' \}/)
+  assert.match(market, /if \(!node \|\| !more \|\| moreState !== 'idle' \|\| typeof IntersectionObserver === 'undefined'\) return undefined/)
+  /* Y SIEMPRE hay un botón: donde eso no existe, o si la carga falló, se sigue a mano. */
+  assert.match(market, /data-use="market\.more" className="market-button" disabled=\{moreState === 'loading'\} onClick=\{loadMore\}/)
+  assert.match(market, /data-use="market\.more\.retry" className="market-button" onClick=\{loadMore\}/)
 })

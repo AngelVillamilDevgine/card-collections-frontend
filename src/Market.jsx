@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useCloseOnEscape } from './dialog'
 import { MarketIcon } from './MarketIcon'
 import {
@@ -8,6 +8,7 @@ import {
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
   shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView, cardParts,
+  mergePage, reloadSize, FEED_PAGE, WANTED_PAGE,
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -105,8 +106,7 @@ function useMarketRoute(signal) {
 const OWNER_NOTES = {
   draft: 'Es un borrador: sólo vos lo ves.',
   pending: 'Está esperando revisión. Cuando se apruebe aparece en el Mercado.',
-  approved: 'Está a la vista de todos durante 30 días.',
-  expired: 'Pasaron los 30 días y ya no se muestra. Renovala para que vuelva.',
+  approved: 'Está a la vista de todos.',
   paused: 'Está pausada: nadie más la ve hasta que la vuelvas a publicar.',
   sold: 'Lo marcaste como vendido: sigue a la vista de todos, con el cartel «Vendido». Si no querés que se vea más, borrala.',
   rejected: 'No se aprobó. Podés borrarla y publicarla de nuevo.',
@@ -116,7 +116,6 @@ const ACTION_LABELS = {
   publish: 'Publicar',
   pause: 'Pausar',
   resume: 'Volver a publicar',
-  renew: 'Renovar 30 días',
   sold: 'Marcar como vendido',
   delete: 'Borrar',
   approve: 'Aprobar',
@@ -557,25 +556,62 @@ export default function Market({
     openView(`v/${seller.id}`)
   }
 
-  /* LA LISTA de la pestaña activa. Al cambiar de pestaña o de filtro se vacía mientras llega
-     la nueva; al releer la misma (después de pausar, borrar…) se deja la que está, para
-     que la pantalla no parpadee a «Cargando…» por un cambio que ya se ve. */
+  /* LA LISTA de la pestaña activa, DE A PÁGINAS (2026-12-14). Angel: «¿por qué no tiene un auto
+     scroll el feed?». Traía las 60 más nuevas y ahí se terminaba. Ahora llega una página y, al
+     acercarse al final, se pide la siguiente (más abajo, `loadMore` y su observador).
+
+     Al cambiar de pestaña o de filtro se vacía mientras llega la nueva; al releer la misma
+     (después de pausar, borrar…) se deja la que está, para que la pantalla no parpadee a
+     «Cargando…» por un cambio que ya se ve — y se pide DE UNA VEZ todo lo que ya estaba en
+     pantalla (`reloadSize`), para que la lista no se acorte debajo de quien la miraba.
+
+     `fetchPage` es UNA página de la lista que se está mirando, sea cual sea:
+       · lo que espera revisión llega entero, como siempre (es del admin y sale de la cola);
+       · «ME FALTAN» pide las suyas POR NÚMERO (`ids`): con el feed de a páginas ya no puede
+         filtrar «la lista cargada», porque la carta que te falta puede estar en la quinta;
+       · las demás —todas, las mías, el catálogo de un vendedor, con sesión o sin ella— van
+         con `limit` y `offset`. */
   const listKey = `${shownTab}|${collection}|${kind}|${listSeller ?? ''}`
   const loadedKey = useRef(null)
+  const [more, setMore] = useState(false) // ¿queda otra página?
+  const [moreState, setMoreState] = useState('idle') // la carga de la que sigue: idle, loading o error
+  const listRef = useRef(null)
+  listRef.current = list
+  /* Cada lectura de la lista tiene su número: lo que llega de una lectura anterior —otra
+     pestaña, otro filtro, antes de releer— se descarta. */
+  const listRun = useRef(0)
+  /* Hasta dónde se pidió: cuántas publicaciones salteó el servidor o, en «Me faltan», cuántos
+     números ya se le pasaron (alguno puede no volver: se vendió, o no pasa el filtro). */
+  const cursor = useRef(0)
+  /* Los números de las que le faltan, en el orden en que llegaron: lo más nuevo primero. */
+  const wantedIds = useMemo(() => [...wanted], [wanted])
+  const fetchPage = (offset, limit) => {
+    if (shownTab === 'review') return fetchPendingListings().then(({ listings }) => ({ listings, more: false }))
+    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind, seller: listSeller }
+    if (shownTab === 'wanted') {
+      const ids = wantedIds.slice(offset, offset + limit)
+      if (!ids.length) return Promise.resolve({ listings: [], more: false })
+      return fetchListings({ ...filters, seller: null, ids })
+        .then(({ listings }) => ({ listings, more: offset + limit < wantedIds.length }))
+    }
+    return (guest ? fetchPublicListings : fetchListings)({ ...filters, mine: shownTab === 'mine', offset, limit })
+  }
   useEffect(() => {
     let alive = true
-    if (loadedKey.current !== listKey) setList(null)
+    listRun.current += 1
+    const same = loadedKey.current === listKey
+    if (!same) { setList(null); setMore(false) }
     setError(null)
-    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind, seller: listSeller }
-    const request = shownTab === 'review'
-      ? fetchPendingListings()
-      : guest ? fetchPublicListings(filters) : fetchListings({ ...filters, mine: shownTab === 'mine' })
-    request
-      .then(({ listings }) => {
+    setMoreState('idle')
+    const size = shownTab === 'wanted' ? WANTED_PAGE : same ? reloadSize(listRef.current?.length ?? 0) : FEED_PAGE
+    fetchPage(0, size)
+      .then((page) => {
         if (!alive) return
         loadedKey.current = listKey
-        setList(listings)
-        if (shownTab === 'review') setPendingCount(listings.length)
+        cursor.current = shownTab === 'wanted' ? size : page.listings.length
+        setList(page.listings)
+        setMore(page.more === true)
+        if (shownTab === 'review') setPendingCount(page.listings.length)
       })
       .catch((e) => {
         if (!alive) return
@@ -584,6 +620,31 @@ export default function Market({
       })
     return () => { alive = false }
   }, [listKey, reload])
+
+  /* LA PÁGINA QUE SIGUE. La pide el observador de más abajo cuando el final de la lista se
+     acerca, o el botón «Ver más publicaciones». Una por vez; lo que llega se pega sin repetir
+     (`mergePage`), y si el servidor dice que hay más pero no manda nada, no se sigue pidiendo. */
+  const loadMore = () => {
+    if (!more || moreState === 'loading' || list === null) return
+    const run = listRun.current
+    const size = shownTab === 'wanted' ? WANTED_PAGE : FEED_PAGE
+    setMoreState('loading')
+    fetchPage(cursor.current, size)
+      .then((page) => {
+        if (run !== listRun.current) return
+        cursor.current += shownTab === 'wanted' ? size : page.listings.length
+        setList((current) => mergePage(current ?? [], page.listings))
+        setMore(page.more === true && (shownTab === 'wanted' || page.listings.length > 0))
+        setMoreState('idle')
+      })
+      .catch((e) => {
+        if (run !== listRun.current) return
+        if (e?.sessionExpired) return onSessionExpired()
+        setMoreState('error')
+      })
+  }
+  const loadMoreRef = useRef(loadMore)
+  loadMoreRef.current = loadMore
 
   /* Cuántas esperan revisión, para el admin: es lo que le dice que tiene algo que mirar. */
   useEffect(() => {
@@ -607,8 +668,8 @@ export default function Market({
        Por eso `missing` guarda el NÚMERO y no un sí/no. */
     if (missing === openId) return undefined
     /* NO ESTÁ EN LA LISTA QUE SE ESTÁ MIRANDO: se la pide por su número. Es lo normal para
-       quien llega por un enlace compartido —el feed trae las 60 más nuevas, y la compartida
-       puede ser más vieja— y para una propia mirada desde otra pestaña. Sin esto, un enlace
+       quien llega por un enlace compartido —el feed llega de a páginas, y la compartida
+       puede estar en una que no se cargó— y para una propia mirada desde otra pestaña. Sin esto, un enlace
        bueno contestaba «ya no está a la vista». */
     let alive = true
     ;(guest ? fetchPublicListing : fetchListing)(openId)
@@ -642,19 +703,14 @@ export default function Market({
         if (action === 'publish') next = await publishListing(listing.id)
         else if (action === 'pause') next = await setListingStatus(listing.id, 'paused')
         else if (action === 'sold') next = await setListingStatus(listing.id, 'sold')
-        else {
-          /* Renovar una vencida es pausarla y volver a publicarla: retomar es lo que le
-             renueva el plazo en el servidor. */
-          if (action === 'renew') await setListingStatus(listing.id, 'paused')
-          next = await setListingStatus(listing.id, 'approved')
-        }
-        setOpened((o) => (o?.id === listing.id ? { ...o, status: next.status, expired: false } : o))
+        else next = await setListingStatus(listing.id, 'approved')
+        setOpened((o) => (o?.id === listing.id ? { ...o, status: next.status } : o))
         setReload((n) => n + 1)
       }
     } catch (e) {
       if (e?.sessionExpired) return onSessionExpired()
       setProblem({ text: e.message, profile: e.code === 'profile' })
-      /* Renovar son dos pasos: si falló el segundo quedó pausada, y hay que mostrarlo. */
+      /* Lo que falló pudo haber cambiado algo igual (otra pestaña, otro aparato): se relee. */
       setReload((n) => n + 1)
     }
     setBusy(false)
@@ -692,10 +748,30 @@ export default function Market({
       : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.'
         : shownTab === 'wanted' ? 'Ya no está en venta ninguna de las cartas que te faltan.'
           : shownTab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
-  /* Lo que se dibuja: en «Me faltan», de la lista de siempre —la misma de «Todas», recién
-     pedida— quedan las que están en el conjunto y siguen en venta. */
+  /* Lo que se dibuja: en «Me faltan», de lo que se pidió por número quedan las que siguen en
+     el conjunto, en venta y no son propias (entre el cruce y este pedido alguna pudo venderse). */
   const isWanted = (listing) => wanted.has(listing.id) && !listing.mine && !isSold(listing)
   const visible = shownTab === 'wanted' ? list?.filter(isWanted) ?? null : list
+
+  /* AL LLEGAR ABAJO SE TRAE MÁS, SOLO. Un observador mira el final de la lista (`sentinel`)
+     ADENTRO de lo que scrollea —`page`, no la ventana: el Mercado es una página con su propio
+     scroll—, con 600 px de margen para pedir la página antes de que se vea el final. Se arma
+     de nuevo cada vez que llega una: si con la nueva el final sigue a la vista (una pantalla
+     alta, o una página de la que el filtro dejó poco), pide la que sigue. Con una carga que
+     falló NO se arma: ahí manda el botón «Reintentar», que si no quedaría pidiendo sin parar.
+     Donde no hay observador (un navegador viejo) queda el botón «Ver más publicaciones». */
+  const sentinel = useRef(null)
+  const shownCount = visible?.length ?? 0
+  useEffect(() => {
+    const node = sentinel.current
+    if (!node || !more || moreState !== 'idle' || typeof IntersectionObserver === 'undefined') return undefined
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((entry) => entry.isIntersecting)) loadMoreRef.current() },
+      { root: page.current, rootMargin: '0px 0px 600px 0px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [more, moreState, shownCount, view, listKey])
 
   /* DE QUIÉN ES EL CATÁLOGO que se está mirando. Sale de la lista —cada publicación trae a su
      vendedor— y, si la lista vino vacía por un filtro, de lo que se sabía al llegar. De una
@@ -826,7 +902,9 @@ export default function Market({
                 <p>No se pudieron cargar las publicaciones. {error}</p>
                 <button data-use="market.retry" className="market-button" onClick={() => setReload((n) => n + 1)}>Reintentar</button>
               </div>
-            ) : visible === null ? (
+            ) : visible === null || (visible.length === 0 && more) ? (
+              /* Vacía pero con más por traer (una tanda de «Me faltan» de la que no quedó
+                 ninguna): todavía no se sabe si hay algo, así que no se dice que no hay. */
               <p className="market-loading" role="status">Cargando…</p>
             ) : visible.length === 0 ? (
               <div className="market-empty">
@@ -844,6 +922,24 @@ export default function Market({
                   </li>
                 ))}
               </ul>
+            )}
+
+            {/* EL FINAL DE LA LISTA, cuando queda más: es lo que mira el observador, y lleva
+                SIEMPRE un botón —para el navegador que no lo tiene y para cuando la carga
+                falló—. */}
+            {more && !error && visible !== null && (
+              <div className="market-more" ref={sentinel}>
+                {moreState === 'error' ? (
+                  <>
+                    <p role="alert">No se pudieron cargar más publicaciones.</p>
+                    <button data-use="market.more.retry" className="market-button" onClick={loadMore}>Reintentar</button>
+                  </>
+                ) : (
+                  <button data-use="market.more" className="market-button" disabled={moreState === 'loading'} onClick={loadMore}>
+                    {moreState === 'loading' ? 'Cargando más…' : 'Ver más publicaciones'}
+                  </button>
+                )}
+              </div>
             )}
           </>
         )}

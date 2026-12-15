@@ -62,9 +62,22 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   estaba —en el feed, en el catálogo de su vendedor y por su enlace, con sesión y sin ella—
   con el cartel **«Vendido»** sobre la foto, y abierta dice que ya se vendió. Por una vendida
   no se ofrece el WhatsApp, ni el llamador a entrar, ni «Compartir»; su enlace se sigue
-  abriendo y la vista previa dice «Vendido · …». No vence y no se puede volver a poner en
+  abriendo y la vista previa dice «Vendido · …». No se puede volver a poner en
   venta: para que no se vea más, su dueño la borra. Qué está a la vista lo decide la API;
   acá es `isSold` / `isOnView`, en `src/listing.js`.
+- **Nada vence.** Una publicación sigue a la vista hasta que su dueño la pausa, la vende o la
+  borra: no hay «Vencida» ni «Renovar» (los hubo, con un plazo de 30 días, hasta el
+  2026-12-14). La fecha de una publicación lleva el año cuando no es de éste.
+- **El feed llega de a páginas y trae más al llegar abajo.** Se piden 24 (`FEED_PAGE`, en
+  `src/listing.js`) y un observador mira el final de la lista adentro de lo que scrollea; al
+  acercarse pide la página siguiente. Debajo queda siempre un botón, «Ver más publicaciones»
+  —o «Reintentar» si esa carga falló—, para el navegador que no tiene observador. Vale para
+  «Todas», «Las mías», el catálogo de un vendedor y el Mercado sin sesión. **«Me faltan» pide
+  las suyas por número** (`ids`), estén en la página que estén. Después de pausar o borrar
+  se relee de una vez todo lo que ya estaba en pantalla, para que la lista no se acorte.
+- **Cuántas se pueden publicar lo decide la API**: 30 nuevas por hora por cuenta, sin tope de
+  cuántas se tienen a la vez. Pasado eso el formulario muestra el aviso del servidor y deja
+  todo lo escrito para probar más tarde.
 - **Cada publicación tiene su dirección, `/p?n=<número>`**: es la que queda en la barra del
   navegador mientras se la mira y la que da el botón **Compartir**. La atiende una función de
   Cloudflare Pages (`functions/p/`, lo único del sitio que no es un archivo estático):

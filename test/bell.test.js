@@ -54,6 +54,14 @@ test('«hace cuánto» está en venta: minutos, horas y días, sin inventar cuan
   assert.equal(agoText(now - 86400, now), 'hace 1 día')
   assert.equal(agoText(now - 2 * 86400, now), 'hace 2 días')
   assert.equal(agoText(now - 30 * 86400 + 1, now), 'hace 29 días')
+  /* Desde que nada vence (2026-12-14) una publicación puede llevar meses en venta: «hace 213
+     días» no se lee. De dos meses para arriba, en meses; de un año para arriba, en años. */
+  assert.equal(agoText(now - 59 * 86400, now), 'hace 59 días')
+  assert.equal(agoText(now - 60 * 86400, now), 'hace 2 meses')
+  assert.equal(agoText(now - 213 * 86400, now), 'hace 7 meses')
+  assert.equal(agoText(now - 364 * 86400, now), 'hace 12 meses')
+  assert.equal(agoText(now - 365 * 86400, now), 'hace 1 año')
+  assert.equal(agoText(now - 800 * 86400, now), 'hace 2 años')
   /* El reloj del aparato puede atrasar respecto del servidor: nada de «hace -3 min». */
   assert.equal(agoText(now + 500, now), 'recién')
   assert.equal(agoText(undefined, now), '')

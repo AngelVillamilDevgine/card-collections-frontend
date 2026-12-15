@@ -27,8 +27,10 @@ export const marketLabel = (enabled, pending = 0, wanted = 0) =>
 
 /* HACE CUÁNTO ESTÁ EN VENTA, para cada renglón de la campana. `at` y `now` van en segundos, como
    los manda el servidor. Sin el dato no se inventa nada, y un instante «futuro» —el reloj del
-   aparato atrasa respecto del servidor— es «recién», no «hace -3 min». Llega hasta los días: una
-   publicación vence a los 30. */
+   aparato atrasa respecto del servidor— es «recién», no «hace -3 min». Llegaba hasta los días
+   mientras una publicación duraba treinta; desde que nada vence (2026-12-14) puede llevar meses
+   en venta, y «hace 213 días» no se lee: de dos meses para arriba va en meses (de a 30 días,
+   sin calendario: es una idea de hace cuánto, no una fecha) y de un año para arriba, en años. */
 export function agoText(at, now) {
   if (!(at > 0)) return ''
   const seconds = now - at // negativo si el reloj de acá atrasa: cae en «recién»
@@ -36,5 +38,8 @@ export function agoText(at, now) {
   if (seconds < 3600) return `hace ${Math.floor(seconds / 60)} min`
   if (seconds < 86400) return `hace ${Math.floor(seconds / 3600)} h`
   const days = Math.floor(seconds / 86400)
-  return `hace ${days} ${days === 1 ? 'día' : 'días'}`
+  if (days < 60) return `hace ${days} ${days === 1 ? 'día' : 'días'}`
+  if (days < 365) return `hace ${Math.floor(days / 30)} meses`
+  const years = Math.floor(days / 365)
+  return `hace ${years} ${years === 1 ? 'año' : 'años'}`
 }

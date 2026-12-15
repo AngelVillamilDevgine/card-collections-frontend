@@ -149,15 +149,15 @@ const STATUS_LABELS = {
   rejected: 'No aprobada',
 }
 
-/* «Vencida» no es un estado guardado: es una publicada a la que se le pasó el plazo. El
-   servidor ya no la muestra en el feed; a su dueño hay que decírselo, porque para él sigue
-   figurando como publicada.
-   Y el cartel de una vendida dice «VENDIDO», no «Vendida» como los otros (que hablan de la
+/* NADA VENCE (2026-12-14). Angel: «¿por qué después de 30 días se borran? eso no está bien».
+   Hubo un estado más que no se guardaba, el de una publicada a la que se le había pasado el
+   plazo de 30 días: el servidor dejaba de mostrarla y a su dueño se le ofrecía volver a
+   ponerla. Hoy una publicación en venta sigue a la vista hasta que su dueño la pausa, la vende
+   o la borra, y el estado es el que está guardado.
+   El cartel de una vendida dice «VENDIDO», no «Vendida» como los otros (que hablan de la
    publicación): es lo que se vendió —una carta, un lote, una caja—, es el único que ven todos,
-   y es la palabra que pidió Angel. Una vendida a la que se le pasó el plazo sigue siendo
-   vendida: lo vendido no vence. */
+   y es la palabra que pidió Angel. */
 export function statusOf(listing) {
-  if (listing.status === 'approved' && listing.expired) return { id: 'expired', label: 'Vencida' }
   return { id: listing.status, label: STATUS_LABELS[listing.status] ?? listing.status }
 }
 
@@ -167,7 +167,6 @@ export function ownerActions(listing) {
   const status = statusOf(listing).id
   if (status === 'draft') return listing.photos.length ? ['publish', 'delete'] : ['delete']
   if (status === 'approved') return ['pause', 'sold', 'delete']
-  if (status === 'expired') return ['renew', 'sold', 'delete']
   if (status === 'paused') return ['resume', 'sold', 'delete']
   return ['delete']
 }
@@ -206,7 +205,7 @@ export const sellerShareText = (seller, mine = false) => `${sellerTitle(seller, 
 /* Sólo se ofrece compartir lo que está EN VENTA: el enlace de una pausada no muestra nada, y
    el de una vendida sí se abre —con su tarjeta, que dice «Vendido»—, pero el botón es para
    vender. */
-export const canShare = (listing) => listing.status === 'approved' && !listing.expired
+export const canShare = (listing) => listing.status === 'approved'
 
 /* LO VENDIDO SIGUE A LA VISTA (2026-12-10). Angel: «cuando marco algo como vendido no quiero que
    deje de mostrarse, sólo que se agregue un chip que diga vendido sobre la miniatura de la card
@@ -217,8 +216,37 @@ export const canShare = (listing) => listing.status === 'approved' && !listing.e
 export const isSold = (listing) => listing.status === 'sold'
 export const isOnView = (listing) => isSold(listing) || canShare(listing)
 
-/* «2 dic»: el día en que salió. Sin año: una publicación dura treinta días. */
-export function publishedOn(listing) {
+/* «2 dic»: el día en que salió. Con el año cuando no es de éste: desde que nada vence, una
+   publicación puede llevar más de uno a la vista, y «2 dic» a secas diría que es de ayer. */
+export function publishedOn(listing, now = new Date()) {
   const date = new Date(listing.published ?? listing.created)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+  if (Number.isNaN(date.getTime())) return ''
+  const sameYear = date.getFullYear() === now.getFullYear()
+  return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
 }
+
+/* EL FEED VA DE A PÁGINAS (2026-12-14). Angel: «¿por qué no tiene un auto scroll el feed?». El
+   servidor traía las 60 más nuevas y ahí se terminaba. Ahora la pantalla pide una página y, al
+   llegar abajo, la siguiente (`Market.jsx`). Acá va la cuenta, que no necesita pantalla.
+     · `FEED_PAGE`: 24, que cierra el renglón con la grilla de a 2, de a 3 y de a 4.
+     · `WANTED_PAGE`: «Me faltan» pide las suyas POR NÚMERO, y de a esta cantidad: es lo más
+       que el servidor entrega así de una vez (`IDS_MAX`, en market.js).
+     · `RELOAD_MAX`: el techo de un pedido en el servidor (`PAGE_MAX`). No se pueden importar
+       de un repo al otro: los ata `listing.test.js`, con el número escrito. */
+export const FEED_PAGE = 24
+export const WANTED_PAGE = 60
+const RELOAD_MAX = 300
+
+/* Una página más, pegada a lo que ya había. Va con salto (`offset`) y no con un cursor, así que
+   si entre dos páginas alguien publicó, la segunda repite la última de la primera: la que ya
+   está no se agrega de nuevo —ni se reemplaza: sigue siendo el mismo objeto, y su tarjeta no
+   se vuelve a dibujar—. */
+export function mergePage(loaded, incoming) {
+  const have = new Set(loaded.map((listing) => listing.id))
+  const fresh = incoming.filter((listing) => !have.has(listing.id))
+  return fresh.length ? [...loaded, ...fresh] : loaded
+}
+
+/* Releer la MISMA lista (después de pausar, vender o borrar): de una vez todo lo que ya estaba
+   en pantalla, para que la lista no se acorte debajo de quien la estaba mirando. */
+export const reloadSize = (loaded) => Math.min(Math.max(loaded, FEED_PAGE), RELOAD_MAX)

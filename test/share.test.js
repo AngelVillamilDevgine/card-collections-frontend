@@ -166,8 +166,9 @@ test('a dónde manda la página es una dirección que el Mercado sabe abrir', ()
 })
 
 test('se comparte sólo lo que cualquiera puede abrir, con el título y el precio de texto', () => {
-  assert.equal(canShare({ status: 'approved', expired: false }), true)
-  for (const listing of [{ status: 'approved', expired: true }, { status: 'pending' }, { status: 'paused' }, { status: 'draft' }, { status: 'sold' }, { status: 'rejected' }])
+  assert.equal(canShare({ status: 'approved' }), true)
+  assert.equal(canShare({ status: 'approved', expired: true }), true, 'ya nada vence (2026-12-14)')
+  for (const listing of [{ status: 'pending' }, { status: 'paused' }, { status: 'draft' }, { status: 'sold' }, { status: 'rejected' }])
     assert.equal(canShare(listing), false, JSON.stringify(listing))
   assert.equal(shareText(LISTING), 'Carta 1088 Verde Matrix · Guerreros Legendarios 1 · Leyenda · $ 15.000')
 })

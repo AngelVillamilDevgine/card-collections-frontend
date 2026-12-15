@@ -205,31 +205,33 @@ export const turnOffNotice = (id) => request(`/admin/notices/${id}/off`, { metho
 /* EL MERCADO. Una publicación nace como borrador, se le suben las fotos de a una y recién
    ahí se publica (el porqué, en `backend/src/market.js`). A quien todavía no lo tiene
    habilitado, el servidor le contesta 404 en todas. */
-/* `seller`: el catálogo de un vendedor, que es el feed con un filtro más (su número de cuenta). */
-export const fetchListings = ({ collection, kind, mine, seller } = {}) => {
+/* `seller`: el catálogo de un vendedor, que es el feed con un filtro más (su número de cuenta).
+   DE A PÁGINAS desde el 2026-12-14: `limit` es cuántas y `offset` desde dónde, y la respuesta
+   trae `more` (si queda otra). `ids` son publicaciones por su número: las que pide «Me faltan»,
+   que con el feed de a páginas ya no puede filtrar «la lista cargada». Una lista de números
+   VACÍA viaja igual (`ids=`), y el servidor contesta vacío: si no viajara, traería el feed. */
+export function listingsQuery({ collection, kind, mine, seller, offset, limit, ids } = {}) {
   const query = new URLSearchParams()
   if (collection) query.set('collection', collection)
   if (kind) query.set('kind', kind)
   if (seller) query.set('seller', String(seller))
   if (mine) query.set('mine', '1')
+  if (ids) query.set('ids', ids.join(','))
+  if (limit) query.set('limit', String(limit))
+  if (offset) query.set('offset', String(offset))
   const text = query.toString()
-  return request(`/market/listings${text ? `?${text}` : ''}`)
+  return text ? `?${text}` : ''
 }
+export const fetchListings = (filters) => request(`/market/listings${listingsQuery(filters)}`)
 /* Una sola, por su número: a donde llega quien abrió un enlace compartido, cuando esa
    publicación no está en la lista que se está mirando. */
 export const fetchListing = (id) => request(`/market/listings/${id}`)
 /* SIN SESIÓN (2026-12-02): el Mercado se puede mirar sin cuenta, y esas dos lecturas van por
-   rutas propias. Traen lo publicado y vigente SIN el WhatsApp del vendedor —contactar pide
+   rutas propias. Traen lo que está a la vista SIN el WhatsApp del vendedor —contactar pide
    entrar—; lo decide el servidor, no esta pantalla. Sin token no llevan `Authorization`, así
    que son pedidos simples: no hay consulta previa de permisos antes de cada uno. */
-export const fetchPublicListings = ({ collection, kind, seller } = {}) => {
-  const query = new URLSearchParams()
-  if (collection) query.set('collection', collection)
-  if (kind) query.set('kind', kind)
-  if (seller) query.set('seller', String(seller))
-  const text = query.toString()
-  return request(`/market/public/listings${text ? `?${text}` : ''}`)
-}
+/* Sin sesión no hay «las mías»: `mine` ni viaja. */
+export const fetchPublicListings = ({ mine, ...filters } = {}) => request(`/market/public/listings${listingsQuery(filters)}`)
 export const fetchPublicListing = (id) => request(`/market/public/listings/${id}`)
 export const createListing = (listing) => request('/market/listings', { method: 'POST', json: listing })
 /* La foto viaja PELADA, como el archivo que es, con su tipo en la cabecera: una por pedido.

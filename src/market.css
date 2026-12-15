@@ -123,6 +123,11 @@
   background: var(--perfect-bg);
 }
 .market-loading { margin: 0; padding: 40px 0; text-align: center; color: var(--ink2); font-size: 15px; }
+/* EL FINAL DE LA LISTA cuando queda más por traer (2026-12-14): al llegar acá la página
+   siguiente se pide sola, y el botón está para cuando eso no alcanza —un navegador viejo, o una
+   carga que falló—. Con alto propio aunque esté vacío de texto: es lo que mira el observador. */
+.market-more { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 44px; margin: 20px 0 4px; }
+.market-more p { margin: 0; color: var(--ink2); font-size: 14.5px; text-align: center; }
 .market-empty .market-button { margin-top: 4px; }
 
 /* LAS PESTAÑAS —qué publicaciones se miran— son el selector de vista de toda la app
@@ -277,7 +282,6 @@
 .market-status-pending { border-color: var(--good-line); background: var(--good-bg); color: var(--good-ink); }
 .market-status-approved { border-color: var(--perfect-line); background: var(--perfect-bg); color: var(--perfect-ink); }
 .market-status-paused { border-color: var(--owned-line); background: var(--owned-bg); color: var(--owned-ink); }
-.market-status-expired,
 .market-status-rejected { border-color: var(--replace-line); background: var(--replace-bg); color: var(--replace-ink); }
 /* «VENDIDO» ES EL ÚNICO CARTEL QUE VEN TODOS (2026-12-10): va sobre la foto en cualquier lista
    —una vendida sigue a la vista—, así que va en tinta llena, para leerse sobre cualquier imagen
