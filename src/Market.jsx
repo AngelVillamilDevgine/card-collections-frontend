@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useCloseOnEscape } from './dialog'
+import { createPortal } from 'react-dom'
+import { useCloseOnEscape, useCloseOnBack, useLockScroll, trapFocus } from './dialog'
 import { MarketIcon } from './MarketIcon'
 import {
   fetchListings, fetchListing, fetchPublicListings, fetchPublicListing, fetchPendingListings,
   setListingStatus, deleteListing, publishListing, moderateListing,
 } from './api'
 import {
-  LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
+  LISTING_KINDS, formatPrice, statusOf, ownerActions, contactUrl, publishedOn, standingText,
   shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView, cardParts,
   mergePage, reloadSize, FEED_PAGE, WANTED_PAGE, canEdit, expansionChoices, chosenExpansion,
 } from './listing'
+import { cardStanding } from './collections'
+import { nearWidth } from './photo'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
@@ -25,7 +28,9 @@ import './market.css'
  * tener cuenta caía en el formulario de entrada, sin ver lo que le habían mandado. Sin sesión
  * es esta misma pantalla con menos cosas: el feed con sus filtros y una publicación con
  * «Compartir»; no hay pestañas, ni crear, ni el WhatsApp de nadie (el servidor ni lo manda), y
- * donde iría el contacto va el llamador a entrar (`JoinCall`).
+ * donde iría el contacto va el llamador a entrar: en el feed, `JoinCall`; en una publicación,
+ * «Entrar para escribirle» en el pie —el lugar del WhatsApp— y «Crear cuenta» donde con sesión
+ * dice cómo estás con esa carta (ver `ListingDetail`).
  *
  * La forma la dio Angel: «una vez que entrás tiene que ser un feed de publicaciones, con
  * filtros arriba y un botón de crear». Los filtros son los que él eligió: colección y tipo.
@@ -253,6 +258,35 @@ function CatalogCall({ seller, onView }) {
   )
 }
 
+/* El logo de WhatsApp, en el botón que le escribe a quien vende. Un SVG y no un emoji, por lo de
+   siempre; es el mismo dibujo del «Invitar» del panel. */
+const WhatsAppLogo = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+  </svg>
+)
+
+/* LOS CARTELES DE UNA PUBLICACIÓN, sobre su foto, arriba a la izquierda. Son los MISMOS, en el
+   mismo orden y en el mismo lugar, en la tarjeta del feed y en la publicación abierta: por eso se
+   dibujan acá y en ningún otro lado.
+     · Angel: «el chip de vendido y el de estado los pondría en el mismo lugar, así cuando una
+       persona mira las cards siempre mira al mismo lugar para ver info extra».
+     · primero EN QUÉ ANDA la publicación (`status`: quien llama decide si va; «Vendido» lo ven
+       todos, los demás sólo su dueño);
+     · después «TE FALTA» (2026-12-14): es de quien mira —la carta le falta y es de una expansión
+       que está juntando, ver `wantedOnSale`— y es lo primero que quiere saber;
+     · y el estado de la carta, con los colores que tiene en el álbum. */
+function ListingChips({ status = null, wanted = false, state = null }) {
+  if (!status && !wanted && !state) return null
+  return (
+    <span className="market-card-chips">
+      {status && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
+      {wanted && <em className="market-status market-wanted">Te falta</em>}
+      {state && <em className={`market-status market-state-${state.css}`}>{state.label}</em>}
+    </span>
+  )
+}
+
 /* LA TARJETA DE UNA PUBLICACIÓN (la segunda forma, 2026-12-14). Angel, con una captura de la
    primera: «¿me podrías tirar una propuesta más piola de card?». Eligió la que se le mostró
    sobre las publicaciones de verdad, y lo que hay que sostener es:
@@ -271,24 +305,11 @@ function ListingCard({ listing, collections, showStatus, wanted = false, onOpen 
     <button data-use="market.card" className={`market-card${sold ? ' market-card-sold' : ''}`} onClick={() => onOpen(listing)}>
       <span className="market-card-photo">
         {cover ? <img src={cover} alt="" loading="lazy" /> : <MarketIcon size={28} />}
-        {/* LOS CARTELES VAN TODOS EN EL MISMO LUGAR, arriba a la izquierda de la foto. Angel:
-            «el chip de vendido y el de estado los pondría en el mismo lugar, así cuando una
-            persona mira las cards siempre mira al mismo lugar para ver info extra».
-            «VENDIDO» VA SIEMPRE, EN CUALQUIER LISTA (2026-12-10: «cuando marco algo como vendido
+        {/* «VENDIDO» VA SIEMPRE, EN CUALQUIER LISTA (2026-12-10: «cuando marco algo como vendido
             no quiero que deje de mostrarse, sólo que se agregue un chip que diga vendido sobre
             la miniatura»). Los otros estados de la publicación sólo le importan a su dueño, y
-            por eso van sólo en «Las mías» y en la revisión (`showStatus`). Después, el estado
-            de la carta.
-            «TE FALTA» (2026-12-14) va en esa misma caja, entre los dos: es de quien mira —la
-            carta le falta y es de una expansión que está juntando, ver `wantedOnSale`— y es lo
-            primero que quiere saber de esa publicación. */}
-        {(showsStatus || wanted || state) && (
-          <span className="market-card-chips">
-            {showsStatus && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
-            {wanted && <em className="market-status market-wanted">Te falta</em>}
-            {state && <em className={`market-status market-state-${state.css}`}>{state.label}</em>}
-          </span>
-        )}
+            por eso van sólo en «Las mías» y en la revisión (`showStatus`). */}
+        <ListingChips status={showsStatus ? status : null} wanted={wanted} state={state} />
       </span>
       <span className="market-card-text">
         <span className="market-card-what">
@@ -310,17 +331,90 @@ function ListingCard({ listing, collections, showStatus, wanted = false, onOpen 
   )
 }
 
-function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEdit, onEditProfile, guest, onLogin, onSeller, wanted = false, wantedVariant = false, note = '' }) {
+/* LA FOTO EN GRANDE (2026-12-15). Angel la eligió al pedir el rediseño de la publicación: tocar
+   la foto la abre a pantalla completa, y tocarla de nuevo la acerca —al doble de como se veía
+   entera (`nearWidth`, en photo.js); se recorre scrolleando—,
+   para mirar el detalle de la carta antes de escribirle al vendedor.
+     · VA POR PORTAL A `body`: en escritorio la página del Mercado deja la barra lateral a la vista
+       (z 9, debajo de ella), y lo que se dibuje adentro no puede taparla.
+     · ATRÁS LA CIERRA (`useCloseOnBack`), sin salir de la publicación. Acá sí va ese gancho —el
+       resto del Mercado vive en el hash—: tapa la pantalla entera, así que no hay forma de abrir
+       otro diálogo de la app encima, que es lo que lo rompía.
+     · ESCAPE ES SUYO: lo escucha en captura y lo frena, porque el Mercado también escucha Escape
+       en `window` y un solo Escape cerraría la foto Y la publicación. */
+function PhotoZoom({ url, label, onClose }) {
+  const box = useRef(null)
+  const stage = useRef(null)
+  const opener = useRef(document.activeElement)
+  /* De cerca: el ancho que toma la foto, o `null` si se la ve entera. */
+  const [near, setNear] = useState(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useCloseOnBack(true, onClose)
+  useLockScroll(true)
+  useEffect(() => trapFocus(box.current, opener.current), [])
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close.current() } }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+  /* Al acercarla, lo que queda a la vista es el CENTRO de la foto, no su esquina. */
+  useLayoutEffect(() => {
+    const el = stage.current
+    if (!el) return
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2
+  }, [near])
+  return createPortal(
+    <div className="market-zoom" role="dialog" aria-modal="true" aria-label="La foto en grande" ref={box}
+         onClick={(e) => { if (e.target === e.currentTarget || e.target === stage.current) onClose() }}>
+      <button data-use="market.zoom.close" type="button" className="market-zoom-close" aria-label="Cerrar la foto" onClick={onClose}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+      <div className={`market-zoom-stage${near ? ' market-zoom-near' : ''}`} ref={stage}>
+        <button data-use="market.zoom.toggle" type="button" className="market-zoom-photo"
+                aria-label={near ? 'Alejar la foto' : 'Acercar la foto'} onClick={() => setNear((now) => (now ? null : nearWidth(stage.current)))}>
+          <img src={url} alt={label} style={near ? { width: near } : undefined} />
+        </button>
+      </div>
+      <p className="market-zoom-hint">{near ? 'Tocá la foto para alejarla' : 'Tocá la foto para acercarla'}</p>
+    </div>,
+    document.body
+  )
+}
+
+/* UNA PUBLICACIÓN ABIERTA ES UNA SOLA FICHA (el rediseño del 2026-12-15). Angel, con una captura:
+   «me gustaría un rediseño de esto, que sea más unificado, parece que está todo en el aire».
+   Eran ocho piezas sueltas sobre el papel —título, precio, pastillas, descripción, una frase
+   gris con el vendedor, un enlace y tres botones—, y casi todas las publicaciones traen poco (ese
+   día, 51 de 55 con una sola foto y 12 con descripción): tiene que verse armada con título,
+   precio y vendedor nada más. Lo que eligió por el formulario, y lo que hay que sostener:
+     · UNA SOLA FICHA: la foto y los datos adentro de UNA tarjeta, que es la tarjeta del feed
+       abierta. Usa SUS piezas: la colección, el número y la expansión en tres renglones
+       (`cardParts`), y los carteles sobre la foto (`ListingChips`). Antes el título iba de
+       corrido y abajo había pastillas «Carta» y «Cromeros» que decían lo mismo.
+     · EL PIE: el precio y «Escribirle por WhatsApp», pegados abajo de la ficha —aunque haya
+       poco, no queda hueco— y, EN EL TELÉFONO, FIJOS ABAJO de la pantalla mientras se mira la
+       foto y los datos (`market-detail-buy-fixed`; la hoja dice cómo). Sin sesión, ahí va
+       «Entrar para escribirle».
+     · TU COLECCIÓN: cómo está quien mira con esa carta, SIEMPRE —te falta, no la tenés, te
+       falta esta variante, ya la tenés— y en qué estado la tiene (`standing`, que arma
+       `cardStanding`, y `standingText`). Nunca en una propia ni en una vendida.
+     · LA FOTO SE ABRE EN GRANDE al tocarla (`PhotoZoom`). La que no llena el cuadro —casi la
+       mitad: el cuadro es 3 a 4 y los teléfonos sacan 9 a 16— lleva de fondo ESA MISMA foto,
+       desenfocada, en lugar de dos franjas blancas.
+     · LO DE SU DUEÑO Y LO DEL ADMIN VAN EN SU PROPIA CAJA («Tu publicación», «Moderación»), al
+       fondo de los datos: no son parte de lo que ve quien compra. */
+function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEdit, onEditProfile, guest, onLogin, onSeller, standing = null, note = '' }) {
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
+  const [zoomed, setZoomed] = useState(false)
   const status = statusOf(listing)
   const sold = isSold(listing)
   const photo = listing.photos[shown] ?? listing.photos[0]
-  const facts = [
-    kindLabel(listing.kind),
-    collections.find((c) => c.id === listing.collection)?.name,
-    conditionName(listing.condition),
-  ].filter(Boolean)
+  const { eyebrow, title, sub, state } = cardParts(listing, collections)
 
   /* Qué botones van. El dueño maneja la suya; el admin decide las que esperan y puede borrar
      cualquiera (es su herramienta de moderación); el resto, contactar. */
@@ -332,6 +426,14 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
   /* Se le escribe al vendedor por lo que está EN VENTA. Por una vendida no: el botón le
      mandaría un «¿sigue disponible?» por algo que ya dijo que vendió. */
   const canContact = !listing.mine && listing.status === 'approved' && !!listing.seller.whatsapp
+  /* Sin sesión, el llamador a entrar va por lo que está en venta: en una vendida, entrar no da
+     a quién escribirle. */
+  const invites = guest && !sold
+  /* TU COLECCIÓN: de una propia no hay nada que decir, y de una vendida tampoco. El cartel «Te
+     falta» de la foto sale de ESTA cuenta, que es la de ahora, y no de la que se hizo al abrir la
+     app: una publicación que salió después también lo lleva. */
+  const own = !guest && !listing.mine && !sold ? standingText(standing, listing) : null
+  const wanted = !!own && (standing.kind === 'missing' || standing.kind === 'variant')
 
   const [shared, share] = useShare()
 
@@ -342,135 +444,215 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
     else onAct(listing, action)
   }
 
+  const initial = listing.mine ? '' : (listing.seller.name ?? '').trim().charAt(0).toUpperCase()
+  const when = publishedOn(listing)
+
   return (
-    <article className="market-detail">
-      <div className="market-detail-media">
-        <div className="market-detail-photo">
-          {photo?.url ? <img src={photo.url} alt={`Foto ${shown + 1} de ${listing.photos.length}`} /> : <MarketIcon size={40} />}
+    <article className={`market-detail${sold ? ' market-detail-sold' : ''}${listing.photos.length > 1 ? ' market-detail-thumbed' : ''}`}>
+      <div className="market-sheet">
+        <div className="market-detail-media">
+          <div className="market-detail-frame">
+            <div className="market-detail-photo">
+              {photo?.url ? (
+                <>
+                  {/* De fondo, la misma foto desenfocada: lo que se ve donde la foto no llega. */}
+                  <img className="market-detail-backdrop" src={photo.url} alt="" aria-hidden="true" />
+                  <img className="market-detail-shot" src={photo.url} alt={`Foto ${shown + 1} de ${listing.photos.length}`} />
+                </>
+              ) : <MarketIcon size={40} />}
+              {/* Los mismos carteles de la tarjeta, en el mismo lugar. De su estado, acá sólo
+                  «Vendido»: los demás son de su dueño y van con sus botones. */}
+              <ListingChips status={sold ? status : null} wanted={wanted} state={state} />
+              {photo?.url && (
+                <button data-use="market.listing.zoom" type="button" className="market-detail-zoom"
+                        aria-label="Ver la foto en grande" onClick={() => setZoomed(true)}>
+                  <span aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                      <circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5" />
+                    </svg>
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+          {listing.photos.length > 1 && (
+            <div className="market-thumbs">
+              {listing.photos.map((p, i) => (
+                <button data-use="market.listing.photo" key={p.id} className="market-thumb" aria-pressed={i === shown}
+                        aria-label={`Ver la foto ${i + 1}`} onClick={() => setShown(i)}>
+                  <img src={p.url} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        {listing.photos.length > 1 && (
-          <div className="market-thumbs">
-            {listing.photos.map((p, i) => (
-              <button data-use="market.listing.photo" key={p.id} className="market-thumb" aria-pressed={i === shown}
-                      aria-label={`Ver la foto ${i + 1}`} onClick={() => setShown(i)}>
-                <img src={p.url} alt="" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
 
-      <div className="market-detail-info">
-        {/* Recién editada: que se guardó, y si con eso volvió a revisión. */}
-        <p className="market-flash" role="status">{note}</p>
-        {/* EN QUÉ ANDA: a su dueño (y al admin que revisa) siempre. A los demás, sólo si se
-            vendió, que es lo único de su estado que les cambia algo: el mismo cartel de la
-            miniatura, y una línea que lo dice. */}
-        {/* Y a quien le falta esa carta, se lo dice: el mismo cartel de la miniatura. Si la carta
-            la tiene y lo que le falta es ESTA variante (`wantedVariant`, 2026-12-15), dice eso:
-            «es de una expansión que estás juntando» no explica por qué le avisan de una que tiene. */}
-        {wanted && !listing.mine && !sold && (
-          <p className="market-detail-state">
-            <em className="market-status market-wanted">Te falta</em>
-            <span>{wantedVariant ? 'Ya tenés esta carta, pero no en esta variante.' : 'Es de una expansión que estás juntando.'}</span>
-          </p>
-        )}
-        {(listing.mine || reviewing || sold) && (
-          <p className="market-detail-state">
-            <em className={`market-status market-status-${status.id}`}>{status.label}</em>
-            {listing.mine ? <span>{listing.status === 'draft' && !listing.photos.length
-              ? 'Quedó sin fotos, así que no se puede publicar: editala para agregarle una, o borrala.'
-              : OWNER_NOTES[status.id]}</span>
-              : sold && <span>Esta publicación ya se vendió.</span>}
-          </p>
-        )}
-        <h2>{listing.title}</h2>
-        <p className="market-detail-price">
-          {formatPrice(listing.price)}
-          {listing.negotiable && <small>Negociable</small>}
-        </p>
-        <ul className="market-facts">
-          {facts.map((fact) => <li key={fact}>{fact}</li>)}
-        </ul>
-        {listing.description && (
-          <div className="market-description">
-            {listing.description.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}
-          </div>
-        )}
-        <p className="market-seller">
-          Publica <b>{listing.mine ? 'vos' : listing.seller.name || 'un coleccionista'}</b>
-          {listing.seller.province && <> · {listing.seller.province}</>}
-          {publishedOn(listing) && <> · {publishedOn(listing)}</>}
-          {listing.seller.account && <><br />Cuenta: {listing.seller.account}</>}
-        </p>
-        {/* A todo lo que ese vendedor tiene a la vista: su catálogo. En una ajena que está a
-            la vista —publicada o vendida: de una vendida es justo lo que sirve, ver qué más
-            tiene—; la propia se maneja desde «Las mías», y de una que espera revisión no hay
-            catálogo que mostrar todavía. */}
-        {onSeller && !listing.mine && isOnView(listing) && (
-          <button data-use="market.listing.seller" type="button" className="market-link" onClick={() => onSeller(listing.seller)}>
-            Ver todo lo que publica
-          </button>
-        )}
+        <div className="market-detail-info">
+          {/* Recién editada: que se guardó, y si con eso volvió a revisión. */}
+          <p className="market-flash" role="status">{note}</p>
+          {/* EN QUÉ ANDA: a su dueño (y al admin que revisa) siempre, con el cartel. A los demás,
+              sólo si se vendió, que es lo único de su estado que les cambia algo: una línea que
+              lo dice (el cartel «Vendido» ya está sobre la foto). */}
+          {(listing.mine || reviewing || sold) && (
+            <p className="market-detail-state">
+              {!sold && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
+              {listing.mine ? <span>{listing.status === 'draft' && !listing.photos.length
+                ? 'Quedó sin fotos, así que no se puede publicar: editala para agregarle una, o borrala.'
+                : OWNER_NOTES[status.id]}</span>
+                : sold && <span>Esta publicación ya se vendió.</span>}
+            </p>
+          )}
 
-        {/* Sin sesión, el llamador a entrar va por lo que está en venta: en una vendida,
-            entrar no da a quién escribirle. */}
-        {guest && !sold && (
-          <JoinCall onLogin={onLogin}><b>¿Te interesa?</b> Entrá a tu cuenta para escribirle al vendedor.</JoinCall>
-        )}
-
-        {(canContact || canShare(listing)) && (
-          <div className="market-reach">
-            {canContact && (
-              <a data-use="market.listing.contact" className="market-contact" href={contactUrl(listing)} target="_blank" rel="noopener noreferrer">
-                Escribirle por WhatsApp
-              </a>
-            )}
-            {canShare(listing) && (
-              <button data-use="market.listing.share" type="button" className="market-button market-share"
-                      onClick={() => share({ url: shareUrl(listing), title: listing.title, text: shareText(listing) })}>
-                <ShareIcon />
-                {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
-              </button>
-            )}
+          {/* QUÉ ES, en los tres renglones de la tarjeta. «Compartir» va a la derecha de la
+              colección —un renglón corto— y no al lado del título, que en un teléfono se
+              quedaba sin lugar. */}
+          <div className="market-detail-what">
+            <div className="market-detail-top">
+              <p className="market-detail-eyebrow">{eyebrow}</p>
+              {canShare(listing) && (
+                <button data-use="market.listing.share" type="button" className="market-button market-share"
+                        onClick={() => share({ url: shareUrl(listing), title: listing.title, text: shareText(listing) })}>
+                  <ShareIcon />
+                  {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
+                </button>
+              )}
+            </div>
+            <h2>{title}</h2>
+            {sub && <p className="market-detail-sub">{sub}</p>}
             {/* Región viva siempre puesta, para que «se copió» se anuncie. */}
             <p className="market-share-note" role="status">
               {shared === 'copied' && 'Pegalo donde quieras: sale con la foto y el precio.'}
               {shared === 'shown' && <>Copiá este enlace: <b>{shareUrl(listing)}</b></>}
             </p>
           </div>
-        )}
 
-        {actions.length > 0 && (confirming ? (
-          <div className="market-confirm">
-            <p>{CONFIRMATIONS[confirming].question}</p>
-            <div className="market-actions">
-              <button data-use={`market.confirm.${confirming}`} className="market-button market-button-danger" disabled={busy}
-                      onClick={() => { const action = confirming; setConfirming(null); onAct(listing, action) }}>
-                {CONFIRMATIONS[confirming].yes}
-              </button>
-              <button data-use="market.confirm.cancel" className="market-button" onClick={() => setConfirming(null)}>Cancelar</button>
+          {/* TU COLECCIÓN. El cuadrito es esa carta como se ve en TU álbum: su número, con los
+              colores de «me falta» o del estado en que la tenés. */}
+          {own && (
+            <div className={`market-standing market-standing-${own.tone}`}>
+              <span className={`market-standing-tile market-tile-${own.tile}`} aria-hidden="true">{standing.n}</span>
+              <p className="market-standing-text">
+                <b>{own.title}</b>
+                {own.detail && <span>{own.detail}</span>}
+              </p>
             </div>
-          </div>
-        ) : (
-          <div className="market-actions">
-            {actions.map((action, i) => (
-              <button data-use={`market.action.${action}`} key={action} disabled={busy} onClick={() => run(action)}
-                      className={`market-button${i === 0 && action !== 'delete' ? ' market-button-primary' : ''}`}>
-                {ACTION_LABELS[action]}
-              </button>
-            ))}
-          </div>
-        ))}
+          )}
+          {/* SIN SESIÓN, en ese lugar: lo que se gana entrando, y el camino de quien todavía no
+              tiene cuenta («Entrar» está en el pie, donde iría el WhatsApp). */}
+          {invites && (
+            <div className="market-standing market-standing-plain market-standing-guest">
+              <p className="market-standing-text">
+                <b>{listing.kind === 'card' ? '¿Te falta esta carta?' : '¿Te interesa?'}</b>
+                <span>{listing.kind === 'card'
+                  ? 'Con tu cuenta ves si la tenés en tu álbum y le escribís al vendedor. Crearla es gratis.'
+                  : 'Con tu cuenta le escribís al vendedor. Crearla es gratis.'}</span>
+              </p>
+              <button data-use="market.join.signup" type="button" className="market-button" onClick={() => onLogin(true)}>Crear cuenta</button>
+            </div>
+          )}
 
-        {/* Región viva siempre puesta: lo que cambia es el texto de adentro, que sí se lee. */}
-        <div className="market-problem" role="alert">
-          {problem && <p>{problem.text}</p>}
-          {problem?.profile && (
-            <button data-use="market.listing.profile" className="market-button" onClick={onEditProfile}>Completar mi perfil</button>
+          {listing.description && (
+            <div className="market-description">
+              {listing.description.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}
+            </div>
+          )}
+
+          {/* QUIÉN PUBLICA: su inicial, su nombre, de dónde es y desde cuándo. Más de la mitad
+              no cargó su nombre: ahí va un dibujo y «Un coleccionista». */}
+          <div className="market-seller">
+            <span className="market-seller-avatar" aria-hidden="true">
+              {initial || (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
+                </svg>
+              )}
+            </span>
+            <p className="market-seller-text">
+              <b>{listing.mine ? 'Publicás vos' : listing.seller.name || 'Un coleccionista'}</b>
+              {(listing.seller.province || when) && (
+                <span className="market-seller-meta">
+                  {listing.seller.province && <><PinIcon />{listing.seller.province}</>}
+                  {listing.seller.province && when && ' · '}
+                  {when}
+                </span>
+              )}
+              {listing.seller.account && <span>Cuenta: {listing.seller.account}</span>}
+            </p>
+            {/* A todo lo que ese vendedor tiene a la vista: su catálogo. En una ajena que está a
+                la vista —publicada o vendida: de una vendida es justo lo que sirve, ver qué más
+                tiene—; la propia se maneja desde «Las mías», y de una que espera revisión no hay
+                catálogo que mostrar todavía. */}
+            {onSeller && !listing.mine && isOnView(listing) && (
+              <button data-use="market.listing.seller" type="button" className="market-link" onClick={() => onSeller(listing.seller)}>
+                Ver todo lo que publica
+              </button>
+            )}
+          </div>
+
+          {/* LO DE SU DUEÑO Y LO DEL ADMIN, en su caja y al fondo de los datos: no es parte de lo
+              que ve quien compra, pero tiene que estar a la vista sin scrollear (debajo de la
+              ficha, en una compu quedaba cortado). */}
+          {actions.length > 0 && (
+            <div className="market-manage">
+              <p className="market-label">{listing.mine ? 'Tu publicación' : 'Moderación'}</p>
+              {confirming ? (
+                <div className="market-confirm">
+                  <p>{CONFIRMATIONS[confirming].question}</p>
+                  <div className="market-actions">
+                    <button data-use={`market.confirm.${confirming}`} className="market-button market-button-danger" disabled={busy}
+                            onClick={() => { const action = confirming; setConfirming(null); onAct(listing, action) }}>
+                      {CONFIRMATIONS[confirming].yes}
+                    </button>
+                    <button data-use="market.confirm.cancel" className="market-button" onClick={() => setConfirming(null)}>Cancelar</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="market-actions">
+                  {actions.map((action, i) => (
+                    <button data-use={`market.action.${action}`} key={action} disabled={busy} onClick={() => run(action)}
+                            className={`market-button${i === 0 && action !== 'delete' ? ' market-button-primary' : ''}`}>
+                      {ACTION_LABELS[action]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Región viva siempre puesta: lo que cambia es el texto de adentro, que sí se lee. */}
+          <div className="market-problem" role="alert">
+            {problem && <p>{problem.text}</p>}
+            {problem?.profile && (
+              <button data-use="market.listing.profile" className="market-button" onClick={onEditProfile}>Completar mi perfil</button>
+            )}
+          </div>
+        </div>
+
+        {/* EL PIE: cuánto sale y cómo llegar a quien vende. En el teléfono queda fijo abajo
+            mientras haya algo que hacer con él (escribirle, o entrar para escribirle). */}
+        <div className={`market-detail-buy${canContact || invites ? ' market-detail-buy-fixed' : ''}`}>
+          <p className="market-detail-price">
+            <b>{formatPrice(listing.price)}</b>
+            {listing.negotiable && <small>Negociable</small>}
+          </p>
+          {canContact && (
+            <a data-use="market.listing.contact" className="market-contact" href={contactUrl(listing)} target="_blank" rel="noopener noreferrer"
+               aria-label="Escribirle por WhatsApp">
+              <WhatsAppLogo />
+              <span><span className="market-contact-rest">Escribirle por </span>WhatsApp</span>
+            </a>
+          )}
+          {invites && (
+            <button data-use="market.join.login" type="button" className="market-button market-button-primary market-detail-enter" onClick={() => onLogin(false)}>
+              <span>Entrar<span className="market-contact-rest"> para escribirle</span></span>
+            </button>
           )}
         </div>
       </div>
+
+      {zoomed && photo?.url && (
+        <PhotoZoom url={photo.url} label={`Foto ${shown + 1} de ${listing.photos.length}, en grande`} onClose={() => setZoomed(false)} />
+      )}
     </article>
   )
 }
@@ -478,7 +660,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
   onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
-  wanted = NOT_WANTED, wantedRequest = NO_REQUEST, wantedVariants = NOT_WANTED,
+  wanted = NOT_WANTED, wantedRequest = NO_REQUEST, quantities = null, conditions = null,
 }) {
   const page = useRef(null)
   const title = useRef(null)
@@ -812,6 +994,14 @@ export default function Market({
      en el conjunto, en venta y no son propias (entre el cruce y este pedido alguna pudo venderse). */
   const isWanted = (listing) => wanted.has(listing.id) && !listing.mine && !isSold(listing)
   const visible = wantedOn ? list?.filter(isWanted) ?? null : list
+  /* CÓMO ESTÁ QUIEN MIRA CON LA CARTA DE LA PUBLICACIÓN ABIERTA (2026-12-15): si le falta, si la
+     tiene, en qué variante y en qué estado. La regla es `cardStanding` —la misma cuenta del aviso
+     de arriba—, sobre la colección de AHORA (`quantities` y `conditions`, que pasa la app; son
+     `null` mientras la colección no llegó, y sin sesión). Un lote o algo sellado no es una carta. */
+  const openedStanding = useMemo(
+    () => (opened?.kind === 'card' && !guest ? cardStanding(opened.cardKey, catalogs, quantities, conditions) : null),
+    [opened, guest, catalogs, quantities, conditions]
+  )
 
   /* AL LLEGAR ABAJO SE TRAE MÁS, SOLO. Un observador mira el final de la lista (`sentinel`)
      ADENTRO de lo que scrollea —`page`, no la ventana: el Mercado es una página con su propio
@@ -918,7 +1108,7 @@ export default function Market({
           <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
                          busy={busy} problem={problem} onAct={act} onEdit={(l) => openView(`editar/${l.id}`)}
                          onEditProfile={onEditProfile} guest={guest} onLogin={onLogin} onSeller={openSeller}
-                         wanted={isWanted(opened)} wantedVariant={wantedVariants.has(opened.id)}
+                         standing={openedStanding}
                          note={savedNote?.id === opened.id ? savedNote.text : ''} />
         )}
 

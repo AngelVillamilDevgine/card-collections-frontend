@@ -226,8 +226,11 @@ test('el cartel sale una vez por tanda: sólo lo publicado después de lo últim
    cartelito «Te falta», ni una más—, así que la campana, el número del botón y la lista cierran. */
 test('en el Mercado: «Te falta» va en la caja de los carteles, y «Me faltan» es un check junto a los filtros', () => {
   const market = source('Market.jsx')
-  assert.match(market, /\{\(showsStatus \|\| wanted \|\| state\) && \(\n\s*<span className="market-card-chips">/, 'una carta que sólo lleva «Te falta» se quedó sin caja')
-  assert.equal(market.match(/market-status market-wanted/g).length, 2, 'el cartelito va en la tarjeta y en la publicación abierta, y en ningún otro lado')
+  assert.match(market, /if \(!status && !wanted && !state\) return null\n\s*return \(\n\s*<span className="market-card-chips">/, 'una carta que sólo lleva «Te falta» se quedó sin caja')
+  /* Se escribe UNA vez, en la caja de los carteles (`ListingChips`), que usan la tarjeta y la
+     publicación abierta: en las dos va sobre la foto, en el mismo lugar. */
+  assert.equal(market.match(/market-status market-wanted/g).length, 1, 'el cartelito se escribe en la caja de los carteles, y en ningún otro lado')
+  assert.equal(market.match(/<ListingChips /g).length, 2, 'la caja de los carteles va en la tarjeta y en la publicación abierta')
   /* Ni una propia ni una vendida «te faltan», diga lo que diga el conjunto que llegó al arrancar. */
   assert.match(market, /const isWanted = \(listing\) => wanted\.has\(listing\.id\) && !listing\.mine && !isSold\(listing\)\n/)
   /* EL CHECK VALE SOBRE LO PUBLICADO —«Todas» y el catálogo de un vendedor— y sólo con sesión:
@@ -291,15 +294,36 @@ test('el check «Me faltan» va en la fila de los desplegables, con la misma caj
   assert.ok(css.indexOf('\n.market-filter-check {') > css.indexOf('\n.market-check {'), 'la regla del check de los filtros tiene que ir después de .market-check')
 })
 
-/* Cuando lo que falta es la VARIANTE (la carta la tiene en otra), la publicación abierta lo
-   dice: «es de una expansión que estás juntando» no le explica a nadie por qué le avisan de una
-   carta que tiene. Cuáles son sale del mismo cruce, no de una segunda cuenta. */
-test('la publicación abierta dice si lo que te falta es la variante', () => {
+/* LA PUBLICACIÓN ABIERTA DICE CÓMO ESTÁS CON ESA CARTA, SIEMPRE (2026-12-15; Angel: «quiero que
+   agregues info de si la carta que estás viendo te falte», y eligió «siempre, los cuatro casos»):
+   te falta, no la tenés (de una expansión sin empezar), te falta esta variante, o ya la tenés y
+   en qué estado. Sale de la colección de AHORA y de la misma regla del aviso (`cardStanding`, que
+   comparte `standingOf` con `wantedOnSale`: lo ata `standing.test.js` sobre los catálogos de
+   verdad), no del conjunto que se armó al abrir la app: una publicación que salió después también
+   lo dice. Fue una frase suelta que sólo distinguía «te falta» de «te falta la variante». */
+test('la publicación abierta dice cómo estás con esa carta, con la colección de ahora', () => {
   const app = source('App.jsx')
-  assert.match(app, /const wantedVariantIds = useMemo\(\(\) => new Set\(wanted\.filter\(\(w\) => w\.variantOnly\)\.map\(\(w\) => w\.id\)\), \[wanted\]\)/)
-  assert.match(app, /wanted=\{wantedIds\} wantedRequest=\{wantedRequest\} wantedVariants=\{wantedVariantIds\}/)
+  /* La app le pasa la colección al Mercado: las cantidades sólo cuando ya llegaron (un `{}` de
+     «todavía no sé» diría «no la tenés» de todas), y los estados. */
+  assert.match(app, /wanted=\{wantedIds\} wantedRequest=\{wantedRequest\}\n?\s*quantities=\{collectionLoaded \? collectionData\.cantidades : null\} conditions=\{collectionData\.estados\}/)
+  assert.doesNotMatch(app, /wantedVariant/, 'quedó la cuenta aparte de las variantes: hoy sale de `cardStanding`')
   const market = source('Market.jsx')
-  assert.match(market, /wantedVariants = NOT_WANTED/)
-  assert.match(market, /wanted=\{isWanted\(opened\)\} wantedVariant=\{wantedVariants\.has\(opened\.id\)\}/)
-  assert.match(market, /\{wantedVariant \? 'Ya tenés esta carta, pero no en esta variante\.' : 'Es de una expansión que estás juntando\.'\}/)
+  assert.doesNotMatch(market, /wantedVariant/)
+  assert.match(market, /quantities = null, conditions = null,\n/)
+  /* Sólo de una CARTA (un lote no es un casillero del álbum) y sólo con sesión. */
+  assert.match(market, /const openedStanding = useMemo\(\n\s*\(\) => \(opened\?\.kind === 'card' && !guest \? cardStanding\(opened\.cardKey, catalogs, quantities, conditions\) : null\),\n\s*\[opened, guest, catalogs, quantities, conditions\]\n\s*\)/)
+  assert.match(market, /standing=\{openedStanding\}/)
+  /* NUNCA en una propia ni en una vendida: de ésas no hay nada que decidir. */
+  assert.match(market, /const own = !guest && !listing\.mine && !sold \? standingText\(standing, listing\) : null\n/)
+  /* El cartel «Te falta» de la foto sale de esa MISMA cuenta: no puede decir una cosa la foto y otra el bloque. */
+  assert.match(market, /const wanted = !!own && \(standing\.kind === 'missing' \|\| standing\.kind === 'variant'\)\n/)
+  /* EL BLOQUE: el cuadrito es esa carta como se ve en el álbum —su número, con los colores de
+     «me falta» o del estado en que la tenés— y al lado, la frase. */
+  assert.match(market, /\{own && \(\n\s*<div className=\{`market-standing market-standing-\$\{own\.tone\}`\}>\n\s*<span className=\{`market-standing-tile market-tile-\$\{own\.tile\}`\} aria-hidden="true">\{standing\.n\}<\/span>\n\s*<p className="market-standing-text">\n\s*<b>\{own\.title\}<\/b>\n\s*\{own\.detail && <span>\{own\.detail\}<\/span>\}/)
+  const css = source('market.css')
+  assert.match(css, /\n\.market-standing-tile \{[^}]*border: 1px solid var\(--missing-line\);[^}]*background: var\(--missing-bg\);[^}]*color: var\(--missing-ink\);/)
+  for (const tile of ['good', 'perfect', 'replace', 'owned'])
+    assert.ok(css.includes(`\n.market-tile-${tile} { border-color: var(--${tile}-line); background: var(--${tile}-bg); color: var(--${tile}-ink); }`), `el cuadrito de «${tile}» no lleva los colores de su casillero`)
+  /* El que LLAMA (te falta, o la que se vende está mejor que la tuya) va con el acento. */
+  assert.match(css, /\n\.market-standing-call \{ border-color: var\(--accent\); background: var\(--accent-wash\); \}/)
 })

@@ -258,8 +258,7 @@
 }
 .market-card-price { display: flex; flex-direction: column; min-width: 0; font-size: 17px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
 .market-card-price b { font-weight: inherit; }
-.market-card-price small,
-.market-detail-price small { font-size: 11.5px; font-weight: 600; color: var(--ink2); }
+.market-card-price small { font-size: 11.5px; font-weight: 600; color: var(--ink2); }
 .market-card-price small { margin-top: 2px; }
 .market-card-sold .market-card-price b { font-weight: 700; color: var(--ink3); }
 .market-card-place {
@@ -309,42 +308,74 @@
    (tinta) ni con el estado de la carta (sus pasteles). */
 .market-wanted { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
-/* UNA PUBLICACIÓN: la foto y, al lado o debajo, todo lo demás.
-   LA FOTO VA EN EL CUADRO DEL RECORTE, vertical de 3 a 4 (2026-12-15): lo que se eligió al
-   recortar es lo que se ve acá, de borde a borde. Fue cuadrado hasta ese día —quedó de cuando
-   el recorte era cuadrado— y una foto recortada salía con una franja blanca a cada lado (Angel:
-   «cuando abro una publicación no se usa el recorte que yo elegí»). La que se subió sin
-   recortar y en otra proporción sigue viéndose ENTERA, con aire donde no llega.
-   Y como ahora es más alta que ancha, SU ANCHO SALE DEL ALTO DE LA PANTALLA, igual que el
-   cuadro del recorte: lo que queda sacando los 230 px del resto (la barra, el enlace de volver
-   y las miniaturas), por tres cuartos. Así la foto se ve entera sin scrollear. En dos columnas
-   la de la foto mide eso —y como mucho la mitad—, y lo demás se queda con el resto. */
-.market-detail { display: grid; gap: 20px; }
-@media (min-width: 760px) {
-  .market-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-  /* Para el navegador que no sabe `min()`, queda la mitad y mitad de arriba. */
-  .market-detail { grid-template-columns: min(calc(50% - 14px), max(280px, calc((100vh - 230px) * 0.75))) minmax(0, 1fr); }
-}
-.market-detail-media { min-width: 0; width: 100%; max-width: max(280px, calc((100vh - 230px) * 0.75)); margin: 0 auto; }
-.market-detail-photo {
-  position: relative;
-  padding-top: calc(133.3333% - 2.6667px); /* 4/3 del ancho de adentro: ver `.market-photo` */
-  overflow: hidden;
+/* UNA PUBLICACIÓN ABIERTA ES UNA SOLA FICHA (el rediseño del 2026-12-15; qué lleva y por qué
+   está en `ListingDetail`). Angel: «que sea más unificado, parece que está todo en el aire».
+   La ficha (`.market-sheet`) es la tarjeta del feed abierta —su borde, sus esquinas, su sombra—:
+   la foto, lo que es, tu colección, quién vende y, al pie, el precio con el botón. Lo de su
+   dueño y lo del admin van en su propia caja, al fondo de los datos.
+
+   LA FOTO VA EN EL CUADRO DEL RECORTE, vertical de 3 a 4: lo que se eligió al recortar es lo que
+   se ve, de borde a borde. Fue cuadrado hasta el 2026-12-15 (Angel: «cuando abro una publicación
+   no se usa el recorte que yo elegí»). La que se subió sin recortar y en otra proporción se ve
+   ENTERA, y donde no llega va ESA MISMA FOTO desenfocada (`.market-detail-backdrop`) en lugar de
+   dos franjas blancas: el cuadro es 3 a 4 y los teléfonos sacan 9 a 16, así que era casi la mitad.
+   Y COMO ES MÁS ALTA QUE ANCHA, SU ANCHO SALE DEL ALTO DE LA PANTALLA —lo que queda sacando la
+   barra, el enlace de volver y las miniaturas, por tres cuartos—: así se ve entera sin scrollear. */
+.market-detail { display: flex; flex-direction: column; gap: 16px; }
+.market-sheet {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--white);
+  box-shadow: 0 1px 2px rgba(64, 50, 30, .05), 0 4px 14px rgba(64, 50, 30, .06);
+}
+/* En el teléfono la foto va arriba, al ras de la ficha. Si es más angosta que ella —un teléfono
+   acostado: el cuadro se achica por alto— queda centrada sobre el papel. */
+.market-detail-media { min-width: 0; overflow: hidden; border-radius: 13px 13px 0 0; background: var(--paper); }
+.market-detail-frame { max-width: max(280px, calc((100vh - 150px) * 0.75)); margin: 0 auto; }
+.market-detail-photo {
+  position: relative;
+  padding-top: 133.3334%; /* 4/3 del ancho: la proporción de `CROP_ASPECT`, ver `.market-photo` */
+  overflow: hidden;
+  background: var(--paper);
   color: var(--ink3);
 }
-.market-detail-photo img {
+.market-detail-photo img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.market-detail-shot { object-fit: contain; }
+/* Agrandada un poco: el desenfoque deja los bordes transparentes, y se vería el papel. */
+.market-detail-backdrop { object-fit: cover; filter: blur(18px) brightness(.8) saturate(1.15); transform: scale(1.18); }
+.market-detail-photo > svg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+/* Lo vendido se apaga, como en la tarjeta. El cartel no: es lo que hay que leer. */
+.market-detail-sold .market-detail-shot { filter: grayscale(1); opacity: .5; }
+.market-detail-sold .market-detail-backdrop { filter: blur(18px) grayscale(1) brightness(.9); opacity: .45; }
+/* LA FOTO ENTERA ES EL BOTÓN QUE LA ABRE EN GRANDE; la lupa de la esquina lo dice. Va encima de
+   los carteles: un toque sobre ellos también la abre. */
+.market-detail-zoom {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
 }
-.market-detail-photo svg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
-.market-thumbs { display: flex; gap: 8px; margin-top: 10px; }
+.market-detail-zoom span {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(20, 22, 28, .62);
+  color: #fff;
+}
+.market-detail-zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.market-thumbs { display: flex; gap: 8px; padding: 10px; }
 .market-thumb {
   flex: none;
   width: 48px;
@@ -360,44 +391,265 @@
 .market-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .market-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-.market-detail-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.market-detail-info h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+/* LOS DATOS. Lo que separa una parte de otra es el aire; la única línea es la del pie, la
+   punteada de la tarjeta. */
+.market-detail-info { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px 16px 18px; }
+.market-detail-info .market-flash:not(:empty) { margin-bottom: 0; }
+/* Vacía, la nota de «se guardó» sale del flujo: un párrafo vacío en una columna con `gap` también
+   se lleva su aire, y el primer renglón quedaba 16 px más abajo que el relleno de los costados.
+   No se esconde (`display: none`): es una región viva y tiene que seguir en el documento. */
+.market-detail-info .market-flash:empty { position: absolute; }
 .market-detail-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13.5px; color: var(--ink2); line-height: 1.4; }
-.market-detail-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 26px; font-weight: 800; }
-.market-detail-price small { font-size: 13px; }
-.market-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.market-facts li {
-  padding: 4px 10px;
-  border: 1px solid var(--line2);
-  border-radius: 999px;
-  background: var(--white);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink2);
+/* QUÉ ES, como en la tarjeta: la colección, el número y la expansión. */
+.market-detail-what { min-width: 0; }
+.market-detail-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+.market-detail-eyebrow {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--accent);
 }
-.market-description p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
-.market-description p:last-child { margin-bottom: 0; }
-.market-seller { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
-.market-seller b { color: var(--ink); }
-/* El verde es el de WhatsApp oscurecido hasta que el texto blanco pasa 4.5:1 (#1f7a4d da 5.3). */
-.market-contact {
-  display: inline-flex;
+.market-detail-info h2 { margin: 2px 0 0; font-size: 26px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.market-detail-sub { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: var(--ink2); overflow-wrap: anywhere; }
+/* «Compartir», chico y a la derecha de la colección. Mide 36 px; el blanco de toque llega a 44
+   con un `::after`, como en el resto de la app. */
+.market-share { position: relative; flex: none; gap: 7px; min-height: 36px; padding: 0 12px; font-size: 13.5px; }
+.market-share::after { content: ""; position: absolute; top: -4px; right: 0; bottom: -4px; left: 0; }
+.market-share-note { margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.market-share-note:empty { display: none; }
+.market-share-note b { color: var(--ink); font-weight: 600; }
+.market-detail-what .market-share-note { margin-top: 8px; }
+
+/* TU COLECCIÓN: cómo estás con esa carta. EL CUADRITO ES ESA CARTA EN TU ÁLBUM —su número, con la
+   forma y los colores de su casillero (`.card`, en la hoja de la app): «me falta», o el estado en
+   que la tenés—, y al lado, la frase. El bloque que LLAMA (te falta, o la que se vende está
+   mejor que la tuya) va con el borde y el lavado del acento. */
+.market-standing {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.market-standing-call { border-color: var(--accent); background: var(--accent-wash); }
+.market-standing-tile {
+  display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--missing-line);
+  border-radius: 4px;
+  background: var(--missing-bg);
+  color: var(--missing-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.market-tile-good { border-color: var(--good-line); background: var(--good-bg); color: var(--good-ink); }
+.market-tile-perfect { border-color: var(--perfect-line); background: var(--perfect-bg); color: var(--perfect-ink); }
+.market-tile-replace { border-color: var(--replace-line); background: var(--replace-bg); color: var(--replace-ink); }
+.market-tile-owned { border-color: var(--owned-line); background: var(--owned-bg); color: var(--owned-ink); }
+.market-standing-text { display: flex; flex: 1 1 0; flex-direction: column; gap: 1px; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
+.market-standing-text b { font-size: 15px; line-height: 1.3; color: var(--ink); }
+/* Sin sesión, en ese lugar: el texto y «Crear cuenta», que baja si no entra al lado. */
+.market-standing-guest { flex-wrap: wrap; }
+.market-standing-guest .market-standing-text { flex-basis: 200px; }
+.market-standing-guest .market-button { flex: none; }
+
+.market-description p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.market-description p:last-child { margin-bottom: 0; }
+
+/* QUIÉN PUBLICA: el círculo de la cuenta (el de la barra de arriba), el nombre y, debajo, de dónde
+   es y desde cuándo. El enlace a todo lo suyo va a la derecha, y baja si no entra. */
+.market-seller { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.market-seller-avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ink2);
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 700;
+}
+.market-seller-text { display: flex; flex: 1 1 150px; flex-direction: column; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); overflow-wrap: anywhere; }
+.market-seller-text b { font-size: 15px; line-height: 1.3; color: var(--ink); }
+.market-seller-meta svg { margin-right: 3px; vertical-align: -1px; }
+
+/* EL PIE: el precio y cómo llegar a quien vende, con la línea punteada de la tarjeta. El botón
+   ocupa lo que deja el precio; si no entran en un renglón, baja y lo ocupa entero.
+   El verde es el de WhatsApp oscurecido hasta que el texto blanco pasa 4.5:1 (#1f7a4d da 5.3). */
+.market-detail-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 16px 14px;
+  border-top: 1px dashed var(--line2);
+  border-radius: 0 0 13px 13px;
+  background: var(--white);
+}
+.market-detail-price { display: flex; flex: none; flex-direction: column; margin: 0; font-size: 24px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.market-detail-price b { font-weight: inherit; }
+.market-detail-price small { margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--ink2); }
+.market-detail-sold .market-detail-price b { font-weight: 700; color: var(--ink3); }
+.market-contact {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 48px;
-  padding: 0 22px;
+  padding: 0 18px;
   border-radius: 999px;
   background: #1f7a4d;
   color: #fff;
   font-size: 15.5px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
 }
+.market-contact svg { flex: none; }
 .market-contact:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.market-detail-enter { flex: 1 1 auto; min-height: 48px; padding: 0 18px; font-size: 15.5px; white-space: nowrap; }
+/* EN EL TELÉFONO EL PIE QUEDA FIJO ABAJO mientras se mira la foto y los datos (lo eligió Angel):
+   la foto ocupa casi toda la pantalla y el botón de WhatsApp quedaba sin verse. Es `sticky` y no
+   `fixed`: sigue siendo el pie de la ficha —al llegar al final queda en su lugar— y no hay que
+   reservarle lugar ni pelear capas. POR ESO LA FICHA NO LLEVA `overflow: hidden` EN EL TELÉFONO:
+   un ancestro que recorta pasa a ser el marco del pegajoso, y el pie dejaba de pegarse.
+   Sólo cuando hay algo que hacer con él (escribirle, o entrar para escribirle). */
+@media (max-width: 759px) {
+  .market-detail-buy-fixed {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 18px -14px rgba(40, 30, 15, .45);
+  }
+}
+/* En un teléfono «Escribirle por WhatsApp» no entra al lado del precio: queda «WhatsApp», con su
+   logo (el nombre entero lo sigue diciendo el `aria-label`). */
+@media (max-width: 479px) {
+  .market-contact-rest { display: none; }
+}
+@media (max-width: 359px) {
+  .market-detail-price { font-size: 21px; }
+  .market-contact,
+  .market-detail-enter { padding: 0 14px; }
+}
+
+/* LO DE SU DUEÑO Y LO DEL ADMIN, en su caja de borde punteado y AL FONDO de los datos: no es
+   parte de lo que ve quien compra, pero tiene que estar a la vista sin scrollear. Fue un bloque
+   debajo de la ficha y en una compu de 768 px de alto quedaba cortado: a su dueño, que abre la
+   suya justo para eso, se le escondían los botones. */
+.market-manage { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding: 12px 14px 14px; border: 1px dashed var(--line2); border-radius: 12px; }
 .market-confirm p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.4; }
 .market-problem { color: var(--replace-ink); font-size: 14px; line-height: 1.4; }
 .market-problem p { margin: 0 0 8px; }
+.market-problem:empty { display: none; }
+
+/* EN ESCRITORIO, LA FOTO A LA IZQUIERDA Y LOS DATOS A LA DERECHA, adentro de la misma ficha. La
+   columna de la foto mide lo que deja el alto de la pantalla —y como mucho la mitad, o 450 px:
+   en una pantalla grande llegaba a 536 × 715 y entre los datos y el pie quedaba un hueco de más
+   de 300 px; para mirarla de cerca está la foto en grande—; los datos, el resto, hasta 580 px:
+   más ancho, con lo poco que trae una publicación, vuelve a quedar suelto. El pie va pegado abajo de la columna de los datos, así que aunque haya poco no queda
+   hueco. Acá la ficha SÍ recorta (la foto va al ras de su esquina, y el pie no es pegajoso).
+   LOS 200 PX son lo que hay arriba de la ficha (150: la barra, el enlace de volver y la cinta)
+   más 50 de aire abajo. CON MINIATURAS la columna de la foto mide 84 px más (64 de la miniatura
+   y 10 de aire arriba y abajo), y se le descuentan: si no, la ficha de un lote con varias fotos
+   no entraba en la pantalla y el precio quedaba cortado.
+   Y EL CUADRO LLENA SU COLUMNA: si los datos son más altos que la foto —una descripción larga,
+   los botones de su dueño, una pantalla baja— el cuadro crece con ellos (la foto sigue entera,
+   sobre su fondo desenfocado) en vez de dejar una franja de papel debajo. */
+@media (min-width: 760px) {
+  .market-detail { max-width: calc(min(450px, max(280px, calc((100vh - 200px) * 0.75))) + 580px); }
+  .market-detail-thumbed { max-width: calc(min(450px, max(280px, calc((100vh - 284px) * 0.75))) + 580px); }
+  .market-sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; overflow: hidden; }
+  /* Para el navegador que no sabe `min()`, queda la mitad y mitad de arriba. */
+  .market-sheet { grid-template-columns: min(50%, 450px, max(280px, calc((100vh - 200px) * 0.75))) minmax(0, 1fr); }
+  .market-detail-thumbed .market-sheet { grid-template-columns: min(50%, 450px, max(280px, calc((100vh - 284px) * 0.75))) minmax(0, 1fr); }
+  .market-detail-media { display: flex; flex-direction: column; grid-row: 1 / 3; border-radius: 0; }
+  /* Sin el `margin: auto` del teléfono: en una columna flexible, un margen automático a los
+     costados le saca el estirado al cuadro, que pasa a medir lo que su contenido —nada: las fotos
+     van posicionadas— y la foto desaparece. */
+  .market-detail-frame { display: flex; flex: 1 1 auto; flex-direction: column; max-width: none; margin: 0; }
+  .market-detail-photo { flex: 1 1 auto; }
+  .market-thumbs { flex: none; }
+  .market-detail-info { grid-column: 2; gap: 16px; padding: 22px 26px 20px; }
+  .market-detail-info h2 { font-size: 30px; }
+  .market-detail-buy { grid-column: 2; margin: 0 26px; padding: 16px 0 22px; border-radius: 0; }
+}
+
+/* LA FOTO EN GRANDE (`PhotoZoom`): tapa la pantalla entera —va por portal a `body`, encima de
+   todo— con la foto entera; un toque la acerca y se recorre scrolleando. Los colores van
+   escritos: es una foto sobre negro en los dos temas. */
+.market-zoom {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 12, 16, .96);
+  overscroll-behavior: contain;
+}
+.market-zoom-stage { position: relative; display: flex; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.market-zoom-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-zoom-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.market-zoom-photo:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+/* De cerca: la foto al doble de como se veía entera —el ancho lo pone `nearWidth` (photo.js) en
+   el propio `img`, medido en el momento—, centrada, y lo que no entra se alcanza scrolleando. `margin: auto` y no centrar el contenedor: centrado, lo que
+   sobra a la izquierda y arriba no se puede alcanzar. */
+.market-zoom-near .market-zoom-photo { position: static; flex: none; width: auto; height: auto; margin: auto; padding: 0; cursor: zoom-out; }
+.market-zoom-near .market-zoom-photo img { height: auto; }
+.market-zoom-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(40, 44, 52, .88);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.market-zoom-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.market-zoom-hint { flex: none; margin: 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); font-size: 13.5px; line-height: 1.4; text-align: center; color: #e6e3dd; }
 
 /* EL FORMULARIO de crear. Una columna angosta: es para llenar con el pulgar. */
 /* A la izquierda, donde arranca el título de la pantalla: centrado en una columna de 1120
@@ -622,16 +874,12 @@
        ancho entero;
      · en una publicación, una acción por renglón; las dos de una pregunta, mitad y mitad. */
 @media (max-width: 560px) {
-  .market-contact { align-self: stretch; }
   .market-detail .market-actions { flex-direction: column; flex-wrap: nowrap; }
   .market-detail .market-confirm .market-actions { flex-direction: row; }
   .market-detail .market-confirm .market-button { flex: 1 1 0; min-width: 0; }
   .market-form-profile .market-button,
   .market-problem .market-button,
   .market-empty .market-button { align-self: stretch; width: 100%; }
-}
-@media (max-width: 420px) {
-  .market-detail-price { font-size: 23px; }
 }
 /* ================================ EL RECORTE DE UNA FOTO ================================ */
 
@@ -733,19 +981,6 @@
 .market-crop-actions .market-button-primary { flex: 1 1 auto; min-height: 48px; font-size: 15.5px; }
 /* ====================== EL LANZAMIENTO: «BETA» Y COMPARTIR (2026-12-02) ====================== */
 
-/* Cómo llegar a quien publica y cómo pasarle la publicación a otro: una fila en escritorio,
-   y en el teléfono uno por renglón, al ancho entero, como el resto de los botones. */
-.market-reach { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.market-share { gap: 8px; min-height: 48px; }
-.market-share-note { flex: 1 1 100%; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
-.market-share-note:empty { display: none; }
-.market-share-note b { color: var(--ink); font-weight: 600; }
-/* En columna SIN `wrap`: con el `wrap` de la fila de escritorio, la nota —que pide el ancho
-   entero— se iba a una segunda COLUMNA y desbordaba la página 129 px. Lo agarró la prueba. */
-@media (max-width: 560px) {
-  .market-reach { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-  .market-share-note { flex: none; }
-}
 /* ============================ LAS FLECHAS DE LOS DESPLEGABLES ============================ */
 /* Angel, con una captura: «los selectores están raros, se chocan las flechas». La flecha la
    dibujaba el navegador, pegada al borde redondeado y encima del texto cuando la opción era
@@ -811,13 +1046,13 @@
 .market-seller-who h2 b { font-weight: 800; }
 .market-seller-who p { margin: 2px 0 0; font-size: 13.5px; }
 .market-catalog-share { gap: 8px; }
-/* «Ver todo lo que publica», debajo de quién publica: un enlace de texto, pegado a ese renglón.
+/* «Ver todo lo que publica», al lado de quién publica: un enlace de texto, a su altura.
    El blanco de toque se agranda con un `::after` y no con relleno, como en el resto de la app:
    así no mueve nada de alrededor. */
 .market-link {
   position: relative;
-  align-self: flex-start;
-  margin: -6px 0 0;
+  flex: none;
+  margin: 0;
   padding: 0;
   border: none;
   background: none;

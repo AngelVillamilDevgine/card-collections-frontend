@@ -42,6 +42,22 @@ export function fitInside(width, height, maxSide) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
 }
 
+/* LA FOTO EN GRANDE, DE CERCA (`PhotoZoom`, en Market.jsx): cuánto mide de ancho al acercarla.
+   Es EL DOBLE de como se veía entera, medido en ese momento: lo que entra en su escenario —sin el
+   relleno del botón, que está en la hoja (`.market-zoom-photo`) y un test compara— con la
+   proporción de la foto. Con un ancho fijo en la hoja (fue `min(220vw, 1280px)`), en una pantalla
+   grande una foto apaisada «de cerca» quedaba más CHICA que entera. Una foto que todavía no
+   cargó no dice su proporción: se la toma por 3 a 4, que es la de casi todas. */
+const ZOOM_PADDING = 12
+const NEAR_SCALE = 2
+export function nearWidth(stage) {
+  if (!stage) return null
+  const img = stage.querySelector('img')
+  const ratio = img?.naturalWidth && img?.naturalHeight ? img.naturalWidth / img.naturalHeight : CROP_ASPECT
+  const fit = Math.min(stage.clientWidth - 2 * ZOOM_PADDING, (stage.clientHeight - 2 * ZOOM_PADDING) * ratio)
+  return Math.round(NEAR_SCALE * fit)
+}
+
 /* --- La cuenta del recorte ------------------------------------------------------------ */
 
 /* Cuánto mide la foto después de girarla `turns` cuartos de vuelta. */

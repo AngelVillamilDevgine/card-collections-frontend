@@ -18,6 +18,7 @@ import {
 import { listingsQuery } from '../src/api.js'
 import { USE_LABELS } from '../src/use-labels.js'
 import { expansionChoices, chosenExpansion, shareUrl } from '../src/listing.js'
+import { nearWidth } from '../src/photo.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
   CROP_ASPECT, cropHeight, cropOutput,
@@ -213,22 +214,29 @@ test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista
   const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
   /* La tarjeta: el cartel va si la lista muestra estados O si está vendida. */
   assert.match(market, /const showsStatus = showStatus \|\| sold\n/, 'el cartel «Vendido» no sale en el feed')
-  assert.match(market, /\{showsStatus && <em className=\{`market-status market-status-\$\{status\.id\}`\}>/, 'el cartel «Vendido» no sale en el feed')
+  assert.match(market, /<span className="market-card-photo">[\s\S]*?<ListingChips status=\{showsStatus \? status : null\} wanted=\{wanted\} state=\{state\} \/>\s*<\/span>/, 'el cartel «Vendido» no sale en el feed')
   /* Y EL ESTADO DE LA CARTA VA EN EL MISMO LUGAR, a su lado (2026-12-14, Angel: «el chip de
      vendido y el de estado los pondría en el mismo lugar, así cuando una persona mira las cards
      siempre mira al mismo lugar para ver info extra»): los dos adentro de la misma caja, sobre
      la foto. */
   /* Entre los dos va «Te falta» (el mismo día, más tarde): es info extra de esa publicación, y
-     por la misma razón va en esa caja y no en otro lado. Lo suyo está en `wanted.test.js`. */
-  assert.match(market, /<span className="market-card-photo">[\s\S]*?<span className="market-card-chips">\s*\{showsStatus && <em [^\n]*\n\s*\{wanted && <em className="market-status market-wanted">Te falta<\/em>\}\s*\{state && <em className=\{`market-status market-state-\$\{state\.css\}`\}>\{state\.label\}<\/em>\}\s*<\/span>/,
+     por la misma razón va en esa caja y no en otro lado. Lo suyo está en `wanted.test.js`.
+     LA CAJA ES UNA PIEZA (`ListingChips`, 2026-12-15) que usan la tarjeta y la publicación
+     abierta: los mismos carteles, en el mismo orden y en el mismo lugar de la foto. */
+  assert.match(market, /function ListingChips\(\{ status = null, wanted = false, state = null \}\) \{\n\s*if \(!status && !wanted && !state\) return null\n\s*return \(\n\s*<span className="market-card-chips">\s*\{status && <em className=\{`market-status market-status-\$\{status\.id\}`\}>\{status\.label\}<\/em>\}\s*\{wanted && <em className="market-status market-wanted">Te falta<\/em>\}\s*\{state && <em className=\{`market-status market-state-\$\{state\.css\}`\}>\{state\.label\}<\/em>\}\s*<\/span>/,
     'el cartel de la publicación, «Te falta» y el estado de la carta dejaron de ir juntos sobre la foto')
+  assert.equal(market.match(/market-card-chips/g).length, 1, 'la caja de los carteles se arma en otro lado además de `ListingChips`')
   assert.equal(market.match(/market-state-/g).length, 1, 'el estado de la carta se dibuja en otro lugar de la tarjeta además del de los carteles')
-  /* La publicación abierta: el estado se le muestra a cualquiera si se vendió, con su línea. */
+  /* La publicación abierta: el estado se le muestra a cualquiera si se vendió, con su línea; y
+     sobre la foto, de su estado, sólo «Vendido» (los demás son de su dueño y van con sus botones). */
   assert.match(market, /\{\(listing\.mine \|\| reviewing \|\| sold\) && \(/)
   assert.match(market, /sold && <span>Esta publicación ya se vendió\.<\/span>/)
+  assert.match(market, /<div className="market-detail-photo">[\s\S]*?<ListingChips status=\{sold \? status : null\} wanted=\{wanted\} state=\{state\} \/>/)
   /* Por una vendida no se ofrece el WhatsApp ni el llamador a entrar; sí lo demás del vendedor. */
   assert.match(market, /const canContact = !listing\.mine && listing\.status === 'approved' && /)
-  assert.match(market, /\{guest && !sold && \(/)
+  assert.match(market, /const invites = guest && !sold\n/)
+  assert.match(market, /\{canContact && \(\n\s*<a data-use="market\.listing\.contact"/)
+  assert.match(market, /\{invites && \(\n\s*<button data-use="market\.join\.login"/)
   assert.match(market, /\{onSeller && !listing\.mine && isOnView\(listing\) && \(/)
   /* Y a su dueño ya no se le dice que deja de mostrarse. */
   const soldTexts = market.split('\n').filter((line) => /^\s*sold: /.test(line))
@@ -386,9 +394,133 @@ test('el cuadro del recorte tiene la proporción de la foto de la tarjeta: 3 a 4
   assert.equal(side('width') / side('height'), CROP_ASPECT, 'las miniaturas de la publicación no son 3 a 4')
   /* Y UNA FOTO VERTICAL NO PUEDE MEDIR MÁS QUE LA PANTALLA: el ancho de su cuadro sale del alto
      que queda (por tres cuartos), igual que el del recorte. Sin eso, en una compu la foto
-     abierta mide 700 px de alto y hay que scrollear para verla entera. */
-  const media = css.match(/\n\.market-detail-media \{([^}]*)\}/)[1]
-  assert.match(media, /max-width:\s*max\(\d+px, calc\(\(100vh - \d+px\) \* 0\.75\)\)/, 'el cuadro de la foto abierta no se achica por alto')
+     abierta mide 700 px de alto y hay que scrollear para verla entera.
+     Desde que la publicación es una sola ficha (2026-12-15) son DOS lugares: en el teléfono, el
+     cuadro (`.market-detail-frame`); en escritorio, la columna de la foto, que es la primera de
+     la grilla de la ficha. */
+  const frame = css.match(/\n\.market-detail-frame \{([^}]*)\}/)[1]
+  assert.match(frame, /max-width:\s*max\(\d+px, calc\(\(100vh - \d+px\) \* 0\.75\)\)/, 'el cuadro de la foto abierta no se achica por alto')
+  const desktop = css.match(/\n@media \(min-width: 760px\) \{\n([\s\S]*?)\n\}\n/)[1]
+  const column = /\.market-sheet \{ grid-template-columns: min\(50%, (\d+)px, max\(280px, calc\(\(100vh - (\d+)px\) \* 0\.75\)\)\) minmax\(0, 1fr\); \}/.exec(desktop)
+  assert.ok(column, 'en escritorio, la columna de la foto no sale del alto de la pantalla')
+  /* CON MINIATURAS LA COLUMNA MIDE 84 PX MÁS (64 de la miniatura y 10 de aire arriba y abajo): se
+     le descuentan al alto, o la ficha de un lote con varias fotos no entra en la pantalla. */
+  const thumbed = /\.market-detail-thumbed \.market-sheet \{ grid-template-columns: min\(50%, (\d+)px, max\(280px, calc\(\(100vh - (\d+)px\) \* 0\.75\)\)\) minmax\(0, 1fr\); \}/.exec(desktop)
+  assert.ok(thumbed, 'con miniaturas, la columna de la foto no descuenta su alto')
+  const padding = Number(css.match(/\n\.market-thumbs \{[^}]*padding: (\d+)px;/)[1])
+  assert.equal(Number(thumbed[2]) - Number(column[2]), side('height') + 2 * padding, 'lo que se descuenta no es lo que miden las miniaturas')
+  /* Y TIENE TOPE: en una pantalla grande la foto crecía hasta dejar un hueco entre los datos y el
+     pie. El mismo en las dos. */
+  assert.equal(thumbed[1], column[1])
+  /* El tope de ancho de la ficha usa la MISMA cuenta que su columna: si no, sobra o falta lugar para los datos. */
+  for (const [selector, room] of [['.market-detail', column[2]], ['.market-detail-thumbed', thumbed[2]]])
+    assert.ok(desktop.includes(`${selector} { max-width: calc(min(${column[1]}px, max(280px, calc((100vh - ${room}px) * 0.75))) + 580px); }`), `el ancho de ${selector} no acompaña a su columna`)
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  assert.match(market, /\$\{listing\.photos\.length > 1 \? ' market-detail-thumbed' : ''\}/)
+  assert.match(market, /\{listing\.photos\.length > 1 && \(\n\s*<div className="market-thumbs">/)
+})
+
+/* UNA PUBLICACIÓN ABIERTA ES UNA SOLA FICHA (2026-12-15). Angel, con una captura: «me gustaría un
+   rediseño de esto, que sea más unificado, parece que está todo en el aire». Eligió por el
+   formulario: una sola ficha en escritorio, el precio y el WhatsApp fijos abajo en el teléfono,
+   la foto en grande al tocarla, y cómo estás con esa carta, siempre. Acá se ata la ESTRUCTURA,
+   que es lo que se desarma sin que nada avise; cómo se ve lo miran las pruebas con clicks. */
+test('la publicación abierta es una sola ficha: la foto, los datos y, al pie, el precio con el botón', () => {
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
+  const detail = market.slice(market.indexOf('\nfunction ListingDetail('), market.indexOf('\nexport default function Market('))
+  /* TODO va adentro de la ficha, en este orden; afuera sólo queda la foto en grande, que tapa la pantalla. */
+  assert.match(detail, /<article className=\{`market-detail[^\n]*\n\s*<div className="market-sheet">\n\s*<div className="market-detail-media">/)
+  const order = ['<div className="market-detail-media">', '<div className="market-detail-info">', '<div className={`market-detail-buy', '{zoomed && photo?.url && (']
+  const at = order.map((piece) => detail.indexOf(piece))
+  assert.ok(at.every((i) => i > 0), 'falta una parte de la ficha')
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'las partes de la ficha cambiaron de orden')
+  assert.match(detail, /\n {6}<\/div>\n\n {6}\{zoomed && photo\?\.url && \(\n\s*<PhotoZoom [^\n]*\n\s*\)\}\n {4}<\/article>/, 'algo quedó suelto, afuera de la ficha')
+  /* LO DE SU DUEÑO Y LO DEL ADMIN, ADENTRO y al fondo de los datos: debajo de la ficha, en una
+     compu de 768 px de alto quedaban cortados. */
+  const info = detail.slice(at[1], at[2])
+  assert.match(info, /<div className="market-manage">\n\s*<p className="market-label">\{listing\.mine \? 'Tu publicación' : 'Moderación'\}<\/p>/)
+  assert.match(info, /<div className="market-problem" role="alert">/)
+  assert.match(css, /\n\.market-manage \{[^}]*margin-top: auto;[^}]*\}/, 'la caja de su dueño dejó de ir al fondo de los datos')
+  /* LAS REGIONES VIVAS VACÍAS NO OCUPAN LUGAR: los datos son una columna con aire entre sus partes
+     (`gap`), y un párrafo vacío también se lleva el suyo —el primer renglón quedaba 16 px más abajo
+     que el relleno de los costados—. La nota de «se guardó» sigue en el documento (es una región
+     viva, tiene que estar antes de que llegue el texto): sale del flujo, no se esconde. */
+  assert.match(info, /<p className="market-flash" role="status">\{note\}<\/p>/)
+  assert.match(css, /\n\.market-detail-info \.market-flash:empty \{ position: absolute; \}/, 'la nota vacía de «se guardó» corre los datos hacia abajo')
+  assert.match(css, /\n\.market-share-note:empty \{ display: none; \}/)
+  assert.match(css, /\n\.market-problem:empty \{ display: none; \}/)
+  /* EL PIE: el precio y cómo llegar a quien vende. */
+  const foot = detail.slice(at[2], at[3])
+  assert.match(foot, /<p className="market-detail-price">\n\s*<b>\{formatPrice\(listing\.price\)\}<\/b>\n\s*\{listing\.negotiable && <small>Negociable<\/small>\}/)
+  assert.match(foot, /className="market-contact" href=\{contactUrl\(listing\)\} target="_blank" rel="noopener noreferrer"\n\s*aria-label="Escribirle por WhatsApp">/)
+  /* EN EL TELÉFONO QUEDA FIJO ABAJO, y sólo cuando hay algo que hacer con él (su dueño no lo ve fijo). */
+  assert.match(detail, /<div className=\{`market-detail-buy\$\{canContact \|\| invites \? ' market-detail-buy-fixed' : ''\}`\}>/)
+  assert.match(css, /\n@media \(max-width: 759px\) \{\n\s*\.market-detail-buy-fixed \{\n\s*position: sticky;\n\s*bottom: 0;\n/)
+  /* POR ESO LA FICHA NO RECORTA EN EL TELÉFONO: un ancestro con `overflow` pasa a ser el marco
+     del pegajoso y el pie deja de pegarse a la pantalla. En escritorio sí recorta (y ahí no es pegajoso). */
+  assert.doesNotMatch(css.match(/\n\.market-sheet \{([^}]*)\}/)[1], /overflow/, 'con la ficha recortando, el pie deja de quedar fijo en el teléfono')
+  assert.doesNotMatch(css.match(/\n\.market-detail \{([^}]*)\}/)[1], /overflow/)
+  const desktop = css.match(/\n@media \(min-width: 760px\) \{\n([\s\S]*?)\n\}\n/)[1]
+  assert.match(desktop, /\.market-sheet \{ display: grid; [^}]*grid-template-rows: 1fr auto; overflow: hidden; \}/)
+  assert.match(desktop, /\.market-detail-media \{[^}]*grid-row: 1 \/ 3;/, 'la foto dejó de ocupar el alto entero de la ficha')
+  assert.match(desktop, /\.market-detail-buy \{ grid-column: 2;/)
+  /* Y el corte del pie fijo es el de las dos columnas: entre los dos no queda ningún ancho sin dueño. */
+  assert.ok(css.includes('@media (max-width: 759px)') && css.includes('@media (min-width: 760px)'))
+  /* En un teléfono «Escribirle por WhatsApp» no entra al lado del precio: queda «WhatsApp», y el
+     nombre entero lo dice el `aria-label`. */
+  assert.match(css, /@media \(max-width: 479px\) \{\n\s*\.market-contact-rest \{ display: none; \}\n\}/)
+  /* LA FOTO QUE NO LLENA EL CUADRO lleva de fondo esa misma foto, desenfocada (no dos franjas blancas). */
+  assert.match(detail, /<img className="market-detail-backdrop" src=\{photo\.url\} alt="" aria-hidden="true" \/>\n\s*<img className="market-detail-shot" src=\{photo\.url\}/)
+  assert.match(css, /\n\.market-detail-shot \{ object-fit: contain; \}/)
+  assert.match(css, /\n\.market-detail-backdrop \{ object-fit: cover; filter: blur\(/)
+  /* EN ESCRITORIO EL CUADRO LLENA SU COLUMNA: si los datos son más altos que la foto, crece con
+     ellos (la foto sigue entera, sobre su fondo) en vez de dejar una franja de papel debajo. */
+  assert.match(desktop, /\.market-detail-media \{[^}]*display: flex; flex-direction: column;[^}]*\}/)
+  /* (Y sin margen automático: en una columna flexible le saca el estirado, el cuadro mide cero y
+     la foto desaparece. Pasó.) */
+  assert.match(desktop, /\.market-detail-frame \{ display: flex; flex: 1 1 auto; flex-direction: column; max-width: none; margin: 0; \}/)
+  assert.match(desktop, /\.market-detail-photo \{ flex: 1 1 auto; \}/)
+})
+
+test('la foto se abre en grande al tocarla: tapa la pantalla, y Atrás y Escape la cierran sin salir de la publicación', () => {
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
+  const zoom = market.slice(market.indexOf('\nfunction PhotoZoom('), market.indexOf('\nfunction ListingDetail('))
+  /* LA FOTO ENTERA ES EL BOTÓN (la lupa de la esquina sólo lo dice). */
+  assert.match(market, /<button data-use="market\.listing\.zoom" type="button" className="market-detail-zoom"\n\s*aria-label="Ver la foto en grande" onClick=\{\(\) => setZoomed\(true\)\}>/)
+  assert.match(css, /\n\.market-detail-zoom \{\n\s*position: absolute;\n\s*top: 0;\n\s*left: 0;\n\s*width: 100%;\n\s*height: 100%;/)
+  /* VA POR PORTAL A `body`: en escritorio el Mercado deja la barra lateral a la vista, y lo que
+     se dibuje adentro de su página no puede taparla. Y encima del telón de los diálogos (80). */
+  assert.match(zoom, /return createPortal\(\n[\s\S]*,\n\s*document\.body\n\s*\)\n\}/)
+  assert.ok(Number(css.match(/\n\.market-zoom \{[^}]*z-index: (\d+);/)[1]) > 80)
+  /* ATRÁS LA CIERRA sin salir de la publicación, y el fondo no scrollea. */
+  assert.match(zoom, /useCloseOnBack\(true, onClose\)\n\s*useLockScroll\(true\)\n\s*useEffect\(\(\) => trapFocus\(box\.current, opener\.current\), \[\]\)/)
+  /* ESCAPE ES SUYO: en captura y frenado, porque el Mercado también lo escucha en `window` y un
+     solo Escape cerraría la foto Y la publicación. */
+  assert.match(zoom, /if \(e\.key === 'Escape'\) \{ e\.stopPropagation\(\); close\.current\(\) \}/)
+  assert.match(zoom, /window\.addEventListener\('keydown', onKey, true\)/)
+  /* Un toque la acerca y otro la aleja; de cerca se recorre scrolleando, y arranca en el centro.
+     «DE CERCA» ES EL DOBLE DE COMO SE VEÍA ENTERA, medido en el momento (`nearWidth`): con un
+     ancho fijo en la hoja (fue `min(220vw, 1280px)`), en una pantalla grande una foto apaisada
+     «de cerca» quedaba más CHICA que entera. */
+  assert.match(zoom, /aria-label=\{near \? 'Alejar la foto' : 'Acercar la foto'\} onClick=\{\(\) => setNear\(\(now\) => \(now \? null : nearWidth\(stage\.current\)\)\)\}/)
+  assert.match(zoom, /<img src=\{url\} alt=\{label\} style=\{near \? \{ width: near \} : undefined\} \/>/)
+  assert.doesNotMatch(css.match(/\n\.market-zoom-near \.market-zoom-photo img \{([^}]*)\}/)[1], /width/, 'el ancho de cerca lo pone la cuenta, no la hoja')
+  /* La cuenta: lo que mide la foto pintada entera (lo que entra en el escenario, sin su relleno) por dos.
+     El relleno es el de la hoja: si cambia de un solo lado, «de cerca» deja de ser el doble. */
+  const pad = 2 * Number(css.match(/\n\.market-zoom-photo \{[^}]*padding: (\d+)px;/)[1])
+  const stageOf = (w, h, nw, nh) => ({ clientWidth: w, clientHeight: h, querySelector: () => ({ naturalWidth: nw, naturalHeight: nh }) })
+  assert.equal(nearWidth(stageOf(412, 860, 960, 1280)), 2 * (412 - pad), 'una parada en un teléfono: la limita el ancho')
+  assert.equal(nearWidth(stageOf(1366, 569, 960, 1280)), Math.round(2 * (569 - pad) * 0.75), 'una parada en una compu: la limita el alto')
+  assert.equal(nearWidth(stageOf(1920, 1024, 1280, 720)), Math.round(2 * (1024 - pad) * (1280 / 720)), 'una apaisada en una pantalla grande: más ancha que entera, nunca más chica')
+  assert.equal(nearWidth(stageOf(1366, 569, 0, 0)), Math.round(2 * (569 - pad) * 0.75), 'una foto que todavía no cargó: como si fuera 3 a 4')
+  assert.equal(nearWidth(null), null)
+  assert.match(zoom, /el\.scrollLeft = \(el\.scrollWidth - el\.clientWidth\) \/ 2/)
+  assert.match(css, /\n\.market-zoom-stage \{[^}]*overflow: auto;[^}]*\}/)
+  /* Se abre con la foto que se está mirando, no siempre con la primera. */
+  assert.match(market, /\{zoomed && photo\?\.url && \(\n\s*<PhotoZoom url=\{photo\.url\} /)
+  for (const use of ['market.listing.zoom', 'market.zoom.close', 'market.zoom.toggle']) assert.ok(USE_LABELS[use], `falta el nombre de «${use}»`)
 })
 
 test('el recorte arranca LLENANDO el cuadro, centrado: lo que el feed ya mostraba de esa foto', () => {

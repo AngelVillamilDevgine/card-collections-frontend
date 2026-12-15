@@ -173,6 +173,48 @@ export function cardParts(listing, collections = []) {
   return { eyebrow: collection ?? named ?? kindLabel('card'), title: head, sub: expansion, state }
 }
 
+/* --- Cómo estás con la carta de una publicación -------------------------------------- */
+
+/* LO QUE DICE LA PUBLICACIÓN ABIERTA SOBRE ESA CARTA Y TU COLECCIÓN (2026-12-15). La regla —si te
+   falta, si la tenés, en qué variante— la da `cardStanding` (en `collections.js`); acá sólo se
+   escribe. Una frase fuerte (`title`) y, debajo, el detalle (`detail`, o null).
+     · `tone`: cómo se pinta el bloque. «call» LLAMA —te falta, o la que se vende está mejor que
+       la tuya—; «have», ya la tenés; «plain», ni una ni otra (no empezaste esa expansión).
+     · `tile`: los colores del cuadrito con el número, que son los de esa carta en TU álbum
+       (`missing`, o la clase de su estado, o `owned` donde no hay estado).
+   EL ESTADO EN QUE LA TENÉS (lo eligió Angel por el formulario): «La tenés para reemplazar», y
+   si la que se vende está en MEJOR estado que la tuya, lo dice y llama: es para lo que sirve
+   anotar una carta como «para reemplazar». */
+const CONDITION_RANK = { reemplazar: 0, bien: 1, perfecta: 2 }
+const HELD_ONE = { bien: 'en buen estado', perfecta: 'perfecta', reemplazar: 'para reemplazar' }
+const HELD_MANY = { bien: 'en buen estado', perfecta: 'perfectas', reemplazar: 'para reemplazar' }
+/* «Azul», «Azul y Rojo», «Común, Azul y Rojo»; con más de tres, las dos primeras y cuántas más. */
+const listNames = (names) => (names.length <= 1 ? names[0] ?? ''
+  : names.length <= 3 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+    : `${names.slice(0, 2).join(', ')} y ${names.length - 2} más`)
+
+export function standingText(standing, listing) {
+  if (!standing) return null
+  const { kind, count, condition, variant, heldIn, expansion } = standing
+  if (kind === 'missing') return { tone: 'call', tile: 'missing', title: 'Te falta', detail: 'Es de una expansión que estás juntando.' }
+  if (kind === 'unstarted') return { tone: 'plain', tile: 'missing', title: 'No la tenés', detail: `Todavía no empezaste ${expansion}.` }
+  if (kind === 'variant') {
+    return { tone: 'call', tile: 'missing', title: 'Te falta esta variante',
+      detail: heldIn.length ? `La tenés en ${listNames(heldIn)}.` : 'La tenés, pero no en esta variante.' }
+  }
+  if (condition) {
+    const mine = count > 1 ? `Tenés ${count}, ${HELD_MANY[condition] ?? HELD_MANY.bien}.` : `La tenés ${HELD_ONE[condition] ?? HELD_ONE.bien}.`
+    const better = CONDITION_RANK[listing?.condition] > (CONDITION_RANK[condition] ?? CONDITION_RANK.bien)
+    return { tone: better ? 'call' : 'have', tile: CONDITIONS.find((c) => c.id === condition)?.css ?? 'good', title: 'Ya la tenés',
+      detail: better ? `${mine} Ésta está ${HELD_ONE[listing.condition]}.` : mine }
+  }
+  /* Donde no hay estado, lo que se junta son las variantes: en cuál la tenés. */
+  const detail = variant ? (count > 1 ? `Tenés ${count} en ${variant}.` : `La tenés en ${variant}.`)
+    : heldIn.length ? `La tenés en ${listNames(heldIn)}.`
+      : count > 1 ? `Tenés ${count}.` : null
+  return { tone: 'have', tile: 'owned', title: 'Ya la tenés', detail }
+}
+
 /* --- En qué anda una publicación ------------------------------------------------------ */
 
 const STATUS_LABELS = {

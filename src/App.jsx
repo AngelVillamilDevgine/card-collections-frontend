@@ -1112,9 +1112,6 @@ export default function App() {
     [account?.market, account?.marketCards, collectionLoaded, catalogs, collectionData.cantidades]
   )
   const wantedIds = useMemo(() => new Set(wanted.map((w) => w.id)), [wanted])
-  /* De ésas, las que le faltan sólo EN ESA VARIANTE (la carta la tiene en otra): la publicación
-     abierta lo dice. Sale del mismo cruce. */
-  const wantedVariantIds = useMemo(() => new Set(wanted.filter((w) => w.variantOnly).map((w) => w.id)), [wanted])
   /* EL CARTEL sale una vez por tanda: sólo si hay alguna publicada DESPUÉS de lo último que
      esta cuenta ya vio en él (`marketSeen`, que vive en la cuenta y vale en todos sus
      aparatos). Va después del aviso de Angel —nunca dos carteles a la vez— y, como él, sólo
@@ -3330,13 +3327,16 @@ export default function App() {
           <Suspense fallback={<div className="overlay"><p className="loading" role="status">Abriendo el Mercado…</p></div>}>
             {/* `covered`: con un diálogo de la app encima, el Escape no es para el Mercado.
                 `profileOpen` y `onEditProfile`: publicar pide WhatsApp y provincia, y se
-                completan en «Mi perfil» SIN salir del formulario. */}
+                completan en «Mi perfil» SIN salir del formulario.
+                `quantities` y `conditions`: la colección de ahora, para que la publicación
+                abierta diga cómo estás con esa carta (`null` mientras no llegó). */}
             <Market onClose={closeDashboard} collections={loadedCollections} catalogs={catalogs}
                     admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
                     topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal}
-                    wanted={wantedIds} wantedRequest={wantedRequest} wantedVariants={wantedVariantIds} />
+                    wanted={wantedIds} wantedRequest={wantedRequest}
+                    quantities={collectionLoaded ? collectionData.cantidades : null} conditions={collectionData.estados} />
           </Suspense>
         </ErrorBoundary>
       )}

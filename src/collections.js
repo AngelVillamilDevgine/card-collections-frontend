@@ -753,48 +753,103 @@ export function closestToComplete(catalog, quantities, limit = 5) {
  * se saltea: no es un error de quien mira. */
 export function wantedOnSale(cards, catalogs, quantities) {
   if (!Array.isArray(cards) || !catalogs || !quantities) return []
-  const homes = new Map() // cada expansión → su colección
-  for (const [collection, catalog] of Object.entries(catalogs))
-    for (const exp of catalog?.expansiones ?? []) homes.set(exp, { collection, expansions: catalog.expansiones })
-
-  /* Qué números de una expansión tienen algo: se calcula una vez por expansión, y sólo para
-     las que tienen alguna carta en venta. */
-  const drawableOf = new Map()
-  const ownedOf = new Map()
-  const ownedNumbers = (exp) => {
-    if (!ownedOf.has(exp)) {
-      const { collection, expansions } = homes.get(exp)
-      if (!drawableOf.has(collection)) drawableOf.set(collection, drawableVariants(expansions, quantities))
-      const variants = drawableOf.get(collection)[exp.id]
-      ownedOf.set(exp, new Set(exp.cardNumbers.filter((n) =>
-        slotsOf(exp, n, variants, quantities).some((s) => (quantities[s.cardKey] ?? 0) > 0))))
-    }
-    return ownedOf.get(exp)
-  }
-
+  const own = ownership(catalogs, quantities)
   const wanted = []
   for (const card of cards) {
     const slot = slotOf(card?.cardKey, catalogs)
     if (!slot) continue
-    const owned = ownedNumbers(slot.exp)
-    if (owned.size === 0) continue
+    /* Avisa de las que le faltan —enteras, o en la variante que se vende—, y de nada más. */
+    const { kind } = standingOf(slot, own, quantities)
+    if (kind !== 'missing' && kind !== 'variant') continue
     const variant = slot.variantId ? slot.exp.variantes.find((v) => v.id === slot.variantId) ?? null : null
-    /* La tiene, pero no EN ESTA variante: sólo si la variante es una de las que esa carta
-       ofrece. El casillero es el de la publicación, armado con `slotKey` como lo arma la app. */
-    const variantOnly = owned.has(slot.n) && !!slot.variantId
-      && variantsFor(slot.exp, slot.n).some((v) => v.id === slot.variantId)
-      && !((quantities[slotKey(slot.exp.id, slot.n, slot.variantId)] ?? 0) > 0)
-    if (owned.has(slot.n) && !variantOnly) continue
     wanted.push({
       id: card.id, cardKey: card.cardKey, at: card.at, price: card.price,
-      name: cardName(slot.exp, slot.n, variant), expansion: slot.exp.nombre, collection: homes.get(slot.exp).collection,
+      name: cardName(slot.exp, slot.n, variant), expansion: slot.exp.nombre, collection: own.homes.get(slot.exp).collection,
       /* El color de la banda de su expansión: tiñe su cuadrito en la campana de la barra de arriba. */
       color: slot.exp.color ?? null,
       /* Sólo cuando lo es: la carta la tiene y lo que le falta es esta variante. */
-      ...(variantOnly && { variantOnly: true }),
+      ...(kind === 'variant' && { variantOnly: true }),
     })
   }
   return wanted
+}
+
+/* QUÉ TENÉS DE CADA EXPANSIÓN, calculado una vez por expansión y sólo para las que se preguntan:
+   de qué colección es cada una, qué variantes hay que mirar en ella (las declaradas y las que
+   tenés sin declarar: `drawableVariants`) y qué números tienen algo. Lo comparten el aviso de
+   arriba y la publicación abierta (`cardStanding`). */
+function ownership(catalogs, quantities) {
+  const homes = new Map() // cada expansión → su colección y su catálogo
+  for (const [collection, catalog] of Object.entries(catalogs))
+    for (const exp of catalog?.expansiones ?? []) homes.set(exp, { collection, catalog })
+  const drawableOf = new Map()
+  const ownedOf = new Map()
+  const variantsOf = (exp) => {
+    const { collection, catalog } = homes.get(exp)
+    if (!drawableOf.has(collection)) drawableOf.set(collection, drawableVariants(catalog.expansiones, quantities))
+    return drawableOf.get(collection)[exp.id]
+  }
+  const ownedNumbers = (exp) => {
+    if (!ownedOf.has(exp)) {
+      ownedOf.set(exp, new Set(exp.cardNumbers.filter((n) =>
+        slotsOf(exp, n, variantsOf(exp), quantities).some((s) => (quantities[s.cardKey] ?? 0) > 0))))
+    }
+    return ownedOf.get(exp)
+  }
+  return { homes, variantsOf, ownedNumbers }
+}
+
+/* LA REGLA, UNA SOLA VEZ: cómo está quien mira con la carta de ese casillero.
+     · `missing`    no la tiene, y de esa expansión ya tiene alguna: es la que avisa el Mercado;
+     · `unstarted`  no la tiene, y de esa expansión no tiene ninguna;
+     · `variant`    la tiene, pero no EN LA VARIANTE que se vende —sólo si esa variante es una de
+                    las que el catálogo ofrece para esa carta (`offered`); el casillero es el de
+                    la publicación, armado con `slotKey` como lo arma la app—;
+     · `owned`      la tiene.
+   El aviso y la publicación abierta preguntan acá: con dos cuentas, la tarjeta del feed diría
+   «Te falta» y la publicación abierta «Ya la tenés». */
+function standingOf(slot, own, quantities) {
+  const owned = own.ownedNumbers(slot.exp)
+  const offered = !!slot.variantId && variantsFor(slot.exp, slot.n).some((v) => v.id === slot.variantId)
+  const hasIt = owned.has(slot.n)
+  const variantOnly = hasIt && offered && !((quantities[slotKey(slot.exp.id, slot.n, slot.variantId)] ?? 0) > 0)
+  return { kind: !hasIt ? (owned.size ? 'missing' : 'unstarted') : variantOnly ? 'variant' : 'owned', offered }
+}
+
+/* CÓMO ESTÁS CON LA CARTA DE UNA PUBLICACIÓN (2026-12-15). Angel, al pedir el rediseño de la
+ * publicación abierta: «quiero que agregues info de si la carta que estás viendo te falta». Eligió
+ * que lo diga SIEMPRE —también si ya la tenés, o si no empezaste esa expansión— y en qué estado
+ * la tenés. El aviso (`wantedOnSale`) sigue con su regla: esto no avisa, contesta sobre la
+ * publicación que la persona ya abrió.
+ *
+ * Devuelve `null` si la clave no apunta a un hueco (un lote, un catálogo que cambió, una colección
+ * que no cargó) o si falta con qué cruzar. Si no:
+ *   · `kind`       uno de los cuatro de `standingOf`;
+ *   · `n`          el número, pelado: lo que dice la cara de esa carta en el álbum;
+ *   · `expansion`  el nombre de su expansión;
+ *   · `count`      cuántas tenés: las de ESE casillero si la publicación dice la variante y la
+ *                  tenés en ésa; si no, las de todo el hueco;
+ *   · `condition`  el estado en que la tenés ('bien' | 'perfecta' | 'reemplazar'), sólo si la
+ *                  tenés y ese álbum lleva estado. Sin estado cargado es 'bien', como en el avance;
+ *   · `variant`    el nombre de la variante que se vende, si el catálogo la ofrece para esa carta;
+ *   · `heldIn`     los nombres de las variantes en que la tenés. */
+export function cardStanding(cardKey, catalogs, quantities, conditions) {
+  if (!catalogs || !quantities) return null
+  const slot = slotOf(cardKey, catalogs)
+  if (!slot) return null
+  const own = ownership(catalogs, quantities)
+  const { kind, offered } = standingOf(slot, own, quantities)
+  const { exp, n } = slot
+  const held = slotsOf(exp, n, own.variantsOf(exp), quantities).filter((s) => (quantities[s.cardKey] ?? 0) > 0)
+  const onSale = offered ? slotKey(exp.id, n, slot.variantId) : null
+  const ownedKey = kind === 'owned' ? onSale ?? held[0].cardKey : null
+  return {
+    kind, n, expansion: exp.nombre,
+    count: kind === 'owned' && onSale ? quantities[onSale] : held.reduce((sum, s) => sum + quantities[s.cardKey], 0),
+    condition: ownedKey && own.homes.get(exp).catalog.condicion !== false ? conditions?.[ownedKey] ?? 'bien' : null,
+    variant: offered ? exp.variantes.find((v) => v.id === slot.variantId).nombre : null,
+    heldIn: held.filter((s) => s.variant).map((s) => s.variant.nombre),
+  }
 }
 
 /* ¿ESTE TOQUE COMPLETÓ ALGO? Lo pidió Angel: «cuando completo una colección, que salten

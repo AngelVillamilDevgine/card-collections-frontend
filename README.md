@@ -42,8 +42,9 @@ etiqueta «Beta». Quién entra lo decide la API (`market` en `/api/yo`), no el 
 
 **Se puede mirar sin cuenta.** Sin sesión, una dirección del Mercado (`/collection#mercado`,
 o el enlace de una publicación) muestra el feed y las publicaciones, con «Compartir» y sin
-nada más: donde iría el contacto va un llamador a entrar o crear la cuenta, y al entrar desde
-ahí se vuelve a la misma publicación. El WhatsApp del vendedor no está en la página: la API
+nada más: donde iría el contacto va un llamador a entrar o crear la cuenta (en una
+publicación, «Entrar para escribirle» en el pie y «Crear cuenta» donde con sesión dice cómo
+estás con esa carta), y al entrar desde ahí se vuelve a la misma publicación. El WhatsApp del vendedor no está en la página: la API
 no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue yendo al formulario.
 
 - Si es una carta se elige del catálogo y el título se arma solo; en un lote o algo sellado
@@ -113,7 +114,30 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   está vacío y la persona ya tiene alguna carta de esa expansión, y además —donde hay
   variantes, como Leyenda y Daima— si lo que se vende es la carta en una variante que no tiene,
   aunque la tenga en otra (`wantedOnSale`, en `src/collections.js`; ésas llevan
-  `variantOnly`, y abierta la publicación dice «Ya tenés esta carta, pero no en esta variante»).
+  `variantOnly`, y abierta la publicación dice «Te falta esta variante» y en cuáles la tenés).
+- **Una publicación abierta es una sola ficha** (2026-12-15): la foto y los datos adentro de
+  UNA tarjeta —la del feed, abierta: sus tres renglones y sus carteles sobre la foto— y, al
+  pie, el precio con «Escribirle por WhatsApp». En escritorio, la foto a la izquierda (lo que
+  deja el alto de la pantalla, hasta 450 px) y los datos a la derecha; **en el teléfono el pie
+  queda fijo abajo** mientras se mira la foto (`position: sticky`: por eso ahí la ficha no
+  lleva `overflow: hidden`). Lo que hay adentro:
+  - **Cómo estás con esa carta, siempre** (con sesión, en una ajena que está en venta): «Te
+    falta», «No la tenés» (de una expansión que no empezaste), «Te falta esta variante» o «Ya
+    la tenés», con cuántas y **en qué estado** —y si la que se vende está mejor que la tuya, lo
+    dice—. El cuadrito de al lado es esa carta como se ve en tu álbum. La regla es
+    `cardStanding` (`src/collections.js`), que comparte `standingOf` con el aviso
+    (`wantedOnSale`): «te falta» acá es exactamente lo que avisa la campana; lo ata
+    `test/standing.test.js` sobre los catálogos de verdad. El texto lo arma `standingText`
+    (`src/listing.js`).
+  - **La foto se abre en grande al tocarla** (`PhotoZoom`, en `src/Market.jsx`): tapa la
+    pantalla (va por portal a `body`), un toque la acerca al doble (`nearWidth`, en
+    `src/photo.js`) y se recorre scrolleando; Atrás, Escape y la cruz la cierran sin salir de
+    la publicación. La que no llena el cuadro de 3 a 4 lleva de fondo esa misma foto,
+    desenfocada.
+  - Lo de su dueño («Tu publicación») y lo del admin («Moderación») van en su caja, adentro de
+    la ficha y al fondo de los datos.
+  - En desarrollo la foto en grande se cierra sola (el modo estricto de React y
+    `useCloseOnBack`): se prueba sobre la versión compilada.
 - **Cada publicación tiene su dirección, `/p?n=<número>`**: es la que queda en la barra del
   navegador mientras se la mira y la que da el botón **Compartir**. La atiende una función de
   Cloudflare Pages (`functions/p/`, lo único del sitio que no es un archivo estático):
