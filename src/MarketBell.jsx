@@ -3,7 +3,7 @@ import { MarketIcon } from './MarketIcon'
 import { usePopover } from './popover'
 import { agoText, wantedPhrase } from './market-badge'
 import { formatPrice } from './money'
-import { tintOf, inkOn } from './color'
+import { tileOn } from './color'
 
 /* LA CAMPANA DE LA BARRA DE ARRIBA (2026-12-14). Angel: «el template de casablanca tiene el icon
  * de notificaciones y la estética, podrías adaptarlo acá para que esté siempre disponible cada
@@ -28,7 +28,9 @@ import { tintOf, inkOn } from './color'
  * avisar la campana sigue ahí, sin globo, y dice qué va a aparecer.
  *
  * El cuadrito de cada renglón lleva el color de la banda de su expansión, hecho vidrio igual
- * que las bandas (`surface` y `tintBoost` son los del tema, los mismos de la app).
+ * que las bandas (`surface` y `tintBoost` son los del tema, los mismos de la app). Lo arma
+ * `tileOn` (color.js), que además lo despega del desplegable: en el tema oscuro, el de una
+ * expansión de color muy oscuro se perdía en el fondo.
  *
  * El desplegable es el mismo mecanismo que el de la cuenta (`popover.js`). Va en el bundle
  * principal: la dibujan las tres barras. */
@@ -38,11 +40,7 @@ export default function MarketBell({ items, surface, tintBoost = 1, onOpen, onOp
   const { place, open, setOpen, button, popover, pick, onBlur } = usePopover({ width: WIDTH })
   const label = `Avisos. ${wantedPhrase(items.length)}`
   const now = Date.now() / 1000
-  const tile = (color) => {
-    if (!color) return undefined
-    const background = tintOf(color, 0.16 * tintBoost, surface)
-    return { background, color: inkOn(color, background) }
-  }
+  const tile = (color) => (color ? tileOn(color, 0.16 * tintBoost, surface) : undefined)
   return (
     <div className="bell-menu" onBlur={onBlur}>
       {/* `title` y `aria-label` dicen lo mismo, como en los otros íconos de la barra. El globo

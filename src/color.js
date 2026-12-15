@@ -66,6 +66,37 @@ export function inkOn(hex, background) {
   return out
 }
 
+/* UN CUADRITO TEÑIDO de un color del catálogo, con su tinta: el de cada renglón de la campana.
+   Es el vidrio de siempre (`tintOf` + `inkOn`) con una garantía más: QUE SE DESPEGUE DE LA
+   SUPERFICIE DONDE VA. Angel, 2026-12-14, mirando la campana en oscuro: «arreglá el cuadrito
+   oscuro en el tema oscuro». Un color oscuro mezclado con la noche da la noche: el de Guerreros
+   Legendarios 1 de Leyenda (#152331) quedaba en 1,01 contra el desplegable —invisible— y otros
+   seis colores de los catálogos entre 1,03 y 1,21.
+
+   Sobre una superficie oscura, si la mezcla no llega al piso se ACLARA el color de a 8% (el
+   mismo paso de `inkOn`) y se vuelve a mezclar, hasta que llegue: sale el mismo tono, apenas
+   levantado, y no un gris cualquiera. El que ya se despegaba queda EXACTAMENTE como estaba, y
+   sobre una superficie clara no se toca nada (ahí el más pálido es un amarillo en 1,05 que se
+   distingue por el tono, y nadie lo marcó). El piso sale de medir los colores de los cuatro
+   catálogos en oscuro: hay un salto natural entre los que no se ven (hasta 1,21) y los que sí
+   (desde 1,27). Con cualquier fuerza de 0,2 para arriba el piso se alcanza siempre: mezclando
+   blanco puro a 0,24 da 2,3. */
+export const TILE_MIN_CONTRAST = 1.25
+export function tileOn(hex, strength, surface) {
+  const n = parseInt(hex.slice(1), 16)
+  let rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  let tone = hex
+  let background = tintOf(tone, strength, surface)
+  if (relativeLuminance(surface) < 0.18) {
+    for (let i = 0; i < 40 && contrastRatio(background, surface) < TILE_MIN_CONTRAST; i++) {
+      rgb = rgb.map((v) => v + (255 - v) * 0.08)
+      tone = '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+      background = tintOf(tone, strength, surface)
+    }
+  }
+  return { background, color: inkOn(tone, background) }
+}
+
 /* LA COLUMNA DE UN ACABADO EN LA PLANILLA, igual que la guía de acabados (pedido de Angel, 2026-11-08):
    si el acabado tiene FOTO —Holográfica, Tornasolado, Matrix…— el encabezado es la foto y las celdas la
    llevan tenue de fondo; si es un color liso, el tinte de siempre (encabezado al 50%, celdas al 15%,

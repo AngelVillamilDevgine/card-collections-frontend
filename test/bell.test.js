@@ -16,6 +16,8 @@ import fs from 'node:fs'
 import { placeBelow } from '../src/popover.js'
 import { agoText, wantedPhrase, marketLabel } from '../src/market-badge.js'
 import { COLLECTIONS, withVariants, wantedOnSale } from '../src/collections.js'
+import { tintOf, inkOn, contrastRatio, tileOn, TILE_MIN_CONTRAST } from '../src/color.js'
+import { SURFACE } from '../src/theme.js'
 
 const source = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8')
 const withoutComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
@@ -82,6 +84,56 @@ test('cada aviso trae el color de su expansión, que es el de su cuadrito en la 
   /* Una expansión sin color no deja el campo en `undefined`: el cuadrito cae al del acento. */
   const bare = { uno: { expansiones: [withVariants({ id: 'a', nombre: 'A', desde: 1, hasta: 3 }, { expansiones: [] })] } }
   assert.equal(wantedOnSale([{ id: 1, cardKey: 'a:2', at: 10, price: 100 }], bare, { 'a:1': 1 })[0].color, null)
+})
+
+/* EL CUADRITO SE TIENE QUE DESPEGAR DEL DESPLEGABLE, TAMBIÉN EN EL TEMA OSCURO (2026-12-14). Angel,
+   al ver las capturas para el flyer: «arreglá el cuadrito oscuro en el tema oscuro». El cuadrito
+   es el color de la expansión hecho vidrio sobre la superficie del tema, y en el oscuro un color
+   oscuro mezclado con la noche da la noche: el de Guerreros Legendarios 1 de Leyenda (#152331)
+   quedaba en 1,01 contra el desplegable, o sea invisible, y otros tres en 1,03 a 1,12.
+   `tileOn` aclara el color lo justo hasta que el cuadrito se despegue. Se recorren los colores de
+   TODOS los catálogos, que se editan sin recompilar: uno nuevo tiene que pasar solo. */
+test('el cuadrito de cada expansión se distingue del desplegable en el tema oscuro, y en el claro es el de siempre', () => {
+  const colors = new Map()
+  for (const c of COLLECTIONS) {
+    const raw = JSON.parse(fs.readFileSync(new URL(`../public/${c.file}`, import.meta.url), 'utf8'))
+    for (const e of raw.expansiones) if (e.color) colors.set(e.color.toLowerCase(), `${c.id}/${e.id}`)
+  }
+  assert.ok(colors.size >= 20, 'no leí los colores de los catálogos')
+  const DARK = 0.16 * 1.5
+  let lifted = 0
+  for (const [color, where] of colors) {
+    /* Claro: exactamente el vidrio de siempre, con su tinta. */
+    const light = tileOn(color, 0.16, SURFACE.light)
+    assert.equal(light.background, tintOf(color, 0.16, SURFACE.light), `${where}: cambió el cuadrito del tema claro`)
+    assert.equal(light.color, inkOn(color, light.background), `${where}: cambió el dibujo del tema claro`)
+    /* Oscuro: se despega de la superficie, y el dibujo se lee sobre él. */
+    const dark = tileOn(color, DARK, SURFACE.dark)
+    const apart = contrastRatio(dark.background, SURFACE.dark)
+    assert.ok(apart >= TILE_MIN_CONTRAST, `${where} (${color}): el cuadrito no se distingue del desplegable (${apart.toFixed(2)})`)
+    assert.ok(contrastRatio(dark.color, dark.background) >= 4.5, `${where}: el dibujo no se lee sobre su cuadrito`)
+    const plain = tintOf(color, DARK, SURFACE.dark)
+    if (contrastRatio(plain, SURFACE.dark) >= TILE_MIN_CONTRAST) {
+      /* El que ya se veía queda como estaba. */
+      assert.equal(dark.background, plain, `${where}: se tocó un cuadrito que ya se despegaba`)
+      assert.equal(dark.color, inkOn(color, plain), `${where}: se tocó el dibujo de un cuadrito que ya se despegaba`)
+    } else {
+      /* Y el que no, se aclara LO JUSTO: no salta a un gris cualquiera. */
+      lifted++
+      assert.ok(apart < TILE_MIN_CONTRAST + 0.1, `${where}: se aclaró de más (${apart.toFixed(2)})`)
+    }
+  }
+  assert.ok(lifted >= 3, 'ningún color de los catálogos ejercita el caso oscuro: el test no estaría probando nada')
+  assert.ok(TILE_MIN_CONTRAST >= 1.25, 'con un piso más bajo el cuadrito vuelve a perderse en el fondo')
+  /* El que lo destapó se aclara; y el piso no sube tanto como para tocar a los que ya se veían:
+     el azul de las 3D de Daima (1,27) es el más justo de ésos, y queda igual. */
+  const gl1 = tileOn('#152331', DARK, SURFACE.dark)
+  assert.notEqual(gl1.background, tintOf('#152331', DARK, SURFACE.dark))
+  assert.equal(tileOn('#2f6bd0', DARK, SURFACE.dark).background, tintOf('#2f6bd0', DARK, SURFACE.dark), 'el piso subió: se tocan cuadritos que ya se despegaban')
+  /* Y la campana lo arma con eso, no con la mezcla pelada. */
+  const bell = withoutComments(source('MarketBell.jsx'))
+  assert.match(bell, /tileOn\(color, 0\.16 \* tintBoost, surface\)/)
+  assert.doesNotMatch(bell, /tintOf\(|inkOn\(/, 'la campana volvió a mezclar el color por su cuenta')
 })
 
 /* ------------------------------------------------------------ dónde está y de qué se arma */
