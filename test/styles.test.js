@@ -508,6 +508,29 @@ test('la cinta cierra el encabezado de todas las pantallas, y el título lleva E
   assert.doesNotMatch(ruleIn(outside, '.page-title'), /flex-wrap/)
 })
 
+/* EL TÍTULO DE UNA PANTALLA NO LLEVA RECUADRO (2026-12-15). Angel, con una captura del título
+   «Mercado» adentro de un recuadro naranja: «por ahí se me selecciona esto que parece el aria
+   label». El título recibe el foco al cambiar de vista —es lo que le anuncia el cambio a un lector
+   de pantalla— y la hoja le dibujaba un aro con `:focus-visible`. El navegador decide que un foco
+   puesto por código «se ve» cuando lo último que hizo la persona no fue un click: medido, salía al
+   cargar la página ya en el Mercado (un enlace, un F5) y al volver con Escape, y con el mouse no.
+   NO ES UN CONTROL —no se llega con Tab ni hace nada—, así que no lleva aro: el título de «no
+   hay conexión» ya estaba así. */
+test('el título de una pantalla recibe el foco sólo para el lector: no es un control y no lleva recuadro', () => {
+  const css = ['styles.css', 'market.css', 'dashboard.css'].map((file) => withoutComments(read(file))).join('\n')
+  /* Ninguna hoja le dibuja nada al título enfocado: ni con `:focus`, ni con `:focus-visible`. */
+  const focused = [...css.matchAll(/([^{}]*\.page-title(?![\w-])[^{}]*:focus[^{}]*)\{([^}]*)\}/g)]
+  for (const [, selector, body] of focused)
+    assert.match(body, /^\s*outline:\s*none;\s*$/, `«${selector.trim()}» le dibuja algo al título enfocado`)
+  /* Y el aro por omisión del navegador queda apagado (sin esta regla lo pone él). */
+  assert.deepEqual(focused.map(([, selector]) => selector.trim()), ['.page-title:focus'])
+  assert.match(css, /\.trouble h1:focus\s*\{\s*outline:\s*none;\s*\}/)
+  /* No se llega con Tab: el foco lo pone el código (`tabIndex` -1, nunca 0). */
+  const head = read('PageHead.jsx')
+  assert.match(head, /<Title className="page-title" tabIndex=\{titleRef \? -1 : undefined\} ref=\{titleRef\}>/)
+  assert.doesNotMatch(head, /tabIndex=\{0\}|tabIndex="0"/)
+})
+
 /* EL SELECTOR DE VISTA ES UNO (2026-12-10). Angel: «en el inicio hay un selector de colecciones
    y en el mercado un selector de "Todas, Mías, Por aprobar", son en esencia lo mismo pero
    diferentes visualmente; definí una visual unificada para ese componente así se vuelve

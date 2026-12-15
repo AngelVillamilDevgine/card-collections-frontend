@@ -1737,9 +1737,13 @@ button { cursor: pointer; }
   background: var(--accent-active);
   color: var(--accent);
 }
-/* Recibe el foco al entrar a la pantalla sólo para que un lector la anuncie: no es un control. */
+/* Recibe el foco al entrar a la pantalla sólo para que un lector la anuncie: NO ES UN CONTROL (no
+   se llega con Tab ni hace nada), así que no lleva aro, igual que el título de «no hay conexión».
+   Llevó uno con `:focus-visible` hasta el 2026-12-15, y Angel lo vio como un recuadro naranja
+   alrededor de «Mercado» que aparecía «por ahí»: el navegador decide que un foco puesto por código
+   «se ve» cuando lo último que hizo la persona no fue un click —al cargar la página ya en esa
+   pantalla (un enlace, un F5) y al volver con Escape—, y con el mouse no. */
 .page-title:focus { outline: none; }
-.page-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* La etiqueta al lado del nombre: hoy, el «Beta» del Mercado. */
 .page-tag {
   padding: 1px 8px;
