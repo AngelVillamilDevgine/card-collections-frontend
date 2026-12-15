@@ -2480,7 +2480,7 @@ export default function App() {
     if (guestMarket) return (
       <ErrorBoundary message="No se pudo abrir el Mercado.">
         <Suspense fallback={<div className="sheet"><p className="loading">Cargando…</p></div>}>
-          <Market guest collections={COLLECTIONS} onLogin={openGuestLogin} />
+          <Market guest collections={COLLECTIONS} catalogs={catalogs} onLogin={openGuestLogin} />
         </Suspense>
       </ErrorBoundary>
     )

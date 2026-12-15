@@ -210,10 +210,11 @@ export const turnOffNotice = (id) => request(`/admin/notices/${id}/off`, { metho
    trae `more` (si queda otra). `ids` son publicaciones por su número: las que pide «Me faltan»,
    que con el feed de a páginas ya no puede filtrar «la lista cargada». Una lista de números
    VACÍA viaja igual (`ids=`), y el servidor contesta vacío: si no viajara, traería el feed. */
-export function listingsQuery({ collection, kind, mine, seller, offset, limit, ids } = {}) {
+export function listingsQuery({ collection, kind, expansion, mine, seller, offset, limit, ids } = {}) {
   const query = new URLSearchParams()
   if (collection) query.set('collection', collection)
   if (kind) query.set('kind', kind)
+  if (expansion) query.set('expansion', expansion)
   if (seller) query.set('seller', String(seller))
   if (mine) query.set('mine', '1')
   if (ids) query.set('ids', ids.join(','))

@@ -196,6 +196,18 @@ export function statusOf(listing) {
   return { id: listing.status, label: STATUS_LABELS[listing.status] ?? listing.status }
 }
 
+/* EL FILTRO POR EXPANSIÓN DEL FEED (2026-12-15). Angel: «cuando selecciono una colección que se
+   renderice otro filtro (nuevo) que sea por expansión». Lo aplica el servidor —el feed llega de
+   a páginas— y acá se decide qué se ofrece y cuál vale:
+     · se ofrecen las expansiones de la colección ELEGIDA, todas y en el orden del catálogo, con
+       el nombre de su banda. Sin colección elegida, o con su catálogo todavía viajando, ninguna:
+       el desplegable no se dibuja;
+     · la elegida vale sólo si es de esa colección (`null` es «no filtra»).
+   Trae sólo CARTAS: un lote o algo sellado no es de ninguna expansión. */
+export const expansionChoices = (catalogs, collection) =>
+  (catalogs?.[collection]?.expansiones ?? []).map((e) => ({ id: e.id, name: e.nombre }))
+export const chosenExpansion = (choices, expansion) => (choices.some((e) => e.id === expansion) ? expansion : null)
+
 /* SE EDITA MIENTRAS ESTÁ VIVA (2026-12-15): borrador, en revisión, publicada o pausada. Una
    vendida es un estado final, y una que no se aprobó se borra. Es la misma lista que
    `EDITABLE` en el backend (market.js), que es quien dice la última palabra. */

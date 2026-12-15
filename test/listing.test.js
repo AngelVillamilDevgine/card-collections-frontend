@@ -17,6 +17,7 @@ import {
 } from '../src/listing.js'
 import { listingsQuery } from '../src/api.js'
 import { USE_LABELS } from '../src/use-labels.js'
+import { expansionChoices, chosenExpansion } from '../src/listing.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
   CROP_ASPECT, cropHeight, cropOutput,
@@ -660,4 +661,89 @@ test('editar va por su ruta y con el formulario de publicar: los datos por PUT, 
   assert.match(market, /edit: 'Editar',/)
   /* Sólo la propia y sólo mientras se puede: con la dirección escrita a mano no alcanza. */
   assert.match(market, /opened\.mine && canEdit\(opened\)/)
+})
+
+// ------------------------------------------------------------ el filtro por expansión
+
+/* 2026-12-15. Angel: «cuando selecciono una colección que se renderice otro filtro (nuevo) que
+   sea por expansión». El filtro lo aplica el servidor (el feed llega de a páginas), que no conoce
+   los catálogos: recibe el id de la expansión y busca las cartas cuya clave empieza así. */
+test('el filtro por expansión ofrece las expansiones de la colección elegida, y sólo con una elegida', () => {
+  assert.deepEqual(expansionChoices(catalogs, 'all'), [], 'sin colección no hay expansiones que ofrecer')
+  assert.deepEqual(expansionChoices(catalogs, 'inventada'), [])
+  assert.deepEqual(expansionChoices(null, 'cromeros'), [], 'con el catálogo todavía viajando no se ofrece nada')
+  assert.deepEqual(expansionChoices({ cromeros: null }, 'cromeros'), [], 'ni con uno que no cargó')
+  for (const c of COLLECTIONS) {
+    const choices = expansionChoices(catalogs, c.id)
+    /* Todas las del catálogo, en su orden, con su nombre: es lo que dice la banda del álbum. */
+    assert.deepEqual(choices, catalogs[c.id].expansiones.map((e) => ({ id: e.id, name: e.nombre })), c.id)
+    assert.ok(choices.length > 0 && choices.every((e) => e.id && e.name), c.id)
+    assert.equal(new Set(choices.map((e) => e.name)).size, choices.length, `${c.id}: dos expansiones con el mismo nombre no se distinguen en el desplegable`)
+  }
+  assert.deepEqual(expansionChoices(catalogs, 'cromeros')[0], { id: 'exp-1', name: 'Expansión 1' })
+
+  /* LA ELEGIDA VALE SÓLO SI ES DE LA COLECCIÓN QUE SE ESTÁ MIRANDO: si no, no filtra. */
+  const cromeros = expansionChoices(catalogs, 'cromeros')
+  assert.equal(chosenExpansion(cromeros, 'exp-1'), 'exp-1')
+  assert.equal(chosenExpansion(cromeros, 'all'), null)
+  assert.equal(chosenExpansion(cromeros, 'ley-gl1'), null, 'una expansión de otra colección no filtra')
+  assert.equal(chosenExpansion([], 'exp-1'), null, 'sin colección elegida no hay expansión que valga')
+})
+
+test('el id de una expansión es lo que el servidor sabe leer, y ninguno se confunde con otro', () => {
+  /* Las dos expresiones están copiadas de `backend/src/market.js` (`EXPANSION_ID`, y el
+     patrón con el que busca las claves): no se puede importar de un repo al otro. */
+  const SERVER_SHAPE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+  const keysOf = (id) => new RegExp(`^${id}(-[a-z0-9]{1,3})?:[0-9]+$`)
+  const all = COLLECTIONS.flatMap((c) => catalogs[c.id].expansiones.map((e) => ({ collection: c.id, exp: e })))
+  assert.ok(all.length >= 35)
+  for (const { exp } of all) {
+    assert.match(exp.id, SERVER_SHAPE, `«${exp.id}» no tiene la forma que acepta el filtro del servidor`)
+    assert.ok(exp.id.length <= 34, exp.id)
+  }
+  /* CADA CARTA, EN CADA VARIANTE, CAE EN SU EXPANSIÓN Y EN NINGUNA OTRA. Si un id fuera otro más
+     un guion y hasta tres letras («ley-f» y «ley-f-gl1»), el filtro de una traería las cartas de
+     la otra, y nada avisaría. */
+  const patterns = all.map(({ exp }) => [exp.id, keysOf(exp.id)])
+  let checked = 0
+  for (const { exp } of all) {
+    const numbers = exp.cardNumbers ?? numbersOf(exp)
+    const suffixes = new Set([''])
+    for (const n of numbers) for (const v of variantsFor(exp, n)) suffixes.add(`-${v.id}`)
+    for (const suffix of suffixes) {
+      const key = `${exp.id}${suffix}:${numbers[0]}`
+      const owners = patterns.filter(([, pattern]) => pattern.test(key)).map(([id]) => id)
+      assert.deepEqual(owners, [exp.id], `la clave ${key} la reclaman ${owners.join(' y ') || 'ninguna'}`)
+      checked++
+    }
+  }
+  assert.ok(checked > 100)
+})
+
+test('el filtro por expansión viaja al servidor, y está cableado en el Mercado', () => {
+  assert.equal(listingsQuery({ collection: 'leyenda', expansion: 'ley-gl1', limit: 24 }), '?collection=leyenda&expansion=ley-gl1&limit=24')
+  assert.equal(listingsQuery({ collection: 'leyenda', expansion: null, limit: 24 }), '?collection=leyenda&limit=24', 'sin expansión elegida no viaja')
+  assert.equal(listingsQuery({ expansion: 'exp-1', ids: [3, 4] }), '?expansion=exp-1&ids=3%2C4', '«Me faltan» también filtra')
+
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  /* Qué se ofrece y cuál vale salen de las dos funciones de arriba. */
+  assert.match(market, /const expansions = expansionChoices\(catalogs, collection\)/)
+  assert.match(market, /const activeExpansion = chosenExpansion\(expansions, expansion\)/)
+  /* ES OTRA LISTA: cambiar de expansión vuelve a pedir desde la primera página, y lo que llega
+     de la anterior se descarta. */
+  assert.match(market, /const listKey = `\$\{shownTab\}\|\$\{collection\}\|\$\{kind\}\|\$\{activeExpansion \?\? ''\}\|\$\{listSeller \?\? ''\}`/)
+  assert.match(market, /const filters = \{[^}]*\bexpansion: activeExpansion\b[^}]*\}/, 'la expansión elegida no viaja con los demás filtros')
+  /* CAMBIAR DE COLECCIÓN LA SUELTA: si no, al volver a esa colección el filtro reaparecería
+     puesto sin que nadie lo eligiera. */
+  assert.match(market, /<select value=\{collection\} onChange=\{\(e\) => \{ setCollection\(e\.target\.value\); setExpansion\('all'\) \}\}>/)
+  /* EL DESPLEGABLE SÓLO EXISTE CON UNA COLECCIÓN ELEGIDA (y su catálogo cargado). */
+  assert.match(market, /\{expansions\.length > 0 && \(\s*<label className="market-filter market-filter-wide">\s*<span>Expansión<\/span>\s*<select value=\{activeExpansion \?\? 'all'\} onChange=\{\(e\) => setExpansion\(e\.target\.value\)\}>\s*<option value="all">Todas<\/option>\s*\{expansions\.map\(\(e\) => <option key=\{e\.id\} value=\{e\.id\}>\{e\.name\}<\/option>\)\}/)
+  assert.match(market, /const filtered = collection !== 'all' \|\| kind !== 'all' \|\| activeExpansion !== null/, 'con una expansión elegida, una lista vacía es «con esos filtros»')
+  /* SIN SESIÓN TAMBIÉN: el Mercado de invitado recibe los catálogos (la app los carga igual). */
+  const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  assert.match(app, /<Market guest collections=\{COLLECTIONS\} catalogs=\{catalogs\} onLogin=\{openGuestLogin\} \/>/)
+  /* En el teléfono va debajo de los otros dos y al ancho entero; de 640 px para arriba, tercero. */
+  const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
+  assert.match(css, /\n\.market-filter-wide \{ grid-column: 1 \/ -1; \}/)
+  assert.match(css, /@media \(min-width: 640px\) \{\s*\.market-filters \{ grid-template-columns: repeat\(3, minmax\(0, 220px\)\); \}\s*\.market-filter-wide \{ grid-column: auto; \}\s*\}/)
 })

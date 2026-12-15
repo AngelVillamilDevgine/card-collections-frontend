@@ -37,7 +37,7 @@ grupo y, en Leyenda, la planilla de variantes como imagen.
 ## El Mercado (beta)
 
 Un feed de publicaciones —una **carta**, un **lote** o algo **sellado**— con filtros por
-colección y por tipo, y un botón para crear. Está abierto a todas las cuentas, con la
+colección y por tipo —y, con una colección elegida, por **expansión**—, y un botón para crear. Está abierto a todas las cuentas, con la
 etiqueta «Beta». Quién entra lo decide la API (`market` en `/api/yo`), no el front.
 
 **Se puede mirar sin cuenta.** Sin sesión, una dirección del Mercado (`/collection#mercado`,
@@ -58,6 +58,13 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   provincia, y el formulario avisa que en la publicación se van a ver.
 - Las publicaciones de una cuenta común esperan a que el administrador las apruebe. A él, el
   botón del Mercado le muestra cuántas esperan.
+- **El filtro por expansión** (2026-12-15) aparece al elegir una colección: un tercer
+  desplegable con las expansiones de ese álbum. Trae las cartas de esa expansión (un lote o
+  algo sellado no es de ninguna), vale con sesión y sin ella, en «Las mías», en «Me faltan» y
+  en el catálogo de un vendedor, y cambiar de colección lo suelta. Lo aplica la API
+  (`?expansion=<id>`): el feed llega de a páginas, así que acá no se puede filtrar «lo
+  cargado». Qué se ofrece y cuál vale: `expansionChoices` y `chosenExpansion`, en
+  `src/listing.js`.
 - **Una publicación se puede editar** (2026-12-15): «Editar», entre las acciones de su dueño,
   abre el mismo formulario de publicar con todo cargado (`#mercado/editar/<número>`). Se
   cambian el texto, el precio, la carta y las fotos —sacar las que están y agregar otras—; el

@@ -8,7 +8,7 @@ import {
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
   shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView, cardParts,
-  mergePage, reloadSize, FEED_PAGE, WANTED_PAGE, canEdit,
+  mergePage, reloadSize, FEED_PAGE, WANTED_PAGE, canEdit, expansionChoices, chosenExpansion,
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -489,6 +489,11 @@ export default function Market({
   useEffect(() => { if (tabRequest.tab === 'wanted') setTab('wanted') }, [tabRequest])
   const [collection, setCollection] = useState('all')
   const [kind, setKind] = useState('all')
+  /* POR EXPANSIÓN (2026-12-15): un tercer filtro, que existe sólo con una colección elegida.
+     Qué se ofrece y cuál vale lo dice `listing.js`; el filtro lo aplica el servidor. */
+  const [expansion, setExpansion] = useState('all')
+  const expansions = expansionChoices(catalogs, collection)
+  const activeExpansion = chosenExpansion(expansions, expansion)
   const [list, setList] = useState(null) // la lista de la pestaña activa; null mientras llega
   const [error, setError] = useState(null)
   const [reload, setReload] = useState(0)
@@ -599,7 +604,7 @@ export default function Market({
          filtrar «la lista cargada», porque la carta que te falta puede estar en la quinta;
        · las demás —todas, las mías, el catálogo de un vendedor, con sesión o sin ella— van
          con `limit` y `offset`. */
-  const listKey = `${shownTab}|${collection}|${kind}|${listSeller ?? ''}`
+  const listKey = `${shownTab}|${collection}|${kind}|${activeExpansion ?? ''}|${listSeller ?? ''}`
   const loadedKey = useRef(null)
   const [more, setMore] = useState(false) // ¿queda otra página?
   const [moreState, setMoreState] = useState('idle') // la carga de la que sigue: idle, loading o error
@@ -615,7 +620,7 @@ export default function Market({
   const wantedIds = useMemo(() => [...wanted], [wanted])
   const fetchPage = (offset, limit) => {
     if (shownTab === 'review') return fetchPendingListings().then(({ listings }) => ({ listings, more: false }))
-    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind, seller: listSeller }
+    const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind, expansion: activeExpansion, seller: listSeller }
     if (shownTab === 'wanted') {
       const ids = wantedIds.slice(offset, offset + limit)
       if (!ids.length) return Promise.resolve({ listings: [], more: false })
@@ -785,7 +790,7 @@ export default function Market({
        rótulos cortos. */
     ...(admin ? [{ id: 'review', label: 'Por aprobar', shortLabel: 'Aprobar', note: pendingCount ? (pendingCount === 1 ? '1 espera' : `${pendingCount} esperan`) : null }] : []),
   ]
-  const filtered = collection !== 'all' || kind !== 'all'
+  const filtered = collection !== 'all' || kind !== 'all' || activeExpansion !== null
   const emptyText = shownTab === 'review'
     ? 'No hay nada esperando revisión.'
     : filtered ? 'No hay publicaciones con esos filtros.'
@@ -953,7 +958,7 @@ export default function Market({
               <div className="market-filters">
                 <label className="market-filter">
                   <span>Colección</span>
-                  <select value={collection} onChange={(e) => setCollection(e.target.value)}>
+                  <select value={collection} onChange={(e) => { setCollection(e.target.value); setExpansion('all') }}>
                     <option value="all">Todas</option>
                     {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -965,6 +970,16 @@ export default function Market({
                     {LISTING_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
                   </select>
                 </label>
+                {/* Va TERCERO para que los otros dos no se muevan cuando aparece. */}
+                {expansions.length > 0 && (
+                  <label className="market-filter market-filter-wide">
+                    <span>Expansión</span>
+                    <select value={activeExpansion ?? 'all'} onChange={(e) => setExpansion(e.target.value)}>
+                      <option value="all">Todas</option>
+                      {expansions.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                    </select>
+                  </label>
+                )}
               </div>
             )}
 

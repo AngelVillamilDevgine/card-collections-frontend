@@ -33,8 +33,13 @@
   gap: 12px;
   margin-bottom: 20px;
 }
+/* EL DE EXPANSIÓN aparece al elegir una colección (2026-12-15). Va tercero, para que los otros
+   dos no se muevan cuando aparece: en el teléfono, debajo y al ancho entero —los nombres son
+   largos: «Guerreros Legendarios 1»—; de 640 px para arriba, al lado. */
+.market-filter-wide { grid-column: 1 / -1; }
 @media (min-width: 640px) {
-  .market-filters { grid-template-columns: repeat(2, minmax(0, 220px)); }
+  .market-filters { grid-template-columns: repeat(3, minmax(0, 220px)); }
+  .market-filter-wide { grid-column: auto; }
 }
 .market-filter { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .market-filter span {
