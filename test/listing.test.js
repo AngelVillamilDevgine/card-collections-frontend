@@ -350,20 +350,33 @@ test('la foto se achica sin deformarse y nunca se agranda', () => {
    Las fotos de estos tests miden 3600×2400 (acostada) y 2400×3600 (parada) para que las
    cuentas den números redondos. */
 
-test('el cuadro del recorte tiene la proporción de la foto de la tarjeta: 3 a 4, en los tres lugares', () => {
+test('el cuadro del recorte tiene la proporción de la foto de la tarjeta: 3 a 4, en los cuatro lugares', () => {
   assert.equal(CROP_ASPECT, 3 / 4)
   assert.equal(cropHeight(1800), 2400)
-  /* La tarjeta del feed, el cuadro del recorte y la miniatura del formulario son la MISMA
-     proporción: si una cambia sola, lo que se recorta deja de ser lo que se ve. Las tres van
-     con `padding-top` (los Android viejos no tienen `aspect-ratio`). */
+  /* La tarjeta del feed, el cuadro del recorte, la miniatura del formulario y LA FOTO DE LA
+     PUBLICACIÓN ABIERTA son la MISMA proporción: si una cambia sola, lo que se recorta deja de
+     ser lo que se ve. Las cuatro van con `padding-top` (los Android viejos no tienen
+     `aspect-ratio`).
+     La de la publicación abierta faltó cuando el recorte pasó de cuadrado a vertical
+     (2026-12-14): siguió cuadrada, y una foto recortada salía con una franja blanca a cada
+     lado. Angel, al otro día: «cuando abro una publicación no se usa el recorte que yo elegí». */
   const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
-  for (const selector of ['.market-card-photo', '.market-crop-frame', '.market-photo']) {
+  for (const selector of ['.market-card-photo', '.market-crop-frame', '.market-photo', '.market-detail-photo']) {
     const rule = css.match(new RegExp(`\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`))
     assert.ok(rule, `no encontré la regla de ${selector}`)
     const percent = rule[1].match(/padding-top:\s*(?:calc\()?([\d.]+)%/)
     assert.ok(percent, `${selector} no tiene su alto en porcentaje del ancho`)
     assert.ok(Math.abs(Number(percent[1]) / 100 - 1 / CROP_ASPECT) < 0.001, `${selector}: ${percent[1]}% no es 3 a 4`)
   }
+  /* Las miniaturas de la publicación abierta, también: son esas mismas fotos, en chico. */
+  const thumb = css.match(/\n\.market-thumb \{([^}]*)\}/)[1]
+  const side = (name) => Number(thumb.match(new RegExp(`\\b${name}:\\s*([\\d.]+)px`))[1])
+  assert.equal(side('width') / side('height'), CROP_ASPECT, 'las miniaturas de la publicación no son 3 a 4')
+  /* Y UNA FOTO VERTICAL NO PUEDE MEDIR MÁS QUE LA PANTALLA: el ancho de su cuadro sale del alto
+     que queda (por tres cuartos), igual que el del recorte. Sin eso, en una compu la foto
+     abierta mide 700 px de alto y hay que scrollear para verla entera. */
+  const media = css.match(/\n\.market-detail-media \{([^}]*)\}/)[1]
+  assert.match(media, /max-width:\s*max\(\d+px, calc\(\(100vh - \d+px\) \* 0\.75\)\)/, 'el cuadro de la foto abierta no se achica por alto')
 })
 
 test('el recorte arranca LLENANDO el cuadro, centrado: lo que el feed ya mostraba de esa foto', () => {
