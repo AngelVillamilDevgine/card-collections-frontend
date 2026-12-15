@@ -233,6 +233,32 @@ encabezado**, para que al pasar de una a otra nada salte de lugar:
 esas cajas, una pantalla que arme su encabezado o su selector a mano, o un título sin el dibujo
 de su pantalla, es un test en rojo.
 
+## La tipografía
+
+Toda la app usa **una sola familia, Chakra Petch** (libre, OFL), servida desde el propio sitio:
+`public/fonts/`, cuatro archivos de unos 10 KB cada uno (400, 600, 700 y la cursiva de 700;
+sólo las letras del castellano). La declara `src/styles.css`. Los títulos —el nombre de cada
+expansión, el número del avance, los de los diálogos— van en su negrita cursiva, y el Panel usa
+la misma. **La landing no**: es otro documento, con su Anton en línea, y no baja estos archivos.
+
+- **No vienen de Google ni de ningún otro lado**: la política de seguridad (`font-src 'self'`)
+  no lo deja.
+- **`font-display: swap`, y sin `preload`.** El texto se ve en el acto con la tipografía del
+  aparato y cambia cuando llega la nuestra. Así el primer pintado y la grilla tardan lo mismo
+  que sin tipografía propia. Pedirlas por adelantado se midió y atrasa el primer pintado unos
+  400 ms, porque compiten con la hoja de estilos; los números están en `test/fonts.test.js`.
+  El precio: en la primera visita, con una conexión lenta, lo que va en negrita se ve alrededor
+  de un segundo con la tipografía del aparato antes de cambiar.
+- **Se guardan un año en el aparato** (`/fonts/*` en `public/_headers`, con `immutable`).
+  Por eso **un archivo no se cambia en su lugar**: si cambia el contenido, cambia el nombre. El
+  test tiene escrita la huella de cada uno.
+- **La imagen de la planilla** (un canvas) usa la misma familia y espera a que esté cargada
+  antes de dibujar (`loadSheetFonts`, en `src/ExportDialog.jsx`).
+- Lo que la hoja pide en 500 sale en 400, y lo que pide en 800, en 700: lo resuelve el
+  navegador. Otro peso de verdad es un archivo más para bajar.
+
+`test/fonts.test.js` ata todo eso, y que la landing conserve la suya.
+
 ## Correrlo
 
 ```sh

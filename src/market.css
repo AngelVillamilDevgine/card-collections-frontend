@@ -926,9 +926,10 @@
 }
 .market-crop-box h2 {
   margin: 0;
-  font-family: "Arial Black", "Arial Bold", Impact, sans-serif;
+  font-weight: 700;
   font-style: italic;
   font-size: 19px;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 .market-crop-hint { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink2); }
@@ -1000,6 +1001,11 @@
   white-space: nowrap;
   overflow: hidden;
 }
+/* En las pantallas más angostas los desplegables del formulario van de a dos por renglón y
+   «Buen estado» no entraba (se cortaba a 320 px): ceden aire de los costados. */
+@media (max-width: 360px) {
+  .market-field select { padding-left: 10px; padding-right: 30px; background-position: right 8px center; }
+}
 /* ============================ MIRAR SIN SESIÓN (2026-12-02) ============================ */
 /* Angel: «me gustaría que el market se pueda ver sin iniciar sesión (…) atrae mucho más un
    llamador a iniciar sesión ahí mismo si no estás logeado». Sin sesión esta página es lo único
@@ -1036,7 +1042,9 @@
 .market-callout .market-share-note { flex: 1 1 100%; }
 @media (max-width: 560px) {
   .market-callout-actions { flex: 1 1 100%; }
-  .market-callout-actions .market-button { flex: 1 1 0; min-width: 0; }
+  /* Cada botón mide lo que pide su rótulo y se reparten lo que sobra: en partes iguales, «Crear
+     cuenta» no entraba al lado de «Entrar» a 320 px y se partía en dos renglones. */
+  .market-callout-actions .market-button { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 }
 
 /* ======================= EL CATÁLOGO DE UN VENDEDOR (2026-12-02) ======================= */

@@ -59,3 +59,14 @@
   # La app no usa nada de esto. Apagarlo de entrada vale para el día en que una
   # dependencia lo intente.
   Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(), usb=(), magnetometer=(), gyroscope=()
+
+# LAS TIPOGRAFÍAS (public/fonts/): un año en el aparato, y sin volver a preguntar.
+#
+# Sin esto Pages las sirve como a todo lo demás, con cuatro horas de caché: pasado ese rato el
+# navegador vuelve a preguntar por cada archivo antes de usarlo, y mientras espera la app se ve
+# con la tipografía del aparato y cambia a la vista. Con `immutable` no pregunta.
+#
+# El precio: UN ARCHIVO DE ACÁ NO SE CAMBIA EN SU LUGAR. Si cambia el contenido, cambia el
+# nombre (y la hoja que lo pide). test/fonts.test.js tiene la huella de cada uno escrita.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

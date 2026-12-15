@@ -46,13 +46,9 @@
    riel 8.4. El acento SOBRE SU PROPIO TINTE (la pastilla, el chip) no llega (4.4): ahí va
    `--p-accent-ink`, un tono más oscuro (5.7). */
 
-/* La misma Anton de la landing, servida desde el mismo archivo: no hay segundo woff2.
-   Se declara acá y no en styles.css para que sólo la baje quien abre el panel. */
-@font-face {
-  font-family: 'Anton';
-  src: url('/landing/anton.woff2') format('woff2');
-  font-display: swap;
-}
+/* EL PANEL USA LA TIPOGRAFÍA DE LA APP, como todo lo demás (2026-12-15). Sus números grandes y
+   los títulos de sus modales iban en la Anton de la landing; hoy van en la negrita de la familia
+   de la app, y esta hoja no declara ninguna tipografía. La landing conserva la suya. */
 
 /* EL PANEL ES UNA PÁGINA, no un diálogo.
  *
@@ -171,7 +167,7 @@ body:has(.panel-page) {
 /* Los cuatro totales históricos. La fila es angosta pero EL NÚMERO NO SE ACHICA: con la
    fuente de los chicos, en un teléfono había que forzar la vista — lo marcó Angel. */
 .stats .tiles.small.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.stats .tiles.small.four .tile b { font-size: 25px; }
+.stats .tiles.small.four .tile b { font-size: 22px; }
 .stats .tiles.small.four .tile-foot { font-size: 12px; }
 
 /* EL ANCHO Y LA CANALETA DEL CUERPO SON LOS DE TODA LA APP (`.page-body`, en `styles.css`)
@@ -241,12 +237,10 @@ body:has(.panel-page) {
 .stats .tile:first-child { padding-left: 0; border-left: 0; }
 /* La nota de «se listan las N…» debajo de los cuadros de la lista de cuentas. */
 .stats .tiles + .summary-table { margin-top: 12px; }
-/* El número primero y grande: es lo que se viene a ver. Anton no trae cifras tabulares,
-   y acá no hace falta: es un número solo por cuadro, no una columna que alinear. */
+/* El número primero y grande: es lo que se viene a ver. */
 .stats .tile b {
-  font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
-  font-size: 30px;
-  font-weight: 400;
+  font-size: 26px;
+  font-weight: 700;
   line-height: 1.05;
   color: var(--p-text);
 }
@@ -272,7 +266,7 @@ body:has(.panel-page) {
    que son secundarios — no un `opacity`, que en este proyecto está prohibido sobre texto. */
 .stats .tiles.small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stats .tiles.small.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.stats .tiles.small .tile b { font-size: 20px; }
+.stats .tiles.small .tile b { font-size: 18px; }
 
 /* ------------------------------- el viaje --------------------------------- */
 /* La historia como UNA línea: siete estaciones sobre una espina, de la puerta al álbum.
@@ -322,9 +316,8 @@ body:has(.panel-page) {
   box-shadow: 0 0 0 3px var(--p-card);
 }
 .stats .journey b {
-  font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
-  font-weight: 400;
-  font-size: 24px;
+  font-weight: 700;
+  font-size: 21px;
   color: var(--p-text);
   text-align: left;
 }
@@ -716,7 +709,7 @@ body:has(.panel-page) {
      query): la de arriba sola pierde, y en 412 px quedaban cuatro columnas de ~85 px
      con «Volvieron alguna vez» partido en tres renglones. */
   .stats .tiles.small.four { grid-template-columns: repeat(2, 1fr); }
-  .stats .tile b { font-size: 25px; }
+  .stats .tile b { font-size: 22px; }
   /* De a dos: la línea punteada va entre las dos de cada fila y entre las dos filas. */
   .stats .tile { padding: 2px 12px; }
   .stats .tiles.small.four .tile:nth-child(odd) { padding-left: 0; border-left: 0; }
@@ -804,10 +797,9 @@ body:has(.panel-page) {
 }
 .panel-modal h2 {
   margin: 0 44px 0 0;
-  font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
-  font-weight: 400;
-  font-size: 20px;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 .panel-modal-sub { margin: 4px 0 18px; font-size: 13px; color: var(--p-text2); }
@@ -829,11 +821,11 @@ body:has(.panel-page) {
 .panel-modal-close:hover { color: var(--p-accent); }
 .panel-modal-close:focus-visible { outline: 2px solid var(--p-accent); outline-offset: -4px; }
 
-/* La dona. El número del centro va en Anton, en unidades del viewBox (42). */
+/* La dona. El número del centro va en unidades del viewBox (42). */
 .devices-pie { display: block; width: 180px; height: 180px; margin: 0 auto 18px; }
 .devices-pie-total {
-  font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
-  font-size: 9px;
+  font-weight: 700;
+  font-size: 8px;
   fill: var(--p-text);
 }
 .devices-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -925,9 +917,9 @@ body:has(.panel-page) {
 /* La provisoria, grande y espaciada: se dicta de a dígitos. */
 .panel-modal .user-temp {
   margin: 0 0 14px;
-  font-family: Anton, 'Arial Narrow', system-ui, sans-serif;
-  font-size: 36px;
-  letter-spacing: 0.12em;
+  font-weight: 700;
+  font-size: 32px;
+  letter-spacing: 0.1em;
   color: var(--p-accent);
   font-variant-numeric: tabular-nums;
 }

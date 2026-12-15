@@ -307,6 +307,20 @@ const cellStyle = (s) => (s.photo
   ? { backgroundImage: `linear-gradient(rgba(255,255,255,${CELL_WASH}), rgba(255,255,255,${CELL_WASH})), url("${s.photo}")`, backgroundSize: 'cover', backgroundPosition: 'center', color: s.cellInk }
   : { background: s.cell, color: s.cellInk })
 
+/* LA TIPOGRAFÍA DEL CANVAS ES LA DE LA APP: la familia que declara styles.css, con la del aparato
+   detrás. Una sola constante para todos los textos de la imagen. */
+const SHEET_FONT = '"Chakra Petch", system-ui, sans-serif'
+
+/* UN CANVAS NO ESPERA A NADIE: si un peso todavía no bajó, dibuja con la tipografía del aparato y
+   además MIDE con ella, así que la imagen saldría distinta de la vista previa. Antes de dibujar se
+   piden los tres pesos que usa. Si el navegador no tiene con qué esperar, o la carga falla, la
+   imagen sale igual, con lo que haya. */
+function loadSheetFonts() {
+  if (typeof document === 'undefined' || !document.fonts?.load) return Promise.resolve()
+  return Promise.all(['400', '600', '700'].map((weight) => document.fonts.load(`${weight} 12px ${SHEET_FONT}`)))
+    .catch(() => {})
+}
+
 /* Dibuja la imagen llenando el rectángulo y recortando lo que sobra, sin deformarla. */
 function drawCover(ctx, img, x, y, w, h) {
   const scale = Math.max(w / img.width, h / img.height)
@@ -322,9 +336,9 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   /* Medición en un contexto descartable: el ancho de la columna de la carta lo manda el
      rótulo más largo (las únicas llevan nombre), y el de cada columna, su corto. */
   const probe = document.createElement('canvas').getContext('2d')
-  probe.font = '12px system-ui, sans-serif'
+  probe.font = `12px ${SHEET_FONT}`
   const cardW = Math.ceil(Math.max(60, ...rows.map((r) => probe.measureText(r.label).width + 16)))
-  probe.font = '600 10px system-ui, sans-serif'
+  probe.font = `600 10px ${SHEET_FONT}`
   probe.letterSpacing = '1px'
   let colW = Math.ceil(Math.max(26, ...cols.map((v) => probe.measureText(variantShort(v)).width + 12)))
   probe.letterSpacing = '0px'
@@ -336,14 +350,14 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
      cinco renglones. El piso es lo que mide el título (y 340 para la leyenda), y las columnas se
      estiran hasta llenarlo, como hace la tabla de la vista previa. */
   const title = `${exp.nombre} · ${ownedCells} de ${offeredCells} variantes`
-  probe.font = '700 15px system-ui, sans-serif'
+  probe.font = `700 15px ${SHEET_FONT}`
   const minW = Math.max(340, Math.ceil(probe.measureText(title).width) + pad * 2)
   if (pad * 2 + cardW + cols.length * colW < minW) colW = Math.ceil((minW - pad * 2 - cardW) / cols.length)
   const w = pad * 2 + cardW + cols.length * colW
 
   /* La clave de los cortos — «NA Naranja · RO Rojo…» — envuelta al ancho de la tabla:
      el que recibe la imagen por WhatsApp no tiene otra forma de saber qué es «TU». */
-  probe.font = '11px system-ui, sans-serif'
+  probe.font = `11px ${SHEET_FONT}`
   const wrap = (parts) => {
     const lines = []
     let line = ''
@@ -376,10 +390,10 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, w, h)
   ctx.fillStyle = '#1a1a1a'
-  ctx.font = '700 15px system-ui, sans-serif'
+  ctx.font = `700 15px ${SHEET_FONT}`
   ctx.fillText(title, pad, 21)
   ctx.fillStyle = '#555'
-  ctx.font = '11px system-ui, sans-serif'
+  ctx.font = `11px ${SHEET_FONT}`
   legendLines.forEach((k, i) => ctx.fillText(k, pad, 38 + i * 15))
   keyLines.forEach((k, i) => ctx.fillText(k, pad, 38 + (legendLines.length + i) * 15))
 
@@ -409,7 +423,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
       ctx.fillStyle = s.cell
       ctx.fillRect(x, top + headH, colW, rows.length * rowH)
     }
-    ctx.font = '600 10px system-ui, sans-serif'
+    ctx.font = `600 10px ${SHEET_FONT}`
     ctx.letterSpacing = '1px'
     if (img) {
       /* Sobre una foto: blanco con contorno oscuro, sin chapita. */
@@ -428,7 +442,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   rows.forEach((r, ri) => {
     const y = top + headH + ri * rowH
     ctx.fillStyle = '#1a1a1a'
-    ctx.font = '12px system-ui, sans-serif'
+    ctx.font = `12px ${SHEET_FONT}`
     ctx.textAlign = 'left'
     ctx.fillText(r.label, left + 6, y + rowH / 2 + 1)
     ctx.textAlign = 'center'
@@ -439,7 +453,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
         ctx.fillRect(x, y, colW, rowH)
       } else if (cell.owned) {
         ctx.fillStyle = styles[ci] ? styles[ci].cellInk : '#1a1a1a'
-        ctx.font = '700 13px system-ui, sans-serif'
+        ctx.font = `700 13px ${SHEET_FONT}`
         ctx.fillText('✓', x + colW / 2, y + rowH / 2 + 1)
       }
     })
@@ -463,7 +477,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   ctx.stroke()
 
   ctx.fillStyle = '#555'
-  ctx.font = '600 12px system-ui, sans-serif'
+  ctx.font = `600 12px ${SHEET_FONT}`
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
   ctx.fillText(SITE_URL, pad, gridBottom + 18)
@@ -510,10 +524,10 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
     }).catch(() => {})
   }
 
-  /* El PNG de una tabla, esperando antes a las fotos de sus acabados: dibujar con una que todavía no
-     bajó la dejaría en blanco. Una promesa, así sirve también al portapapeles. */
+  /* El PNG de una tabla, esperando antes a las fotos de sus acabados —dibujar con una que todavía no
+     bajó la dejaría en blanco— y a la tipografía. Una promesa, así sirve también al portapapeles. */
   async function buildSheetBlob(table) {
-    const images = await loadSheetImages(table.cols)
+    const [images] = await Promise.all([loadSheetImages(table.cols), loadSheetFonts()])
     const canvas = sheetImageCanvas(table, legendDate, images)
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('sin blob'))), 'image/png'))
   }
