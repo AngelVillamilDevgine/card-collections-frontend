@@ -829,7 +829,7 @@ export function pointsToASlot(cardKey, catalogs) {
    Y la parte de la expansión **no se puede partir por guion**: los ids llevan guiones
    (`ley-2-3`) y el sufijo de variante también es un guion. Se busca contra el catálogo, que
    es quien sabe, y de más largo a más corto para que gane el id más específico. */
-function parseSlotKey(cardKey, catalogs) {
+export function parseSlotKey(cardKey, catalogs) {
   if (typeof cardKey !== 'string') return null
   const colonIndex = cardKey.lastIndexOf(':')
   if (colonIndex < 0 || colonIndex === cardKey.length - 1) return null

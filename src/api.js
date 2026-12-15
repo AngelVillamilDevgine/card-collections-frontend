@@ -234,6 +234,10 @@ export const fetchListing = (id) => request(`/market/listings/${id}`)
 export const fetchPublicListings = ({ mine, ...filters } = {}) => request(`/market/public/listings${listingsQuery(filters)}`)
 export const fetchPublicListing = (id) => request(`/market/public/listings/${id}`)
 export const createListing = (listing) => request('/market/listings', { method: 'POST', json: listing })
+/* EDITAR (2026-12-15): los mismos datos que al crear, sobre una que ya existe. Contesta
+   `{ listing }` como quedó; la de una cuenta común puede haber vuelto a revisión. */
+export const updateListing = (id, listing) => request(`/market/listings/${id}`, { method: 'PUT', json: listing })
+export const removeListingPhoto = (id, photoId) => request(`/market/listings/${id}/photos/${photoId}`, { method: 'DELETE' })
 /* La foto viaja PELADA, como el archivo que es, con su tipo en la cabecera: una por pedido.
    Un minuto y no los quince segundos de siempre: son unos 200 KB subiendo por datos móviles. */
 export const uploadListingPhoto = (id, blob) =>

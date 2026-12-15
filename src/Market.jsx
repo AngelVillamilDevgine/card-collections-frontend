@@ -8,7 +8,7 @@ import {
 import {
   LISTING_KINDS, kindLabel, formatPrice, statusOf, ownerActions, conditionName, contactUrl, publishedOn,
   shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView, cardParts,
-  mergePage, reloadSize, FEED_PAGE, WANTED_PAGE,
+  mergePage, reloadSize, FEED_PAGE, WANTED_PAGE, canEdit,
 } from './listing'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -58,16 +58,19 @@ const readRoute = () => {
   return hash.startsWith(`${MARKET_HASH}/`) ? hash.slice(MARKET_HASH.length + 1) : ''
 }
 
-/* '' es el feed; 'nueva', el formulario; 'p/<id>', una publicación. Lo que no sea ninguna
-   de las tres se trata como el feed: una dirección mal escrita no deja media pantalla en blanco. */
-/* El recorte de una foto (`nueva/recorte`) existe sólo mientras el formulario tiene esa foto
-   en memoria. Si se llega con esa dirección ya escrita —un F5— no hay nada que recortar: se
-   corrige en el lugar y se arranca en el formulario. */
+/* '' es el feed; 'nueva', el formulario; 'p/<id>', una publicación; 'editar/<id>', esa
+   publicación en el formulario (2026-12-15). Lo que no sea ninguna se trata como el feed: una
+   dirección mal escrita no deja media pantalla en blanco. */
+/* El recorte de una foto (`nueva/recorte`, `editar/<id>/recorte`) existe sólo mientras el
+   formulario tiene esa foto en memoria. Si se llega con esa dirección ya escrita —un F5— no hay
+   nada que recortar: se corrige en el lugar y se arranca en el formulario. */
+const CROP_TAIL = '/recorte'
 function readInitialRoute() {
   const route = readRoute()
-  if (route !== 'nueva/recorte') return route
-  history.replaceState(history.state, '', hrefFor(`${MARKET_HASH}/nueva`))
-  return 'nueva'
+  if (!route.endsWith(CROP_TAIL)) return route
+  const form = route.slice(0, -CROP_TAIL.length)
+  history.replaceState(history.state, '', hrefFor(`${MARKET_HASH}/${form}`))
+  return form
 }
 
 function useMarketRoute(signal) {
@@ -98,7 +101,13 @@ function useMarketRoute(signal) {
     history.replaceState(history.state, '', hrefFor(MARKET_HASH))
     setRoute('')
   }
-  return [route, go, back]
+  /* Pasar a otra vista SIN dejar una entrada: para salir de una a la que se llegó con la
+     dirección ya escrita, cuando el destino no es el feed (de editar, a esa publicación). */
+  const replace = (next) => {
+    history.replaceState(history.state, '', hrefFor(`${MARKET_HASH}/${next}`))
+    setRoute(next)
+  }
+  return [route, go, back, replace]
 }
 
 /* Qué le dice cada estado a su dueño. A los demás no les hace falta: sólo ven las publicadas
@@ -114,6 +123,7 @@ const OWNER_NOTES = {
 
 const ACTION_LABELS = {
   publish: 'Publicar',
+  edit: 'Editar',
   pause: 'Pausar',
   resume: 'Volver a publicar',
   sold: 'Marcar como vendido',
@@ -300,7 +310,7 @@ function ListingCard({ listing, collections, showStatus, wanted = false, onOpen 
   )
 }
 
-function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile, guest, onLogin, onSeller, wanted = false }) {
+function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEdit, onEditProfile, guest, onLogin, onSeller, wanted = false, note = '' }) {
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
   const status = statusOf(listing)
@@ -325,8 +335,10 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 
   const [shared, share] = useShare()
 
+  /* «Editar» no le pide nada al servidor: abre el formulario con esta publicación. */
   const run = (action) => {
-    if (CONFIRMATIONS[action]) setConfirming(action)
+    if (action === 'edit') onEdit(listing)
+    else if (CONFIRMATIONS[action]) setConfirming(action)
     else onAct(listing, action)
   }
 
@@ -349,6 +361,8 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
       </div>
 
       <div className="market-detail-info">
+        {/* Recién editada: que se guardó, y si con eso volvió a revisión. */}
+        <p className="market-flash" role="status">{note}</p>
         {/* EN QUÉ ANDA: a su dueño (y al admin que revisa) siempre. A los demás, sólo si se
             vendió, que es lo único de su estado que les cambia algo: el mismo cartel de la
             miniatura, y una línea que lo dice. */}
@@ -363,7 +377,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
           <p className="market-detail-state">
             <em className={`market-status market-status-${status.id}`}>{status.label}</em>
             {listing.mine ? <span>{listing.status === 'draft' && !listing.photos.length
-              ? 'Quedó sin fotos, así que no se puede publicar. Borrala y creala de nuevo.'
+              ? 'Quedó sin fotos, así que no se puede publicar: editala para agregarle una, o borrala.'
               : OWNER_NOTES[status.id]}</span>
               : sold && <span>Esta publicación ya se vendió.</span>}
           </p>
@@ -466,7 +480,7 @@ export default function Market({
 }) {
   const page = useRef(null)
   const title = useRef(null)
-  const [route, go, back] = useMarketRoute(routeSignal)
+  const [route, go, back, replace] = useMarketRoute(routeSignal)
   /* `tabRequest`: la pestaña que pide la app. Quien llega desde el cartel o la campana de «se
      vende una carta que te falta» cae en «Me faltan»: al montarse y, con el Mercado ya abierto
      —la campana está también en su barra—, cada vez que el pedido cambia. Un pedido sin
@@ -484,14 +498,20 @@ export default function Market({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState(null)
   const [flash, setFlash] = useState('')
+  /* Lo que se le dice a quien acaba de editar, sobre ESA publicación: { id, text }. */
+  const [savedNote, setSavedNote] = useState(null)
 
   /* `nueva/recorte` sigue siendo el formulario, con el recorte abierto encima: es la misma
      vista, así que el formulario no se desmonta y lo escrito no se pierde. */
   /* Sin sesión no hay formulario: `#mercado/nueva` muestra el feed, y como la dirección no se
      toca, quien entra desde ahí cae en el formulario que venía a buscar. */
   const wantsForm = route === 'nueva' || route === 'nueva/recorte'
-  const view = wantsForm && !guest ? 'form' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
-  const openId = view === 'detail' ? Number(route.slice(2)) : null
+  /* EDITAR (2026-12-15): `editar/<id>` es el formulario de publicar arrancando con esa
+     publicación, que se carga igual que para mirarla (`openId`). Con `/recorte` es la misma
+     vista con el recorte encima. Sin sesión no hay nada que editar: cae en el feed. */
+  const editRoute = guest ? null : /^editar\/([1-9]\d{0,9})(\/recorte)?$/.exec(route)
+  const view = wantsForm && !guest ? 'form' : editRoute ? 'edit' : /^p\/\d+$/.test(route) ? 'detail' : 'feed'
+  const openId = view === 'detail' ? Number(route.slice(2)) : view === 'edit' ? Number(editRoute[1]) : null
 
   /* EL CATÁLOGO DE UN VENDEDOR: `v/<número>` es el feed con un filtro que no está en los
      desplegables. Es la MISMA vista —la grilla y los dos filtros—, con la cabecera del vendedor
@@ -516,7 +536,7 @@ export default function Market({
      un Escape cerraría ambos). En el formulario no hace nada: tirar por una tecla lo que
      alguien venía escribiendo es peor que no tener atajo. */
   useCloseOnEscape(() => {
-    if (covered || view === 'form') return
+    if (covered || view === 'form' || view === 'edit') return
     if (view === 'detail' || sellerMode) back()
     else onClose?.() // sin sesión el feed no tiene a dónde volver: no hay app debajo
   })
@@ -545,7 +565,15 @@ export default function Market({
   const openView = (next) => {
     leaveList()
     setProblem(null)
+    setSavedNote(null)
     go(next)
+  }
+  /* SALIR DE EDITAR ES VOLVER A ESA PUBLICACIÓN. Si se llegó desde ella —el botón «Editar»—,
+     deshaciendo ese paso; con la dirección ya escrita no hay paso que deshacer, y se cambia en
+     el lugar. */
+  const leaveEdit = () => {
+    if (history.state?.dbzMarketView) history.back()
+    else replace(`p/${openId}`)
   }
   /* Al catálogo de un vendedor se llega desde una publicación suya («Ver todo lo que publica»)
      o desde «Las mías» («Verlo»). Lo que ya se sabe de él se guarda: si la lista llega vacía
@@ -716,6 +744,22 @@ export default function Market({
     setBusy(false)
   }
 
+  /* GUARDADA UNA EDICIÓN, se vuelve a la publicación, que ya muestra lo nuevo (`saved` es como
+     la dejó el servidor). Si con eso volvió a revisión, se dice ahí: es lo único que cambió sin
+     que la persona lo pidiera. La lista se relee: el título, el precio o el estado cambiaron. */
+  function edited(status, saved) {
+    const backToReview = status === 'pending' && opened?.status !== 'pending' && opened?.status !== 'draft'
+    setOpened(saved)
+    setSavedNote({
+      id: saved.id,
+      text: backToReview
+        ? 'Se guardó, y volvió a revisión: cuando se apruebe aparece de nuevo en el Mercado.'
+        : 'Se guardaron los cambios.',
+    })
+    setReload((n) => n + 1)
+    leaveEdit()
+  }
+
   /* Recién publicada, se la muestra entre las propias: una que quedó en revisión no está
      en el feed, y volver ahí sería no encontrarla. */
   function published(status) {
@@ -813,9 +857,10 @@ export default function Market({
                 puesto con toldo: el mismo dibujo del Mercado en el menú (`icon`).
               · «CREAR PUBLICACIÓN» va a su derecha, en el feed. */}
         <PageHead
-          backLabel={view !== 'feed' || sellerMode ? (sellerMode ? 'Todo el Mercado' : 'Volver al Mercado') : null}
-          onBack={back} backUse="market.back"
-          title={view === 'detail' ? 'Publicación' : view === 'form' ? 'Publicar' : 'Mercado'}
+          backLabel={view === 'edit' ? 'Volver a la publicación'
+            : view !== 'feed' || sellerMode ? (sellerMode ? 'Todo el Mercado' : 'Volver al Mercado') : null}
+          onBack={view === 'edit' ? leaveEdit : back} backUse="market.back"
+          title={view === 'detail' ? 'Publicación' : view === 'form' ? 'Publicar' : view === 'edit' ? 'Editar' : 'Mercado'}
           titleHidden={view === 'detail'}
           icon="market"
           tag={view === 'feed' ? 'Beta' : null}
@@ -839,20 +884,46 @@ export default function Market({
                       cropping={route === 'nueva/recorte'} onOpenCrop={() => go('nueva/recorte')} onCloseCrop={back} />
         )}
 
-        {view === 'detail' && (
-          opened?.id === openId
-            ? <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
-                             busy={busy} problem={problem} onAct={act} onEditProfile={onEditProfile}
-                             guest={guest} onLogin={onLogin} onSeller={openSeller} wanted={isWanted(opened)} />
-            : missing !== openId
+        {/* MIRAR UNA PUBLICACIÓN Y EDITARLA dependen de lo mismo: de que esa publicación haya
+            llegado (`opened`). Mientras llega, o si no está, las dos dicen lo mismo. */}
+        {(view === 'detail' || view === 'edit') && opened?.id !== openId && (
+          missing !== openId
+            ? <p className="market-loading" role="status">Cargando…</p>
+            : (
+              <div className="market-empty">
+                <MarketIcon size={34} />
+                <p>Esa publicación ya no está a la vista.</p>
+                <button data-use="market.missing.feed" className="market-button" onClick={back}>Ir al Mercado</button>
+              </div>
+            )
+        )}
+
+        {view === 'detail' && opened?.id === openId && (
+          <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
+                         busy={busy} problem={problem} onAct={act} onEdit={(l) => openView(`editar/${l.id}`)}
+                         onEditProfile={onEditProfile} guest={guest} onLogin={onLogin} onSeller={openSeller}
+                         wanted={isWanted(opened)} note={savedNote?.id === opened.id ? savedNote.text : ''} />
+        )}
+
+        {/* EDITAR: sólo la propia y sólo mientras se puede —con la dirección escrita a mano no
+            alcanza, y el servidor igual lo rechazaría—. El formulario espera a los catálogos:
+            de ahí saca qué carta es. */}
+        {view === 'edit' && opened?.id === openId && (
+          !(opened.mine && canEdit(opened))
+            ? (
+              <div className="market-empty">
+                <MarketIcon size={34} />
+                <p>Esta publicación no se puede editar.</p>
+                <button data-use="market.edit.back" className="market-button" onClick={leaveEdit}>Volver a la publicación</button>
+              </div>
+            )
+            : !catalogs
               ? <p className="market-loading" role="status">Cargando…</p>
-              : (
-                <div className="market-empty">
-                  <MarketIcon size={34} />
-                  <p>Esa publicación ya no está a la vista.</p>
-                  <button data-use="market.missing.feed" className="market-button" onClick={back}>Ir al Mercado</button>
-                </div>
-              )
+              : <MarketForm key={`edit-${opened.id}`} listing={opened} admin={admin}
+                            collections={collections} catalogs={catalogs} profileOpen={profileOpen}
+                            onEditProfile={onEditProfile} onSessionExpired={onSessionExpired}
+                            onDone={edited} onCancel={leaveEdit}
+                            cropping={!!editRoute[2]} onOpenCrop={() => go(`editar/${openId}/recorte`)} onCloseCrop={back} />
         )}
 
         {view === 'feed' && (

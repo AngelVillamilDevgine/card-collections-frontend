@@ -5,7 +5,7 @@
  * Los límites de acá son los MISMOS que valida el servidor (`backend/src/market.js`). No se
  * pueden importar de un repo al otro: si se toca uno, se toca el otro. El servidor dice la
  * última palabra; esto existe para avisar al lado del campo, sin viaje. */
-import { cardName, numbersOf, slotKey, variantsFor } from './collections.js'
+import { cardName, numbersOf, parseSlotKey, slotKey, variantsFor } from './collections.js'
 import { CONDITIONS } from './conditions.js'
 import { formatPrice } from './money.js'
 import { SITE, shareLink, sellerLink } from './share-page.js'
@@ -113,6 +113,41 @@ export function buildListing(form, catalogs, collections) {
   return { payload: { kind: form.kind, title, description, price, negotiable: form.negotiable === true, collection, cardKey, condition } }
 }
 
+/* DE UNA PUBLICACIÓN GUARDADA AL FORMULARIO (2026-12-15): con qué arranca el formulario cuando
+   se EDITA. Es el camino inverso de `buildListing`, y lo que hay que sostener es que abrir y
+   guardar sin tocar nada no cambie nada: lo ata un test que recorre los catálogos.
+
+   La carta sale de su clave. La parte de la expansión no se puede partir por guion —los ids
+   llevan guiones y el sufijo de variante también—, así que la resuelve `parseSlotKey`, la misma
+   que usa el resto de la app. SI EL CATÁLOGO YA NO CONOCE ESA CARTA (o esa variante), NO SE
+   INVENTA: queda por elegir, y `buildListing` no deja guardar hasta que se elija. */
+export function formFromListing(listing, catalogs) {
+  const form = {
+    kind: listing.kind, collection: listing.collection ?? '', expansionId: '', number: '', variantId: '',
+    condition: listing.condition ?? 'bien', title: '', description: listing.description ?? '',
+    price: String(listing.price), negotiable: listing.negotiable === true,
+  }
+  if (listing.kind !== 'card') return { ...form, title: listing.title }
+  const slot = parseSlotKey(listing.cardKey, catalogs)
+  const collection = slot?.exp ? Object.keys(catalogs ?? {}).find((id) => catalogs[id]?.expansiones?.includes(slot.exp)) : null
+  if (!collection || !(slot.exp.cardNumbers ?? numbersOf(slot.exp)).includes(slot.n)) return form
+  const offered = variantsFor(slot.exp, slot.n).some((v) => v.id === slot.variantId)
+  return { ...form, collection, expansionId: slot.exp.id, number: String(slot.n), variantId: offered ? slot.variantId : '' }
+}
+
+/* AL GUARDAR UNA EDICIÓN LAS FOTOS VAN DE A UNA —las que se sacaron y las nuevas—, y el servidor
+   no deja que una publicación que ya salió se quede sin fotos ni que pase de `MAX_PHOTOS`. Así
+   que el orden importa: cambiar la única foto es «primero subo la nueva», y con cuatro y
+   cambiando una es «primero saco». En vez de pensar cada caso, se decide EL PASO QUE SIGUE
+   mirando cuántas hay ahora: se saca mientras quede más de una, y si no, se sube.
+   `count`: las que el servidor tiene en este momento; `toRemove` y `toUpload`: cuántas faltan
+   sacar y subir. Devuelve 'remove', 'upload' o null cuando no queda nada por hacer. */
+export function nextPhotoStep(count, toRemove, toUpload) {
+  if (toRemove > 0 && count > 1) return 'remove'
+  if (toUpload > 0 && count < MAX_PHOTOS) return 'upload'
+  return null
+}
+
 /* --- La tarjeta del feed -------------------------------------------------------------- */
 
 /* LA TARJETA NO MUESTRA EL TÍTULO DE CORRIDO (2026-12-14): lo parte en renglones, que es lo
@@ -161,13 +196,21 @@ export function statusOf(listing) {
   return { id: listing.status, label: STATUS_LABELS[listing.status] ?? listing.status }
 }
 
+/* SE EDITA MIENTRAS ESTÁ VIVA (2026-12-15): borrador, en revisión, publicada o pausada. Una
+   vendida es un estado final, y una que no se aprobó se borra. Es la misma lista que
+   `EDITABLE` en el backend (market.js), que es quien dice la última palabra. */
+const EDITABLE = ['draft', 'pending', 'approved', 'paused']
+export const canEdit = (listing) => EDITABLE.includes(listing.status)
+
 /* Lo que su dueño puede hacer, en el orden en que se ofrece. Son los movimientos que el
-   servidor acepta (OWNER_MOVES en market.js); lo que no está acá, el servidor lo rechaza. */
+   servidor acepta (OWNER_MOVES y EDITABLE en market.js); lo que no está acá, el servidor lo
+   rechaza. Un borrador sin fotos no se puede publicar: se lo edita para agregarle una. */
 export function ownerActions(listing) {
   const status = statusOf(listing).id
-  if (status === 'draft') return listing.photos.length ? ['publish', 'delete'] : ['delete']
-  if (status === 'approved') return ['pause', 'sold', 'delete']
-  if (status === 'paused') return ['resume', 'sold', 'delete']
+  if (status === 'draft') return listing.photos.length ? ['publish', 'edit', 'delete'] : ['edit', 'delete']
+  if (status === 'pending') return ['edit', 'delete']
+  if (status === 'approved') return ['pause', 'edit', 'sold', 'delete']
+  if (status === 'paused') return ['resume', 'edit', 'sold', 'delete']
   return ['delete']
 }
 

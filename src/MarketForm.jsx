@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { createListing, uploadListingPhoto, publishListing, deleteListing, getProfile } from './api'
+import {
+  createListing, uploadListingPhoto, publishListing, deleteListing, getProfile,
+  updateListing, removeListingPhoto, fetchListing,
+} from './api'
 import { numbersOf, variantsFor, expansionRangeText } from './collections'
 import { CONDITIONS } from './conditions'
 import {
   LISTING_KINDS, TITLE_MAX, DESCRIPTION_MAX, MAX_PHOTOS, buildListing, cardTitle, parsePrice, formatPrice,
+  formFromListing, nextPhotoStep,
 } from './listing'
 import { preparePhoto } from './photo'
 import PhotoCropper from './PhotoCropper'
@@ -21,7 +25,19 @@ import PhotoCropper from './PhotoCropper'
  * EL CONTACTO ES EL WHATSAPP DEL PERFIL. Si falta, o falta la provincia, se pide arriba del
  * formulario con el botón que abre «Mi perfil» ENCIMA: lo escrito acá no se pierde (ver en
  * Market.jsx por qué las vistas viven en el hash). Y antes de publicar se dice qué se va a
- * ver, porque el perfil promete que esos datos los ve sólo el administrador. */
+ * ver, porque el perfil promete que esos datos los ve sólo el administrador.
+ *
+ * Y ES TAMBIÉN EL FORMULARIO DE EDITAR (2026-12-15; Angel: «poné que se pueda editar una
+ * publicación»). Con `listing` arranca con lo que esa publicación ya tiene (`formFromListing`)
+ * y guarda sobre ella: primero los datos, después las fotos de a una —las que se sacaron y las
+ * nuevas—. Lo que cambia respecto de crear:
+ *   · el TIPO no se ofrece: de carta a lote es otra publicación;
+ *   · las fotos que ya tenía se pueden sacar (no recortar: el original no está acá), y recién
+ *     se sacan de verdad al guardar;
+ *   · los datos no se traban después de un intento fallido: guardarlos de nuevo es inofensivo;
+ *   · a una cuenta común, con la publicación ya a la vista o pausada, se le avisa ANTES que
+ *     cambiar el texto, la carta o agregar una foto la manda de nuevo a revisión (la regla es
+ *     del servidor: `updateListing` en market.js). */
 
 const EXAMPLES = {
   lot: 'Ej.: Lote de 40 cartas de Expansión 3',
@@ -30,16 +46,23 @@ const EXAMPLES = {
 
 export default function MarketForm({
   collections, catalogs, profileOpen, onEditProfile, onSessionExpired, onDone, onCancel,
-  cropping = false, onOpenCrop, onCloseCrop,
+  cropping = false, onOpenCrop, onCloseCrop, listing = null, admin = false,
 }) {
-  const [form, setForm] = useState({
+  const editing = listing !== null
+  const [form, setForm] = useState(() => (editing ? formFromListing(listing, catalogs) : {
     kind: 'card', collection: collections[0]?.id ?? '', expansionId: '', number: '', variantId: '',
     condition: 'bien', title: '', description: '', price: '', negotiable: false,
-  })
+  }))
   /* Cada foto: { key, file, edit, blob, preview, uploaded }. `file` es el archivo elegido, que
      se guarda para poder recortarla de nuevo desde la original; `edit` es el recorte (null si
      nadie la tocó: se sube entera); `uploaded` se llena cuando ya está arriba. */
-  const [photos, setPhotos] = useState([])
+  /* Editando, arranca con las que la publicación ya tiene: van como subidas (`uploaded`), con
+     claves negativas para no cruzarse con las que se agreguen. */
+  const [photos, setPhotos] = useState(() => (editing
+    ? listing.photos.map((p, i) => ({ key: -1 - i, file: null, edit: null, blob: null, preview: p.url, uploaded: p }))
+    : []))
+  /* Las que ya estaban guardadas y se sacaron en esta edición: se borran al guardar. */
+  const [removed, setRemoved] = useState([])
   /* Cuál se está recortando. Que el recorte esté ABIERTO lo dice `cropping`, que viene de la
      dirección (`#mercado/nueva/recorte`): así Atrás lo cierra sin llevarse el formulario. */
   const [cropKey, setCropKey] = useState(null)
@@ -66,7 +89,8 @@ export default function MarketForm({
   /* Se mira al entrar y cada vez que se cierra «Mi perfil»: así, al volver de completarlo,
      el aviso de arriba se va solo. */
   useEffect(() => {
-    if (profileOpen) return undefined
+    /* Editando no se mira: esa publicación ya salió con su contacto, y guardar no lo pide. */
+    if (editing || profileOpen) return undefined
     let current = true
     getProfile()
       .then((profile) => { if (current) setProfileOk(!!profile.whatsapp && !!profile.province) })
@@ -75,7 +99,10 @@ export default function MarketForm({
   }, [profileOpen])
 
   const sending = phase === 'sending'
-  const locked = sending || draftId !== null
+  const locked = sending || (!editing && draftId !== null)
+  /* A quién se le avisa que puede volver a revisión: cuenta común, y sólo con la publicación a
+     la vista o pausada (en revisión o en borrador no cambia de lugar). */
+  const reviewWarning = editing && !admin && (listing.status === 'approved' || listing.status === 'paused')
 
   /* Lo que el catálogo sabe de lo elegido. */
   const album = catalogs?.[form.collection] ?? null
@@ -140,13 +167,14 @@ export default function MarketForm({
     ev.preventDefault()
     if (sending) return
     setFailure(null)
-    if (profileOk === false) return flag('profile', 'Completá tu WhatsApp y tu provincia para poder publicar.')
+    if (!editing && profileOk === false) return flag('profile', 'Completá tu WhatsApp y tu provincia para poder publicar.')
     const built = buildListing(form, catalogs, collections)
     if (built.error) return flag(built.field, built.error)
     if (!photos.length) return flag('photos', 'Agregá al menos una foto.')
 
     setPhase('sending')
     try {
+      if (editing) { await saveEdit(built); return }
       let id = draftId
       if (!id) {
         setProgress('Guardando la publicación…')
@@ -174,6 +202,44 @@ export default function MarketForm({
       setFailure(e.message)
       setPhase('failed')
     }
+  }
+
+  /* GUARDAR UNA EDICIÓN: los datos primero y después las fotos, de a una, en el orden que dice
+     `nextPhotoStep` (nunca sin fotos, nunca más del máximo). Si algo falla en el medio, «Probar
+     de nuevo» sigue desde donde quedó: lo que ya se sacó sale de `removed` y lo que ya subió
+     queda marcado, así que la cuenta de «cuántas tiene el servidor» vuelve a dar bien. Al final
+     se le pide al servidor cómo quedó: el estado puede haber cambiado (vuelve a revisión). */
+  async function saveEdit(built) {
+    setProgress('Guardando los cambios…')
+    await updateListing(listing.id, built.payload)
+    if (!alive.current) return
+    const toRemove = [...removed]
+    const toUpload = photos.filter((p) => !p.uploaded)
+    const adding = toUpload.length
+    let count = photos.length - adding + toRemove.length // las que el servidor tiene ahora
+    for (;;) {
+      const step = nextPhotoStep(count, toRemove.length, toUpload.length)
+      if (!step) break
+      if (step === 'remove') {
+        const photoId = toRemove.shift()
+        setProgress('Sacando una foto…')
+        /* Un 404 es que ya no estaba: un intento anterior la sacó y la respuesta se perdió. */
+        try { await removeListingPhoto(listing.id, photoId) } catch (e) { if (e?.status !== 404) throw e }
+        if (!alive.current) return
+        setRemoved((list) => list.filter((id) => id !== photoId))
+        count--
+      } else {
+        const photo = toUpload.shift()
+        setProgress(`Subiendo la foto ${adding - toUpload.length} de ${adding}…`)
+        const { photo: saved } = await uploadListingPhoto(listing.id, photo.blob)
+        if (!alive.current) return
+        setPhotos((list) => list.map((p) => (p.key === photo.key ? { ...p, uploaded: saved } : p)))
+        count++
+      }
+    }
+    setProgress('Guardando los cambios…')
+    const { listing: saved } = await fetchListing(listing.id)
+    if (alive.current) onDone(saved.status, saved)
   }
 
   /* Descartar lo que quedó a medias: se borra el borrador con las fotos que hayan subido. */
@@ -215,6 +281,8 @@ export default function MarketForm({
         </div>
       )}
 
+      {/* El tipo no se cambia al editar: de carta a lote es otra publicación. */}
+      {!editing && (
       <fieldset className="market-fieldset" disabled={locked}>
         <legend className="market-label">¿Qué publicás?</legend>
         <div className="market-kinds">
@@ -228,6 +296,7 @@ export default function MarketForm({
         </div>
         {errorOf('kind')}
       </fieldset>
+      )}
 
       <fieldset className="market-fieldset" disabled={locked}>
         {form.kind === 'card' ? (
@@ -325,7 +394,8 @@ export default function MarketForm({
         <ul className="market-photos" aria-labelledby="market-photos-label">
           {photos.map((photo, i) => (
             <li className="market-photo" key={photo.key}>
-              {/* La foto entera es el botón de recortarla. Una que ya subió no se toca más. */}
+              {/* La foto entera es el botón de recortarla. Una que ya subió no se recorta (el
+                  original no está acá); editando, se puede sacar. */}
               {photo.uploaded || sending
                 ? <img src={photo.uploaded?.url ?? photo.preview} alt={`Foto ${i + 1}`} />
                 : (
@@ -335,9 +405,14 @@ export default function MarketForm({
                   </button>
                 )}
               {i === 0 && <em className="market-photo-cover">Portada</em>}
-              {!photo.uploaded && !sending && (
+              {(editing || !photo.uploaded) && !sending && (
                 <button data-use="publish.photo.remove" type="button" className="market-photo-remove" aria-label={`Sacar la foto ${i + 1}`}
-                        onClick={() => setPhotos((list) => list.filter((p) => p.key !== photo.key))}>
+                        onClick={() => {
+                          setPhotos((list) => list.filter((p) => p.key !== photo.key))
+                          /* Una que ya estaba guardada se saca de verdad recién al guardar. */
+                          if (photo.uploaded) setRemoved((list) => [...list, photo.uploaded.id])
+                          setError(null)
+                        }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                        strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
@@ -394,10 +469,19 @@ export default function MarketForm({
         {errorOf('price')}
       </fieldset>
 
-      <p className="market-visibility">
-        La publicación la puede ver cualquiera, con <b>tu nombre y tu provincia</b>. <b>Tu
-        WhatsApp</b> lo ve sólo quien entró con su cuenta, para escribirte.
-      </p>
+      {!editing && (
+        <p className="market-visibility">
+          La publicación la puede ver cualquiera, con <b>tu nombre y tu provincia</b>. <b>Tu
+          WhatsApp</b> lo ve sólo quien entró con su cuenta, para escribirte.
+        </p>
+      )}
+      {/* ANTES de guardar, no después: que la publicación deje de verse no puede ser una sorpresa. */}
+      {reviewWarning && (
+        <p className="market-visibility">
+          <b>Si cambiás el texto o la carta, o agregás una foto, la publicación vuelve a
+          revisión</b> y deja de verse hasta que se apruebe. Cambiar el precio o sacar una foto, no.
+        </p>
+      )}
 
       {/* Región viva siempre puesta: lo que cambia es el texto de adentro. */}
       <p className="market-progress" role="status">{sending ? progress : ''}</p>
@@ -406,14 +490,25 @@ export default function MarketForm({
       </div>
 
       <div className="market-actions market-form-actions">
-        <button data-use="publish.submit" type="submit" className="market-button market-button-primary" disabled={sending || preparing}>
-          {sending ? 'Publicando…'
-            : phase === 'failed' ? 'Probar de nuevo'
-              : price !== null ? `Publicar por ${formatPrice(price)}` : 'Publicar'}
-        </button>
-        {draftId !== null && !sending
-          ? <button data-use="publish.discard" type="button" className="market-button" onClick={discard}>Descartar</button>
-          : <button data-use="publish.cancel" type="button" className="market-button" onClick={onCancel} disabled={sending}>Cancelar</button>}
+        {editing ? (
+          <>
+            <button data-use="publish.save" type="submit" className="market-button market-button-primary" disabled={sending || preparing}>
+              {sending ? 'Guardando…' : phase === 'failed' ? 'Probar de nuevo' : 'Guardar cambios'}
+            </button>
+            <button data-use="publish.save.cancel" type="button" className="market-button" onClick={onCancel} disabled={sending}>Cancelar</button>
+          </>
+        ) : (
+          <>
+            <button data-use="publish.submit" type="submit" className="market-button market-button-primary" disabled={sending || preparing}>
+              {sending ? 'Publicando…'
+                : phase === 'failed' ? 'Probar de nuevo'
+                  : price !== null ? `Publicar por ${formatPrice(price)}` : 'Publicar'}
+            </button>
+            {draftId !== null && !sending
+              ? <button data-use="publish.discard" type="button" className="market-button" onClick={discard}>Descartar</button>
+              : <button data-use="publish.cancel" type="button" className="market-button" onClick={onCancel} disabled={sending}>Cancelar</button>}
+          </>
+        )}
       </div>
     </form>
 

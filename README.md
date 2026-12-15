@@ -58,6 +58,16 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   provincia, y el formulario avisa que en la publicación se van a ver.
 - Las publicaciones de una cuenta común esperan a que el administrador las apruebe. A él, el
   botón del Mercado le muestra cuántas esperan.
+- **Una publicación se puede editar** (2026-12-15): «Editar», entre las acciones de su dueño,
+  abre el mismo formulario de publicar con todo cargado (`#mercado/editar/<número>`). Se
+  cambian el texto, el precio, la carta y las fotos —sacar las que están y agregar otras—; el
+  tipo no. Mientras está viva: una vendida o una que no se aprobó ya no se editan. **A una
+  cuenta común, cambiar el texto o la carta, o agregar una foto, la devuelve a revisión** y
+  deja de verse hasta que se apruebe; cambiar el precio o sacar una foto, no. El formulario lo
+  avisa antes de guardar y la publicación lo dice después. Eso lo decide la API; acá viven
+  con qué arranca el formulario (`formFromListing`), a cuáles se les ofrece (`canEdit`) y en
+  qué orden se sacan y se suben las fotos para no quedar nunca sin ninguna (`nextPhotoStep`),
+  los tres en `src/listing.js`.
 - **Lo vendido sigue a la vista.** Marcar una publicación como vendida no la saca: queda donde
   estaba —en el feed, en el catálogo de su vendedor y por su enlace, con sesión y sin ella—
   con el cartel **«Vendido»** sobre la foto, y abierta dice que ya se vendió. Por una vendida

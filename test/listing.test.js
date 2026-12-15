@@ -13,8 +13,10 @@ import { COLLECTIONS, withVariants, variantsFor, numbersOf } from '../src/collec
 import {
   TITLE_MAX, PRICE_MAX, parsePrice, formatPrice, cardTitle, buildListing, statusOf, ownerActions, contactUrl,
   isSold, isOnView, cardParts, canShare, publishedOn, mergePage, reloadSize, FEED_PAGE, WANTED_PAGE,
+  canEdit, formFromListing, nextPhotoStep, MAX_PHOTOS,
 } from '../src/listing.js'
 import { listingsQuery } from '../src/api.js'
+import { USE_LABELS } from '../src/use-labels.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
   CROP_ASPECT, cropHeight, cropOutput,
@@ -243,16 +245,28 @@ test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista
 
 test('a cada estado, lo que su dueño puede hacer: son los movimientos que acepta el servidor', () => {
   const of = (status, extra = {}) => ownerActions({ status, expired: false, photos: [{ id: 1 }], ...extra })
-  assert.deepEqual(of('draft'), ['publish', 'delete'])
-  /* Un borrador sin fotos no se puede publicar: sólo queda borrarlo. */
-  assert.deepEqual(of('draft', { photos: [] }), ['delete'])
-  assert.deepEqual(of('pending'), ['delete'])
-  assert.deepEqual(of('approved'), ['pause', 'sold', 'delete'])
-  assert.deepEqual(of('approved', { expired: true }), ['pause', 'sold', 'delete'], 'ya no hay nada que renovar')
-  assert.deepEqual(of('paused'), ['resume', 'sold', 'delete'])
+  assert.deepEqual(of('draft'), ['publish', 'edit', 'delete'])
+  /* Un borrador sin fotos no se puede publicar: se lo edita para agregarle una, o se lo borra. */
+  assert.deepEqual(of('draft', { photos: [] }), ['edit', 'delete'])
+  assert.deepEqual(of('pending'), ['edit', 'delete'])
+  assert.deepEqual(of('approved'), ['pause', 'edit', 'sold', 'delete'])
+  assert.deepEqual(of('approved', { expired: true }), ['pause', 'edit', 'sold', 'delete'], 'ya no hay nada que renovar')
+  assert.deepEqual(of('paused'), ['resume', 'edit', 'sold', 'delete'])
   assert.deepEqual(of('sold'), ['delete'])
   assert.deepEqual(of('sold', { expired: true }), ['delete'])
   assert.deepEqual(of('rejected'), ['delete'])
+  /* Y cada una tiene su nombre para el contador de botones: salen de una plantilla
+     (`market.action.${action}`), así que el test de los botones no ve si falta alguno. */
+  const offered = new Set(['approve', 'reject'])
+  for (const status of ['draft', 'pending', 'approved', 'paused', 'sold', 'rejected'])
+    for (const action of [...of(status), ...of(status, { photos: [] })]) offered.add(action)
+  for (const action of offered) assert.ok(USE_LABELS[`market.action.${action}`], `falta el nombre de «${action}»`)
+  /* «EDITAR» (2026-12-15) va justo donde el servidor deja editar (`EDITABLE`, en market.js, que
+     no se puede importar): mientras está viva. Vendida o no aprobada, no. */
+  for (const status of ['draft', 'pending', 'approved', 'paused', 'sold', 'rejected']) {
+    assert.equal(canEdit({ status }), ['draft', 'pending', 'approved', 'paused'].includes(status), status)
+    assert.equal(of(status).includes('edit'), canEdit({ status }), status)
+  }
 })
 
 test('el WhatsApp al vendedor va a SU número y dice por qué publicación es', () => {
@@ -519,4 +533,118 @@ test('el Mercado pide de a páginas, trae más al llegar abajo, y «Me faltan» 
   /* Y SIEMPRE hay un botón: donde eso no existe, o si la carga falló, se sigue a mano. */
   assert.match(market, /data-use="market\.more" className="market-button" disabled=\{moreState === 'loading'\} onClick=\{loadMore\}/)
   assert.match(market, /data-use="market\.more\.retry" className="market-button" onClick=\{loadMore\}/)
+})
+
+/* EDITAR (2026-12-15). Angel: «poné que se pueda editar una publicación». El formulario es el de
+   publicar, arrancando con lo que la publicación ya tiene. Lo que no puede pasar es que ABRIRLO Y
+   GUARDAR SIN TOCAR NADA cambie algo —otra carta, otro título, un precio cien veces más caro—:
+   lo que se armó al publicarla tiene que volver a armarse igual desde lo guardado. */
+test('el formulario de editar arranca con lo que la publicación ya tiene: sin tocar nada, viaja lo mismo', () => {
+  /* La primera y la última carta de CADA expansión de cada catálogo, en cada variante que ofrece. */
+  let checked = 0
+  for (const c of COLLECTIONS) {
+    for (const exp of catalogs[c.id].expansiones) {
+      const numbers = exp.cardNumbers ?? numbersOf(exp)
+      for (const n of new Set([numbers[0], numbers.at(-1)])) {
+        const offered = variantsFor(exp, n)
+        for (const variant of offered.length ? offered : [null]) {
+          const { payload, error } = buildListing(
+            card({ collection: c.id, expansionId: exp.id, number: String(n), variantId: variant?.id ?? '', description: 'Con detalle.\nDos renglones.', price: '12.500', negotiable: true }),
+            catalogs, COLLECTIONS
+          )
+          assert.equal(error, undefined, `${exp.id}:${n}`)
+          const form = formFromListing({ id: 7, status: 'approved', photos: [], ...payload }, catalogs)
+          assert.deepEqual([form.collection, form.expansionId, form.number, form.variantId], [c.id, exp.id, String(n), variant?.id ?? ''], payload.cardKey)
+          assert.deepEqual(buildListing(form, catalogs, COLLECTIONS).payload, payload, payload.cardKey)
+          checked++
+        }
+      }
+    }
+  }
+  assert.ok(checked > 100, `sólo miró ${checked}`)
+
+  /* Un lote: el título es el suyo, y «varias colecciones» vuelve como el renglón vacío. */
+  const lot = { id: 8, status: 'paused', kind: 'lot', title: 'Lote de 40 cartas', description: 'Todas en folio.', price: 8000, negotiable: false, collection: null, cardKey: null, condition: null, photos: [] }
+  assert.deepEqual(formFromListing(lot, catalogs), {
+    kind: 'lot', collection: '', expansionId: '', number: '', variantId: '', condition: 'bien',
+    title: 'Lote de 40 cartas', description: 'Todas en folio.', price: '8000', negotiable: false,
+  })
+  assert.deepEqual(buildListing(formFromListing(lot, catalogs), catalogs, COLLECTIONS).payload, {
+    kind: 'lot', title: 'Lote de 40 cartas', description: 'Todas en folio.', price: 8000, negotiable: false, collection: null, cardKey: null, condition: null,
+  })
+  assert.equal(formFromListing({ ...lot, kind: 'sealed', collection: 'leyenda' }, catalogs).collection, 'leyenda')
+
+  /* UNA CARTA QUE EL CATÁLOGO YA NO CONOCE (o el catálogo todavía sin cargar): no se inventa cuál
+     es. Queda por elegir, y sin elegirla no se guarda. */
+  const lost = { id: 9, status: 'approved', kind: 'card', title: 'Carta 9 · Otra', description: '', price: 100, negotiable: false, collection: 'cromeros', cardKey: 'ya-no-existe:9', condition: 'perfecta', photos: [] }
+  const lostForm = formFromListing(lost, catalogs)
+  assert.deepEqual([lostForm.collection, lostForm.expansionId, lostForm.number, lostForm.condition], ['cromeros', '', '', 'perfecta'])
+  assert.equal(buildListing(lostForm, catalogs, COLLECTIONS).field, 'expansion')
+  assert.equal(formFromListing({ ...lost, cardKey: 'exp-1:5' }, null).expansionId, '', 'sin catálogos no hay de dónde sacarla')
+  assert.equal(formFromListing({ ...lost, cardKey: 'exp-1:999' }, catalogs).number, '', 'un número que esa expansión no tiene')
+  /* LA COLECCIÓN ES LA DE LA CARTA, diga lo que diga la guardada: los dos desplegables tienen que
+     ser del mismo álbum, o la expansión elegida no estaría en la lista de al lado. */
+  const crossed = formFromListing({ ...lost, collection: 'leyenda', cardKey: 'exp-1:5' }, catalogs)
+  assert.deepEqual([crossed.collection, crossed.expansionId, crossed.number], ['cromeros', 'exp-1', '5'])
+  /* Una variante que esa carta ya no ofrece: la carta queda elegida y la variante, por elegir. */
+  const gone = formFromListing({ ...lost, collection: 'leyenda', cardKey: 'ley-gl1-zzz:1088', condition: null }, catalogs)
+  assert.deepEqual([gone.collection, gone.expansionId, gone.number, gone.variantId, gone.condition], ['leyenda', 'ley-gl1', '1088', '', 'bien'])
+  assert.equal(buildListing(gone, catalogs, COLLECTIONS).field, 'variant')
+})
+
+/* AL GUARDAR, LAS FOTOS VAN DE A UNA, y el servidor no deja que una publicación que ya salió se
+   quede sin fotos ni que pase de cuatro. Cambiar la única foto es «primero subo la nueva»; con
+   cuatro y cambiando una es «primero saco». `nextPhotoStep` decide el paso que sigue mirando
+   cuántas hay AHORA, así el orden sale bien en todos los casos sin pensarlos de a uno. */
+test('las fotos se sacan y se suben en un orden que nunca deja la publicación sin foto ni con más de cuatro', () => {
+  let cases = 0
+  for (let existing = 0; existing <= MAX_PHOTOS; existing++) {
+    for (let removing = 0; removing <= existing; removing++) {
+      for (let adding = 0; existing - removing + adding <= MAX_PHOTOS; adding++) {
+        const final = existing - removing + adding
+        if (final < 1) continue // el formulario no deja guardar sin fotos
+        const label = `había ${existing}, saca ${removing}, agrega ${adding}`
+        let [count, toRemove, toUpload] = [existing, removing, adding]
+        for (let guard = 0; guard < 20; guard++) {
+          const step = nextPhotoStep(count, toRemove, toUpload)
+          if (!step) break
+          if (step === 'remove') {
+            assert.ok(toRemove > 0 && count > 1, `${label}: sacó la última`)
+            count--; toRemove--
+          } else {
+            assert.equal(step, 'upload', label)
+            assert.ok(toUpload > 0 && count < MAX_PHOTOS, `${label}: se pasó de ${MAX_PHOTOS}`)
+            count++; toUpload--
+          }
+        }
+        assert.deepEqual([toRemove, toUpload, count], [0, 0, final], label)
+        cases++
+      }
+    }
+  }
+  assert.ok(cases > 30, `sólo miró ${cases}`)
+  assert.equal(nextPhotoStep(1, 1, 1), 'upload', 'cambiar la única: primero sube la nueva')
+  assert.equal(nextPhotoStep(MAX_PHOTOS, 1, 1), 'remove', 'con el máximo y cambiando una: primero saca')
+  assert.equal(nextPhotoStep(2, 0, 0), null)
+  assert.equal(nextPhotoStep(1, 1, 0), null, 'la última no se saca nunca')
+  assert.equal(nextPhotoStep(MAX_PHOTOS, 0, 1), null, 'con el máximo y nada que sacar, no sube otra')
+})
+
+test('editar va por su ruta y con el formulario de publicar: los datos por PUT, y cada foto que se saca por DELETE', () => {
+  const api = fs.readFileSync(new URL('../src/api.js', import.meta.url), 'utf8')
+  assert.match(api, /export const updateListing = \(id, listing\) => request\(`\/market\/listings\/\$\{id\}`, \{ method: 'PUT', json: listing \}\)/)
+  assert.match(api, /export const removeListingPhoto = \(id, photoId\) => request\(`\/market\/listings\/\$\{id\}\/photos\/\$\{photoId\}`, \{ method: 'DELETE' \}\)/)
+  const form = fs.readFileSync(new URL('../src/MarketForm.jsx', import.meta.url), 'utf8')
+  /* Arranca con lo de la publicación, y el orden de las fotos lo decide la cuenta de arriba. */
+  assert.match(form, /const editing = listing !== null\n/)
+  assert.match(form, /useState\(\(\) => \(editing \? formFromListing\(listing, catalogs\) : \{/)
+  assert.match(form, /useState\(\(\) => \(editing\n\s+\? listing\.photos\.map\(/, 'y con sus fotos')
+  assert.match(form, /await updateListing\(listing\.id, built\.payload\)/)
+  assert.match(form, /nextPhotoStep\(count, toRemove\.length, toUpload\.length\)/)
+  /* El aviso de que vuelve a revisión es sólo para quien le toca: cuenta común, publicada o pausada. */
+  assert.match(form, /const reviewWarning = editing && !admin && \(listing\.status === 'approved' \|\| listing\.status === 'paused'\)/)
+  const market = fs.readFileSync(new URL('../src/Market.jsx', import.meta.url), 'utf8')
+  assert.match(market, /edit: 'Editar',/)
+  /* Sólo la propia y sólo mientras se puede: con la dirección escrita a mano no alcanza. */
+  assert.match(market, /opened\.mine && canEdit\(opened\)/)
 })
