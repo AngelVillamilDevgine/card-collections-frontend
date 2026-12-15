@@ -2786,7 +2786,10 @@ export default function App() {
 
       <div className="toolbar">
         <div className="column">
-            <div className="filters">
+            {/* `--filters`: cuántos filtros lleva. En el teléfono este contenedor es hermano del
+                Mercado y de Exportar, y para que los lugares midan todos lo mismo tiene que pesar
+                tanto como filtros tenga: son cuatro o tres, según haya o no repetidas. */}
+            <div className="filters" style={{ '--filters': visibleFilters.length }}>
               {visibleFilters.map((f) => (
                 <button data-use={`home.filter.${f.id}`}
                   key={f.id}
@@ -2811,9 +2814,37 @@ export default function App() {
             {/* «Te falta N», de escritorio para arriba: el otro lugar de `almostButton`. */}
             {almostButton}
 
+            {/* EL MERCADO, en la barra de abajo del teléfono (pedido de Angel, 2026-12-02).
+                Sólo existe ahí: de 560 px para arriba el CSS lo esconde, porque el atajo está
+                en la barra lateral o en su cajón. Mientras el Mercado está en construcción lo
+                ven todos y se le enciende sólo a quien el servidor le manda `market`; al
+                resto le dice «Pronto» donde los filtros llevan su contador.
+                VA ANTES DE «EXPORTAR» Y SIN RAYA desde el 2026-12-14. Angel: «hay como una línea
+                gris entre exportar y mercado, cambiá esos dos items de lugar y sacá esa línea
+                gris». Había entrado último y separado por una raya; hoy es un lugar más. El
+                orden es el del documento, no un `order` de la hoja: así Tab y el lector de
+                pantalla van en el orden que se ve. Lo ata `styles.test.js`. */}
+            <button data-use="home.market"
+              className={`to-market${marketOpen ? ' active' : ''}`}
+              onClick={openMarket}
+              disabled={!account.market}
+              aria-label={marketLabel(!!account.market, account.marketPending, wanted.length)}
+            >
+              <MarketIcon className="icon" size={21} />
+              <span className="short">Mercado</span>
+              {/* El tercer renglón, donde los filtros llevan su contador: «Beta» desde que
+                  está abierto; al admin, cuántas publicaciones esperan su revisión; a
+                  cualquiera, cuántas cartas que le faltan están en venta (`marketCount`); y
+                  «Pronto» si el servidor todavía no se lo habilita a esta cuenta. */}
+              {!account.market ? <b>Pronto</b>
+                : marketCount(account.marketPending, wanted.length) > 0 ? <b className="count">{marketCount(account.marketPending, wanted.length)}</b>
+                  : <b>Beta</b>}
+            </button>
+
             {/* A mano en la barra fija: el botón del pie queda abajo de las 1936 cartas.
-                SÓLO SE VE EN EL TELÉFONO desde el 2026-12-09: es el quinto lugar de la barra
-                de abajo, con su ícono y su rótulo. De 561 px para arriba era el avión de papel
+                SÓLO SE VE EN EL TELÉFONO desde el 2026-12-09: es el último lugar de la barra
+                de abajo, con su ícono y su rótulo (fue el anteúltimo hasta el 2026-12-14, cuando
+                cambió de lugar con el Mercado). De 561 px para arriba era el avión de papel
                 solo, y ahí va el «Exportar» con nombre que está junto a los otros botones del
                 avance. Sin `title`: con el rótulo a la vista, el lector de pantalla leería
                 «Exportar. Exportar». */}
@@ -2837,28 +2868,6 @@ export default function App() {
                 </g>
               </svg>
               <span className="short">Exportar</span>
-            </button>
-
-            {/* EL MERCADO, en la barra de abajo del teléfono (pedido de Angel, 2026-12-02).
-                Sólo existe ahí: de 560 px para arriba el CSS lo esconde, porque el atajo está
-                en la barra lateral o en su cajón. Mientras el Mercado está en construcción lo
-                ven todos y se le enciende sólo a quien el servidor le manda `market`; al
-                resto le dice «Pronto» donde los filtros llevan su contador. */}
-            <button data-use="home.market"
-              className={`to-market${marketOpen ? ' active' : ''}`}
-              onClick={openMarket}
-              disabled={!account.market}
-              aria-label={marketLabel(!!account.market, account.marketPending, wanted.length)}
-            >
-              <MarketIcon className="icon" size={21} />
-              <span className="short">Mercado</span>
-              {/* El tercer renglón, donde los filtros llevan su contador: «Beta» desde que
-                  está abierto; al admin, cuántas publicaciones esperan su revisión; a
-                  cualquiera, cuántas cartas que le faltan están en venta (`marketCount`); y
-                  «Pronto» si el servidor todavía no se lo habilita a esta cuenta. */}
-              {!account.market ? <b>Pronto</b>
-                : marketCount(account.marketPending, wanted.length) > 0 ? <b className="count">{marketCount(account.marketPending, wanted.length)}</b>
-                  : <b>Beta</b>}
             </button>
         </div>
       </div>

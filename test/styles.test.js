@@ -579,3 +579,44 @@ test('el selector de vista es UNO (Segmented): lo usan el inicio, el Mercado y e
   assert.equal(wide.length, 1, 'el riel ocupa el ancho en UN bloque')
   assert.equal(wide[0].query, bottomBar?.query, 'y ese corte es el del teléfono (la barra de abajo)')
 })
+
+/* LA BARRA DE ABAJO DEL TELÉFONO: «MERCADO» VA ANTES DE «EXPORTAR», Y SIN RAYA (2026-12-14).
+   Angel: «en la navbar hay como una línea gris entre exportar y mercado, cambiá esos dos items
+   de lugar y sacá esa línea gris que tiene visualmente». El Mercado había entrado último y
+   separado por una raya a su izquierda («es otra sección»); con el número de las cartas que te
+   faltan pasó a ser un lugar que se mira seguido, y la raya se leía como un defecto. El orden es
+   el del documento —no un order de la hoja—, para que Tab y el lector de pantalla vayan en el
+   mismo orden que se ve. */
+test('en la barra de abajo el Mercado va antes de Exportar, y ninguno de los dos lleva una raya al costado', () => {
+  const app = withoutJsComments(read('App.jsx'))
+  const market = app.indexOf('className={`to-market')
+  const share = app.indexOf('className={`share')
+  assert.ok(market > 0 && share > 0, 'no encontré los dos botones de la barra de abajo')
+  assert.equal(app.split('className={`to-market').length, 2, 'el atajo al Mercado está más de una vez')
+  assert.ok(market < share, '«Exportar» volvió a quedar antes que «Mercado» en la barra de abajo')
+  for (const sheet of ['styles.css', 'market.css', 'dashboard.css']) {
+    const places = [...withoutComments(read(sheet)).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.(to-market|share)(?![\w-])/.test(m[1]))
+    const lined = places.filter((m) => /border-(left|right|inline(-start|-end)?)\s*:\s*(?!0|none)/.test(m[2])).map((m) => m[1].trim())
+    assert.deepEqual(lined, [], sheet + ': un lugar de la barra de abajo volvió a llevar una raya al costado')
+    const reordered = places.filter((m) => /(^|[\s;])order\s*:/.test(m[2])).map((m) => m[1].trim())
+    assert.deepEqual(reordered, [], sheet + ': el orden de la barra de abajo se cambió en la hoja y no en el documento')
+  }
+})
+
+/* LOS LUGARES DE LA BARRA DE ABAJO MIDEN TODOS LO MISMO, HAYA LOS FILTROS QUE HAYA. Los filtros
+   van adentro de un contenedor y el Mercado y Exportar son sus hermanos, así que el contenedor
+   tiene que pesar tanto como filtros lleve. Estuvo fijo en 4 —de cuando los filtros eran
+   siempre cuatro—, y «Repetidas» sólo existe si hay alguna: con tres (toda cuenta nueva) cada
+   filtro medía 91 px y el Mercado y Exportar 69, a 412. Apareció el 2026-12-14 midiendo la
+   barra con tres cuentas, no con una. La cuenta la pone el componente, que es quien la sabe. */
+test('los lugares de la barra de abajo reparten el ancho parejo: el contenedor de los filtros pesa lo que filtros lleva', () => {
+  const app = withoutJsComments(read('App.jsx'))
+  assert.match(app, /<div className="filters" style=\{\{ '--filters': visibleFilters\.length \}\}>/, 'el contenedor de los filtros no dice cuántos lleva')
+  const css = read('styles.css')
+  const phone = mediaBlocks(css).find((b) => /\.toolbar\s*\{[^}]*position:\s*fixed/.test(b.body))
+  assert.ok(phone, 'no encontré el bloque del teléfono (la barra de abajo)')
+  assert.match(ruleIn(phone.body, '.toolbar .filters'), /flex:\s*var\(--filters,\s*4\)\s+1\s+0/, 'el reparto volvió a estar fijo: con tres filtros los lugares quedan desparejos')
+  /* Y cada lugar —filtro, Mercado o Exportar— crece desde cero, en partes iguales. */
+  for (const place of ['.filter', '.toolbar .share', '.toolbar .to-market'])
+    assert.ok(mediaBlocks(css).some((b) => /flex:\s*1\s+1\s+0/.test(ruleIn(b.body, place))), place + ' no reparte en partes iguales')
+})

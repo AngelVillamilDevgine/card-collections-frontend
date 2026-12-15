@@ -2488,9 +2488,12 @@ html:has(.full-page) { scrollbar-gutter: auto; }
   }
   .toolbar .filters {
     display: flex;
-    /* 4 contra 1: los cuatro filtros van adentro de este contenedor y exportar es
-       hermano, así que sin esto los filtros quedaban de 75 px y exportar de 112. */
-    flex: 4 1 0;
+    /* TANTO COMO FILTROS LLEVA, contra 1 de cada hermano: los filtros van adentro de este
+       contenedor y el Mercado y exportar son hermanos, así que sin esto los filtros quedaban
+       de 75 px y exportar de 112. Estuvo fijo en 4 hasta el 2026-12-14, de cuando los filtros
+       eran siempre cuatro; «Repetidas» sólo existe si hay alguna, y con tres cada filtro medía
+       91 px contra 69 de los otros dos (a 412). La cuenta la pone el componente (`--filters`). */
+    flex: var(--filters, 4) 1 0;
     flex-wrap: nowrap;
     overflow: visible;      /* ya no se arrastra: entran los cuatro */
     gap: 0;
@@ -2500,7 +2503,7 @@ html:has(.full-page) { scrollbar-gutter: auto; }
   }
   .toolbar .share { margin: 0; }
 
-  /* Los cinco lugares miden lo mismo, pasa lo que pase con el texto. */
+  /* Todos los lugares miden lo mismo, pasa lo que pase con el texto. */
   /* La base de `.share` es un círculo de 38x38 con borde: lo que fue fuera del teléfono
      hasta el 2026-12-09 (hoy ahí no se ve). Acá tiene que ser un lugar más de la barra, así
      que se le sacan el ancho, el alto, el borde y el redondeo: si no, queda de otro tamaño
@@ -3349,8 +3352,10 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
    hay lugar para un sexto botón (medido cuando se quiso poner ahí el del panel). */
 .to-market { display: none; }
 @media (max-width: 560px) {
-  /* Un lugar más, del mismo tamaño que cada filtro y que exportar. La raya de la izquierda
-     lo separa: los otros cinco son «qué estoy mirando de mis cartas»; éste es otra sección. */
+  /* Un lugar más, del mismo tamaño que cada filtro y que exportar. SIN RAYA desde el
+     2026-12-14: tuvo una a su izquierda, para separarlo de los otros cinco («es otra
+     sección»), y Angel la mandó sacar —«hay como una línea gris entre exportar y mercado»—
+     junto con el cambio de lugar: hoy va ANTES de exportar (el orden está en App.jsx). */
   .toolbar .to-market {
     flex: 1 1 0;
     min-width: 0;
@@ -3366,7 +3371,6 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
        más anchos que cada filtro. */
     padding: 7px 0 8px;
     border: none;
-    border-left: 1px solid var(--line);
     border-radius: 0;
     background: none;
     color: var(--ink2);
