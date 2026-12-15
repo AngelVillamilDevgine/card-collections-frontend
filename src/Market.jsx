@@ -310,7 +310,7 @@ function ListingCard({ listing, collections, showStatus, wanted = false, onOpen 
   )
 }
 
-function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEdit, onEditProfile, guest, onLogin, onSeller, wanted = false, note = '' }) {
+function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEdit, onEditProfile, guest, onLogin, onSeller, wanted = false, wantedVariant = false, note = '' }) {
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
   const status = statusOf(listing)
@@ -366,11 +366,13 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
         {/* EN QUÉ ANDA: a su dueño (y al admin que revisa) siempre. A los demás, sólo si se
             vendió, que es lo único de su estado que les cambia algo: el mismo cartel de la
             miniatura, y una línea que lo dice. */}
-        {/* Y a quien le falta esa carta, se lo dice: el mismo cartel de la miniatura. */}
+        {/* Y a quien le falta esa carta, se lo dice: el mismo cartel de la miniatura. Si la carta
+            la tiene y lo que le falta es ESTA variante (`wantedVariant`, 2026-12-15), dice eso:
+            «es de una expansión que estás juntando» no explica por qué le avisan de una que tiene. */}
         {wanted && !listing.mine && !sold && (
           <p className="market-detail-state">
             <em className="market-status market-wanted">Te falta</em>
-            <span>Es de una expansión que estás juntando.</span>
+            <span>{wantedVariant ? 'Ya tenés esta carta, pero no en esta variante.' : 'Es de una expansión que estás juntando.'}</span>
           </p>
         )}
         {(listing.mine || reviewing || sold) && (
@@ -476,7 +478,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
   onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
-  wanted = NOT_WANTED, tabRequest = NO_TAB,
+  wanted = NOT_WANTED, tabRequest = NO_TAB, wantedVariants = NOT_WANTED,
 }) {
   const page = useRef(null)
   const title = useRef(null)
@@ -907,7 +909,8 @@ export default function Market({
           <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
                          busy={busy} problem={problem} onAct={act} onEdit={(l) => openView(`editar/${l.id}`)}
                          onEditProfile={onEditProfile} guest={guest} onLogin={onLogin} onSeller={openSeller}
-                         wanted={isWanted(opened)} note={savedNote?.id === opened.id ? savedNote.text : ''} />
+                         wanted={isWanted(opened)} wantedVariant={wantedVariants.has(opened.id)}
+                         note={savedNote?.id === opened.id ? savedNote.text : ''} />
         )}
 
         {/* EDITAR: sólo la propia y sólo mientras se puede —con la dirección escrita a mano no

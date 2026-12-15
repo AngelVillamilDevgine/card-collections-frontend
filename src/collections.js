@@ -731,12 +731,23 @@ export function closestToComplete(catalog, quantities, limit = 5) {
  * LA REGLA SON DOS CONDICIONES, Y HACEN FALTA LAS DOS:
  *   · TE FALTA: el hueco no tiene nada. «Tener» es lo mismo que cuenta la banda —alguno de sus
  *     casilleros con algo, variantes incluidas, también las que el catálogo no declara—: con
- *     otra cuenta, el aviso diría «te falta» al lado de una banda que dice que la tenés. Así
- *     que una carta que tenés en un fondo NO te falta aunque se venda en otro.
+ *     otra cuenta, el aviso diría «te falta» al lado de una banda que dice que la tenés.
  *   · LA ESTÁS JUNTANDO: ya tenés alguna carta de ESA expansión. Lo eligió Angel con el número
  *     en la mano: ese día había 19 cartas en venta, casi todas de expansiones del final, y con
  *     la regla simple («no la tenés») le faltaban a 61 de las 65 cuentas con algo de Cromeros, a
  *     50 de ellas más de 10. Era avisarle de todo a todos. Con ésta eran 20 cuentas.
+ *
+ * Y DESDE EL 2026-12-15, TAMBIÉN POR VARIANTE (`variantOnly`). Angel: «cuando alguien sube una
+ * variante al market de leyenda me gustaría que me avise si me falta esa variante». Hasta ese
+ * día tenerla en un fondo era tenerla, se vendiera en el que se vendiera; pero donde hay
+ * variantes lo que se junta SON las variantes. Ahora, si lo que se vende es la carta en una
+ * variante que el catálogo ofrece para ESA carta y ese casillero está vacío, avisa aunque la
+ * tengas en otra. Lo que NO cambió:
+ *   · sigue haciendo falta estar juntando esa expansión;
+ *   · una publicación que no dice en qué variante es (o que nombra una que el catálogo no
+ *     conoce para esa carta) se sigue mirando por el hueco: si tenés algo, no te falta;
+ *   · lo enciende el DATO y no el nombre de la colección: vale igual en Daima, y en una
+ *     colección sin variantes no cambia nada.
  *
  * Una clave que no apunta a ningún hueco —un catálogo que cambió, una colección que no cargó—
  * se saltea: no es un error de quien mira. */
@@ -766,13 +777,21 @@ export function wantedOnSale(cards, catalogs, quantities) {
     const slot = slotOf(card?.cardKey, catalogs)
     if (!slot) continue
     const owned = ownedNumbers(slot.exp)
-    if (owned.size === 0 || owned.has(slot.n)) continue
+    if (owned.size === 0) continue
     const variant = slot.variantId ? slot.exp.variantes.find((v) => v.id === slot.variantId) ?? null : null
+    /* La tiene, pero no EN ESTA variante: sólo si la variante es una de las que esa carta
+       ofrece. El casillero es el de la publicación, armado con `slotKey` como lo arma la app. */
+    const variantOnly = owned.has(slot.n) && !!slot.variantId
+      && variantsFor(slot.exp, slot.n).some((v) => v.id === slot.variantId)
+      && !((quantities[slotKey(slot.exp.id, slot.n, slot.variantId)] ?? 0) > 0)
+    if (owned.has(slot.n) && !variantOnly) continue
     wanted.push({
       id: card.id, cardKey: card.cardKey, at: card.at, price: card.price,
       name: cardName(slot.exp, slot.n, variant), expansion: slot.exp.nombre, collection: homes.get(slot.exp).collection,
       /* El color de la banda de su expansión: tiñe su cuadrito en la campana de la barra de arriba. */
       color: slot.exp.color ?? null,
+      /* Sólo cuando lo es: la carta la tiene y lo que le falta es esta variante. */
+      ...(variantOnly && { variantOnly: true }),
     })
   }
   return wanted

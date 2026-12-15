@@ -95,6 +95,15 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
 - **Cuántas se pueden publicar lo decide la API**: 30 nuevas por hora por cuenta, sin tope de
   cuántas se tienen a la vez. Pasado eso el formulario muestra el aviso del servidor y deja
   todo lo escrito para probar más tarde.
+- **«Escribirle por WhatsApp» lleva el enlace de esa publicación.** El mensaje ya escrito dice
+  el título y, solo en el último renglón, su dirección (`contactUrl`, en `src/listing.js`):
+  quien vende la toca y cae en su publicación, para marcarla vendida. Es la única dirección
+  del texto, para que la vista previa de WhatsApp sea la de la publicación.
+- **El aviso de «se vende una carta que te falta» mira también la variante.** Avisa si el hueco
+  está vacío y la persona ya tiene alguna carta de esa expansión, y además —donde hay
+  variantes, como Leyenda y Daima— si lo que se vende es la carta en una variante que no tiene,
+  aunque la tenga en otra (`wantedOnSale`, en `src/collections.js`; ésas llevan
+  `variantOnly`, y abierta la publicación dice «Ya tenés esta carta, pero no en esta variante»).
 - **Cada publicación tiene su dirección, `/p?n=<número>`**: es la que queda en la barra del
   navegador mientras se la mira y la que da el botón **Compartir**. La atiende una función de
   Cloudflare Pages (`functions/p/`, lo único del sitio que no es un archivo estático):

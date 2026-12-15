@@ -10,7 +10,12 @@
  *   · TE FALTA: el hueco no tiene nada — ni la base ni ninguna variante. Es la misma cuenta que
  *     hace la banda de la expansión; con otra, el aviso podría decir «te falta» con la banda
  *     diciendo que la tenés.
- *   · LA ESTÁS JUNTANDO: ya tenés alguna carta de ESA expansión. */
+ *   · LA ESTÁS JUNTANDO: ya tenés alguna carta de ESA expansión.
+ *
+ * Y DESDE EL 2026-12-15, TAMBIÉN POR VARIANTE. Angel: «cuando alguien sube una variante al
+ * market de leyenda me gustaría que me avise si me falta esa variante». Si lo que se vende es
+ * una carta EN UNA VARIANTE y esa variante no la tenés, avisa aunque tengas la carta en otra
+ * (`variantOnly`). Hasta ese día tenerla en cualquier fondo era «tenerla». */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -44,16 +49,52 @@ test('una expansión que no empezaste no avisa, aunque tengas cartas de otra de 
   assert.deepEqual(ids([sale(1, 'b:6'), sale(2, 'b:7')], { 'b:10': 1 }), [1, 2])
 })
 
-test('«tener» es lo que cuenta la banda: una variante es tenerla, y una fila con un fondo que el catálogo no declara, también', () => {
+test('una publicación SIN variante mira el hueco: «tener» es lo que cuenta la banda, también un fondo que el catálogo no declara', () => {
   const quantities = { 'v-azu:1': 1, 'v-zz:2': 1 }
-  const cards = [sale(1, 'v:1'), sale(2, 'v-com:1'), sale(3, 'v:2'), sale(4, 'v-azu:3'), sale(5, 'v:4')]
+  const cards = [sale(1, 'v:1'), sale(3, 'v:2'), sale(4, 'v-azu:3'), sale(5, 'v:4')]
   const wanted = wantedOnSale(cards, catalogs, quantities)
-  /* La 1 la tiene en azul y la 2 en un fondo sin declarar: ninguna de las dos le falta, se venda
-     en el fondo que se venda. Y con sólo variantes, la expansión ya está empezada. */
+  /* La 1 la tiene en azul y la 2 en un fondo sin declarar: una publicación que no dice en qué
+     variante es no le falta. Y con sólo variantes, la expansión ya está empezada. */
   assert.deepEqual(wanted.map((w) => w.id), [4, 5])
   assert.equal(wanted[0].name, 'Carta F3 Azul', 'una variante se nombra con su fondo')
   assert.equal(wanted[1].name, 'Carta F4')
   assert.equal(wanted[0].collection, 'dos')
+  assert.ok(wanted.every((w) => !('variantOnly' in w)), 'las dos le faltan ENTERAS: no es un aviso de variante')
+})
+
+/* EL AVISO POR VARIANTE (2026-12-15). Quien junta una colección con variantes no «tiene» la carta
+   por tenerla en un fondo: le falta cada fondo que no tiene. */
+test('una carta en venta EN UNA VARIANTE que no tenés avisa, aunque la tengas en otra', () => {
+  const quantities = { 'v-azu:1': 1, 'v-zz:2': 1, 'v:3': 1 }
+  const cards = [sale(1, 'v-com:1'), sale(2, 'v-azu:1'), sale(3, 'v-azu:2'), sale(4, 'v-com:3'), sale(5, 'v-azu:4')]
+  const wanted = wantedOnSale(cards, catalogs, quantities)
+  /* La 1 la tiene en azul: en común le falta (1) y en azul no (2). La 2 la tiene en un fondo que
+     el catálogo no declara: en azul le falta (3). La 3 la tiene sin decir en cuál: en común, que
+     la app sepa, le falta (4). Y la 4 no la tiene en ninguna: le falta entera (5). */
+  assert.deepEqual(wanted.map((w) => [w.id, w.name, w.variantOnly ?? false]), [
+    [1, 'Carta F1 Común', true],
+    [3, 'Carta F2 Azul', true],
+    [4, 'Carta F3 Común', true],
+    [5, 'Carta F4 Azul', false],
+  ])
+  /* Tenerla en ESA variante es tenerla, sume las repetidas que sume; en cero, no. */
+  assert.deepEqual(ids([sale(1, 'v-com:1')], { 'v-azu:1': 1, 'v-com:1': 2 }), [])
+  assert.deepEqual(ids([sale(1, 'v-com:1')], { 'v-azu:1': 1, 'v-com:1': 0 }), [1])
+})
+
+test('el aviso por variante sigue pidiendo que estés juntando esa expansión, y que la variante exista para esa carta', () => {
+  /* Sin ninguna carta de esa expansión no avisa de nada, en la variante que sea. */
+  assert.deepEqual(ids([sale(1, 'v-com:1'), sale(2, 'v-azu:2')], { 'a:1': 1 }), [])
+  /* Una variante que el catálogo no conoce no es «una variante que te falta»: se mira el hueco,
+     como en una publicación sin variante. */
+  assert.deepEqual(ids([sale(1, 'v-zz:1'), sale(2, 'v-zz:2')], { 'v-azu:1': 1 }), [2])
+  assert.equal(wantedOnSale([sale(2, 'v-zz:2')], catalogs, { 'v-azu:1': 1 })[0].variantOnly, undefined)
+  /* Y una que la expansión declara pero NO para esa carta, tampoco: la 3 de «w» no sale en azul. */
+  const W = { id: 'w', nombre: 'A medias', desde: 1, hasta: 3, grupos: [{ cartas: [1, 2], variantes: [{ id: 'com', nombre: 'Común', corto: 'COM' }, { id: 'azu', nombre: 'Azul', corto: 'AZU' }] }] }
+  const cats = { tres: collection([W]) }
+  assert.deepEqual(ids([sale(1, 'w-azu:3'), sale(2, 'w-azu:2')], { 'w:3': 1, 'w-com:2': 1 }, cats), [2])
+  /* En una colección sin variantes no cambia nada: la que tenés no te falta. */
+  assert.deepEqual(ids([sale(1, 'a:1'), sale(2, 'a:2')], { 'a:1': 4 }), [2])
 })
 
 test('una cantidad en cero no es tenerla', () => {
@@ -95,8 +136,14 @@ test('contra los catálogos de verdad: cada carta con su nombre, su expansión y
     [1, 'Carta 1355', 'Guerreros Legendarios 2', 'cromeros'],
     [3, 'Carta 109E', 'Cartas Especiales', 'cromeros'],
     [4, 'Manual 3', 'Manuales', 'cromeros'],
+    /* La 1088 la tiene en Azul hielo: en Verde Matrix le falta, y se le avisa por la variante. */
+    [5, `Carta 1088 ${matrix}`, 'Guerreros Legendarios 1', 'leyenda'],
     [6, `Carta 1090 ${matrix}`, 'Guerreros Legendarios 1', 'leyenda'],
   ])
+  assert.deepEqual(wanted.map((w) => [w.id, w.variantOnly ?? false]), [[1, false], [3, false], [4, false], [5, true], [6, false]])
+  /* Daima tiene variantes como Leyenda: la 5 en Normal no es tenerla en Crystal Shard. */
+  const daima = wantedOnSale([sale(8, 'dai-base-cry:5'), sale(9, 'dai-base-nor:5')], real, { 'dai-base-nor:5': 1 })
+  assert.deepEqual(daima.map((w) => [w.id, w.variantOnly]), [[8, true]])
 })
 
 test('el nombre del aviso es el mismo con el que empieza el título de la publicación, para toda carta y variante', () => {
@@ -188,4 +235,17 @@ test('en el Mercado: «Te falta» va en la caja de los carteles, y la pestaña e
   assert.match(market, /useState\(tabRequest\.tab === 'wanted' \? 'wanted' : 'feed'\)/)
   const css = source('market.css')
   assert.match(css, /\.market-wanted \{ border-color: var\(--accent\); background: var\(--accent\); color: var\(--on-accent\); \}/, 'sin su regla, «Te falta» sale gris')
+})
+
+/* Cuando lo que falta es la VARIANTE (la carta la tiene en otra), la publicación abierta lo
+   dice: «es de una expansión que estás juntando» no le explica a nadie por qué le avisan de una
+   carta que tiene. Cuáles son sale del mismo cruce, no de una segunda cuenta. */
+test('la publicación abierta dice si lo que te falta es la variante', () => {
+  const app = source('App.jsx')
+  assert.match(app, /const wantedVariantIds = useMemo\(\(\) => new Set\(wanted\.filter\(\(w\) => w\.variantOnly\)\.map\(\(w\) => w\.id\)\), \[wanted\]\)/)
+  assert.match(app, /wanted=\{wantedIds\} tabRequest=\{marketTab\} wantedVariants=\{wantedVariantIds\}/)
+  const market = source('Market.jsx')
+  assert.match(market, /wantedVariants = NOT_WANTED/)
+  assert.match(market, /wanted=\{isWanted\(opened\)\} wantedVariant=\{wantedVariants\.has\(opened\.id\)\}/)
+  assert.match(market, /\{wantedVariant \? 'Ya tenés esta carta, pero no en esta variante\.' : 'Es de una expansión que estás juntando\.'\}/)
 })

@@ -1112,6 +1112,9 @@ export default function App() {
     [account?.market, account?.marketCards, collectionLoaded, catalogs, collectionData.cantidades]
   )
   const wantedIds = useMemo(() => new Set(wanted.map((w) => w.id)), [wanted])
+  /* De ésas, las que le faltan sólo EN ESA VARIANTE (la carta la tiene en otra): la publicación
+     abierta lo dice. Sale del mismo cruce. */
+  const wantedVariantIds = useMemo(() => new Set(wanted.filter((w) => w.variantOnly).map((w) => w.id)), [wanted])
   /* EL CARTEL sale una vez por tanda: sólo si hay alguna publicada DESPUÉS de lo último que
      esta cuenta ya vio en él (`marketSeen`, que vive en la cuenta y vale en todos sus
      aparatos). Va después del aviso de Angel —nunca dos carteles a la vez— y, como él, sólo
@@ -3333,7 +3336,7 @@ export default function App() {
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
                     topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal}
-                    wanted={wantedIds} tabRequest={marketTab} />
+                    wanted={wantedIds} tabRequest={marketTab} wantedVariants={wantedVariantIds} />
           </Suspense>
         </ErrorBoundary>
       )}
