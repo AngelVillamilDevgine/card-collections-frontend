@@ -539,17 +539,22 @@ test('el Mercado pide de a páginas, trae más al llegar abajo, y «Me faltan» 
   assert.match(api, /export const fetchListings = \(filters\) => request\(`\/market\/listings\$\{listingsQuery\(filters\)\}`\)/)
   assert.match(api, /export const fetchPublicListings = \(\{ mine, \.\.\.filters \} = \{\}\) => request\(`\/market\/public\/listings\$\{listingsQuery\(filters\)\}`\)/)
   /* La primera página; al releer la misma lista, todo lo que ya estaba en pantalla. */
-  assert.match(market, /const size = shownTab === 'wanted' \? WANTED_PAGE : same \? reloadSize\(listRef\.current\?\.length \?\? 0\) : FEED_PAGE\n/)
+  assert.match(market, /const size = wantedOn \? WANTED_PAGE : same \? reloadSize\(listRef\.current\?\.length \?\? 0\) : FEED_PAGE\n/)
   assert.match(market, /fetchPage\(0, size\)/)
   /* «Me faltan»: los números de las que le faltan, de a tandas, y no «la lista cargada». */
   assert.match(market, /const ids = wantedIds\.slice\(offset, offset \+ limit\)\n/)
-  assert.match(market, /fetchListings\(\{ \.\.\.filters, seller: null, ids \}\)/)
+  /* CON LOS FILTROS DE SIEMPRE ENCIMA, y el del vendedor es uno más (2026-12-15): con el check
+     puesto adentro de un catálogo se ven las de ESE vendedor. Mientras «Me faltan» fue una pestaña
+     el vendedor se pisaba con null: un catálogo no tiene pestañas. */
+  assert.match(market, /const filters = \{[^\n]*, seller: listSeller \}\n/)
+  assert.match(market, /fetchListings\(\{ \.\.\.filters, ids \}\)/)
+  assert.doesNotMatch(market, /seller: null/)
   /* Lo que llega después se pega sin repetir, y una respuesta de otra lista se descarta. */
   assert.match(market, /\.then\(\(page\) => \{\n\s+if \(run !== listRun\.current\) return\n\s+cursor\.current \+=/, 'lo que llega de otra lista no se pega')
   assert.match(market, /\.catch\(\(e\) => \{\n\s+if \(run !== listRun\.current\) return\n/, 'ni su error marca como fallida la lista de ahora')
   assert.match(market, /setList\(\(current\) => mergePage\(current \?\? \[\], page\.listings\)\)/)
   /* Y si el servidor dice que hay más pero no manda nada, no se queda pidiendo para siempre. */
-  assert.match(market, /setMore\(page\.more === true && \(shownTab === 'wanted' \|\| page\.listings\.length > 0\)\)/)
+  assert.match(market, /setMore\(page\.more === true && \(wantedOn \|\| page\.listings\.length > 0\)\)/)
   /* AL LLEGAR ABAJO: mira el final de la lista adentro de lo que scrollea (no de la ventana),
      con margen para pedirla antes de que se vea el final. */
   assert.match(market, /new IntersectionObserver\(/)
@@ -742,7 +747,7 @@ test('el filtro por expansión viaja al servidor, y está cableado en el Mercado
   assert.match(market, /const activeExpansion = chosenExpansion\(expansions, expansion\)/)
   /* ES OTRA LISTA: cambiar de expansión vuelve a pedir desde la primera página, y lo que llega
      de la anterior se descarta. */
-  assert.match(market, /const listKey = `\$\{shownTab\}\|\$\{collection\}\|\$\{kind\}\|\$\{activeExpansion \?\? ''\}\|\$\{listSeller \?\? ''\}`/)
+  assert.match(market, /const listKey = `\$\{shownTab\}\|\$\{wantedOn \? 'wanted' : ''\}\|\$\{collection\}\|\$\{kind\}\|\$\{activeExpansion \?\? ''\}\|\$\{listSeller \?\? ''\}`/)
   assert.match(market, /const filters = \{[^}]*\bexpansion: activeExpansion\b[^}]*\}/, 'la expansión elegida no viaja con los demás filtros')
   /* CAMBIAR DE COLECCIÓN LA SUELTA: si no, al volver a esa colección el filtro reaparecería
      puesto sin que nadie lo eligiera. */

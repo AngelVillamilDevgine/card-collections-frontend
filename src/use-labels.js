@@ -137,7 +137,6 @@ export const USE_LABELS = {
   'account.password.done': 'Cambiar la clave: Listo',
 
   'market.tab.feed': 'Pestaña: Todas',
-  'market.tab.wanted': 'Pestaña: Me faltan',
   'market.tab.mine': 'Pestaña: Las mías',
   'market.tab.review': 'Pestaña: Por aprobar',
   'market.create': 'Crear publicación',

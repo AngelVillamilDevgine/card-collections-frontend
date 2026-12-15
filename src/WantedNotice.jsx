@@ -9,7 +9,7 @@ import { wantedPhrase } from './market-badge'
  * Es el cartel que sale al abrir la app, UNA VEZ POR CADA TANDA de publicaciones nuevas: las
  * cartas en venta que a esta persona le faltan, de expansiones que está juntando (la regla está
  * en `wantedOnSale`, en `collections.js`). Lo que ya vio no vuelve a salir, en ningún aparato:
- * mientras sigan en venta quedan en el número del botón «Mercado» y en su pestaña «Me faltan».
+ * mientras sigan en venta quedan en el número del botón «Mercado» y en su check «Me faltan».
  *
  * Es un diálogo más —Escape, Atrás, el foco adentro— y, como el aviso de Angel (`Notice.jsx`),
  * CERRARLO ES HABERLO VISTO, se cierre como se cierre. Los dos botones lo cierran: uno lleva

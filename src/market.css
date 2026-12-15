@@ -555,6 +555,24 @@
 .market-price-input input { padding-left: 28px; }
 .market-check { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 15px; cursor: pointer; }
 .market-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+/* «ME FALTAN» (2026-12-15) es un check, el último de los filtros del feed. Va EN SU RENGLÓN,
+   debajo de los desplegables y en todos los anchos: el de expansión aparece y desaparece, y un
+   check al lado se correría de costado cada vez. Es el «Negociable» del formulario
+   (`.market-check`) a la altura de un desplegable, y sin el recuadro azul que el teléfono le
+   pone a lo que se toca. ESTA REGLA VA DESPUÉS DE `.market-check`: misma especificidad, gana la
+   última del archivo. */
+.market-filter-check {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.market-filter-check input { flex: none; cursor: inherit; }
+.market-filter-check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .market-form-profile,
 .market-visibility {

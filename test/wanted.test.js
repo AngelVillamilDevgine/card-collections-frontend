@@ -185,8 +185,8 @@ test('en voz alta el botón dice las dos cosas, en singular y en plural', () => 
   assert.equal(marketLabel(true, 2, 4), 'Mercado, en beta. 2 publicaciones esperan tu revisión. Se venden 4 cartas que te faltan')
 })
 
-/* EL NÚMERO DEL BOTÓN, LA PESTAÑA «ME FALTAN», EL CARTELITO Y EL CARTEL SALEN DE UN SOLO CRUCE.
-   Con dos, el botón diría «3» y la pestaña listaría otra cosa: es el error de los contadores
+/* EL NÚMERO DEL BOTÓN, EL CHECK «ME FALTAN», EL CARTELITO Y EL CARTEL SALEN DE UN SOLO CRUCE.
+   Con dos, el botón diría «3» y el check listaría otra cosa: es el error de los contadores
    que no cierran entre sí, que en esta app ya pasó. Son archivos con JSX, que acá no se pueden
    importar: se lee el fuente. */
 test('el cruce se hace UNA vez, con la colección ya cargada, y de ahí lo leen las dos barras, el Mercado y el cartel', () => {
@@ -197,7 +197,7 @@ test('el cruce se hace UNA vez, con la colección ya cargada, y de ahí lo leen 
   assert.match(app, /marketWanted=\{wanted\.length\}/, 'la barra lateral')
   assert.match(app, /marketLabel\(!!account\.market, account\.marketPending, wanted\.length\)/, 'la barra de abajo, en voz alta')
   assert.match(app, /marketCount\(account\.marketPending, wanted\.length\) > 0 \? <b className="count">\{marketCount\(account\.marketPending, wanted\.length\)\}<\/b>/, 'la barra de abajo, el número')
-  assert.match(app, /wanted=\{wantedIds\} tabRequest=\{marketTab\}/, 'el Mercado')
+  assert.match(app, /wanted=\{wantedIds\} wantedRequest=\{wantedRequest\}/, 'el Mercado')
   assert.match(app, /<WantedDialog fresh=\{freshWanted\} total=\{wanted\.length\} onSee=\{seeWanted\} onClose=\{dismissWanted\} \/>/, 'el cartel')
   const sidebar = source('Sidebar.jsx')
   assert.match(sidebar, /aria-label=\{marketLabel\(marketEnabled, marketPending, marketWanted\)\}/)
@@ -217,24 +217,43 @@ test('el cartel sale una vez por tanda: sólo lo publicado después de lo últim
   assert.match(app, /visibleWantedAt\.current = wantedVisible \? Math\.max\(\.\.\.wanted\.map\(\(w\) => w\.at\)\) : 0\n/)
   assert.match(app, /markMarketSeen\(at\)\.catch\(\(\) => \{\}\)/)
   /* «Verlas» espera a que el cartel termine de cerrarse antes de abrir el Mercado. */
-  assert.match(app, /window\.addEventListener\('popstate', \(\) => openMarketOn\('wanted'\), \{ once: true \}\)\n\s*dismissWanted\(\)/)
+  assert.match(app, /window\.addEventListener\('popstate', \(\) => openMarketOn\(true\), \{ once: true \}\)\n\s*dismissWanted\(\)/)
 })
 
-test('en el Mercado: «Te falta» va en la caja de los carteles, y la pestaña existe sólo si hay alguna', () => {
+/* «ME FALTAN» ES UN CHECK JUNTO A LOS FILTROS (2026-12-15). Angel: «agregá un check en el mercado
+   de "Me faltan" con los filtros». Fue una pestaña, que existía sólo si había alguna y no se podía
+   usar adentro del catálogo de un vendedor. Lo que lista es lo de siempre —las que llevan el
+   cartelito «Te falta», ni una más—, así que la campana, el número del botón y la lista cierran. */
+test('en el Mercado: «Te falta» va en la caja de los carteles, y «Me faltan» es un check junto a los filtros', () => {
   const market = source('Market.jsx')
   assert.match(market, /\{\(showsStatus \|\| wanted \|\| state\) && \(\n\s*<span className="market-card-chips">/, 'una carta que sólo lleva «Te falta» se quedó sin caja')
   assert.equal(market.match(/market-status market-wanted/g).length, 2, 'el cartelito va en la tarjeta y en la publicación abierta, y en ningún otro lado')
   /* Ni una propia ni una vendida «te faltan», diga lo que diga el conjunto que llegó al arrancar. */
   assert.match(market, /const isWanted = \(listing\) => wanted\.has\(listing\.id\) && !listing\.mine && !isSold\(listing\)\n/)
-  assert.match(market, /const visible = shownTab === 'wanted' \? list\?\.filter\(isWanted\) \?\? null : list\n/)
-  assert.match(market, /\.\.\.\(wanted\.size \? \[\{ id: 'wanted', label: 'Me faltan', shortLabel: 'Faltan', note: `\$\{wanted\.size\} en venta` \}\] : \[\]\)/)
-  /* Si la última se va estando en esa pestaña, se cae sola a «Todas»: sin eso el selector
-     quedaba sin ninguna elegida y la lista, vacía sin explicación. */
-  assert.match(market, /const chosenTab = tab === 'wanted' && wanted\.size === 0 \? 'feed' : tab\n/)
-  assert.match(market, /value=\{chosenTab\}/)
-  assert.match(market, /useState\(tabRequest\.tab === 'wanted' \? 'wanted' : 'feed'\)/)
+  /* EL CHECK VALE SOBRE LO PUBLICADO —«Todas» y el catálogo de un vendedor— y sólo con sesión:
+     sin ella no hay colección con la que cruzar, y entre las propias nunca hay una que te falte. */
+  assert.match(market, /const wantedOn = onlyWanted && !guest && shownTab === 'feed'\n/)
+  assert.match(market, /const visible = wantedOn \? list\?\.filter\(isWanted\) \?\? null : list\n/)
+  /* Con el check puesto es OTRA lista: se vuelve a pedir, y no se mezcla con la de sin él. */
+  assert.match(market, /const listKey = `\$\{shownTab\}\|\$\{wantedOn \? 'wanted' : ''\}\|\$\{collection\}\|/)
+  /* Va CON los filtros, último, y se dibuja sólo donde vale. */
+  assert.match(market, /\{!guest && shownTab === 'feed' && \(\n\s*<label className="market-check market-filter-check">\n\s*<input type="checkbox" checked=\{onlyWanted\} onChange=\{\(e\) => setOnlyWanted\(e\.target\.checked\)\} \/>\n\s*<span>Me faltan<\/span>\n\s*<\/label>\n\s*\)\}\n\s*<\/div>/,
+    'el check no está al final del bloque de los filtros')
+  /* Y YA NO ES UNA PESTAÑA: con las dos cosas, lo mismo estaría dos veces en la pantalla. */
+  assert.doesNotMatch(market, /id: 'wanted'/, 'volvió la pestaña «Me faltan»')
+  assert.doesNotMatch(market, /chosenTab/)
+  assert.match(market, /<Segmented label="Qué publicaciones ver" use="market\.tab\." value=\{tab\} onChange=\{changeTab\} options=\{tabs\} \/>/)
+  assert.doesNotMatch(source('use-labels.js'), /market\.tab\.wanted/, 'quedó el renglón de un botón que ya no existe')
+  /* Sin nada que le falte en venta, lo dice con la regla: de las expansiones que está juntando. */
+  assert.match(market, /: wantedOn \? `De las expansiones que estás juntando, \$\{sellerMode \? 'este vendedor no tiene' : 'no hay en venta'\} ninguna carta que te falte\.`\n/)
+  /* Con el check puesto, un catálogo vacío no ofrece «Ir al Mercado»: está filtrado, no vacío. */
+  assert.match(market, /\{sellerMode && !filtered && !wantedOn && <button data-use="market\.empty\.feed"/)
   const css = source('market.css')
   assert.match(css, /\.market-wanted \{ border-color: var\(--accent\); background: var\(--accent\); color: var\(--on-accent\); \}/, 'sin su regla, «Te falta» sale gris')
+  /* En su propio renglón, debajo de los desplegables: el de expansión aparece y desaparece, y
+     el check no puede correrse de costado cuando eso pasa. */
+  assert.match(css, /\.market-filter-check \{[^}]*grid-column: 1 \/ -1;[^}]*\}/)
+  assert.match(css, /\.market-filter-check \{[^}]*-webkit-tap-highlight-color: transparent;[^}]*\}/, 'en el teléfono, el recuadro azul al tocar')
 })
 
 /* Cuando lo que falta es la VARIANTE (la carta la tiene en otra), la publicación abierta lo
@@ -243,7 +262,7 @@ test('en el Mercado: «Te falta» va en la caja de los carteles, y la pestaña e
 test('la publicación abierta dice si lo que te falta es la variante', () => {
   const app = source('App.jsx')
   assert.match(app, /const wantedVariantIds = useMemo\(\(\) => new Set\(wanted\.filter\(\(w\) => w\.variantOnly\)\.map\(\(w\) => w\.id\)\), \[wanted\]\)/)
-  assert.match(app, /wanted=\{wantedIds\} tabRequest=\{marketTab\} wantedVariants=\{wantedVariantIds\}/)
+  assert.match(app, /wanted=\{wantedIds\} wantedRequest=\{wantedRequest\} wantedVariants=\{wantedVariantIds\}/)
   const market = source('Market.jsx')
   assert.match(market, /wantedVariants = NOT_WANTED/)
   assert.match(market, /wanted=\{isWanted\(opened\)\} wantedVariant=\{wantedVariants\.has\(opened\.id\)\}/)

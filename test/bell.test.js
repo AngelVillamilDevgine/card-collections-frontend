@@ -166,19 +166,23 @@ test('abrir la campana es haberlas visto, igual que cerrar el cartel: lo anota u
   assert.match(app, /onOpen=\{seeBell\}/)
 })
 
-test('un renglón abre SU publicación y «Ver todas» la pestaña «Me faltan», también con el Mercado ya abierto', () => {
+test('un renglón abre SU publicación y «Ver todas» el Mercado con «Me faltan» puesto, también con el Mercado ya abierto', () => {
   const app = source('App.jsx')
   /* Una publicación: su dirección sale de `hrefFor`, el Mercado se entera por la señal, y no se
      empuja dos veces la que ya se está mirando. */
   assert.match(app, /const openListing = \(id\) => \{\n\s*const hash = `\$\{PANEL_HASH\.market\}\/p\/\$\{id\}`\n\s*if \(marketOpen && routeHash\(\) === hash\) return\n/)
   assert.match(app, /history\.pushState\(\{ dbzPanel: true, \.\.\.\(marketOpen \? \{ dbzMarketView: true \} : \{\}\) \}, '', hrefFor\(hash\)\)/,
     'desde afuera del Mercado la entrada no puede llevar `dbzMarketView`: «Volver al Mercado» haría back() y dejaría en las cartas')
-  /* «Ver todas», estando ya en el feed: cambia la pestaña SIN empujar otra entrada igual. */
-  assert.match(app, /if \(marketOpen && routeHash\(\) === PANEL_HASH\.market\) \{ setMarketTab\(\(r\) => \(\{ tab: 'wanted', n: r\.n \+ 1 \}\)\); return \}/)
-  assert.match(app, /tabRequest=\{marketTab\}/)
+  /* «Ver todas», estando ya en el feed: pone el check SIN empujar otra entrada igual. */
+  assert.match(app, /if \(marketOpen && routeHash\(\) === PANEL_HASH\.market\) \{ setWantedRequest\(\(r\) => \(\{ on: true, n: r\.n \+ 1 \}\)\); return \}/)
+  assert.match(app, /wantedRequest=\{wantedRequest\}/)
+  /* El botón «Mercado» de siempre no pide nada: no toca el check que esté puesto. */
+  assert.match(app, /const openMarket = \(\) => openMarketOn\(false\)\n/)
   const market = source('Market.jsx')
-  assert.match(market, /useState\(tabRequest\.tab === 'wanted' \? 'wanted' : 'feed'\)/, 'al montarse')
-  assert.match(market, /useEffect\(\(\) => \{ if \(tabRequest\.tab === 'wanted'\) setTab\('wanted'\) \}, \[tabRequest\]\)/, 'y ya montado')
+  assert.match(market, /const \[onlyWanted, setOnlyWanted\] = useState\(wantedRequest\.on\)\n/, 'al montarse')
+  /* Y ya montado: sobre «Todas», con el check puesto y SOLO —un filtro que quedó de antes
+     escondería alguna, y «Ver todas» mostraría menos que el número de la campana—. */
+  assert.match(market, /useEffect\(\(\) => \{\n\s*if \(!wantedRequest\.on\) return\n\s*setTab\('feed'\); setOnlyWanted\(true\); setCollection\('all'\); setKind\('all'\); setExpansion\('all'\)\n\s*\}, \[wantedRequest\]\)/, 'y ya montado')
 })
 
 test('la cuenta y la campana comparten UN mecanismo de desplegable', () => {

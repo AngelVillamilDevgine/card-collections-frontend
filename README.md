@@ -60,11 +60,19 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   botón del Mercado le muestra cuántas esperan.
 - **El filtro por expansión** (2026-12-15) aparece al elegir una colección: un tercer
   desplegable con las expansiones de ese álbum. Trae las cartas de esa expansión (un lote o
-  algo sellado no es de ninguna), vale con sesión y sin ella, en «Las mías», en «Me faltan» y
-  en el catálogo de un vendedor, y cambiar de colección lo suelta. Lo aplica la API
+  algo sellado no es de ninguna), vale con sesión y sin ella, en «Las mías», con «Me faltan»
+  puesto y en el catálogo de un vendedor, y cambiar de colección lo suelta. Lo aplica la API
   (`?expansion=<id>`): el feed llega de a páginas, así que acá no se puede filtrar «lo
   cargado». Qué se ofrece y cuál vale: `expansionChoices` y `chosenExpansion`, en
   `src/listing.js`.
+- **«Me faltan» es un check, junto a esos filtros** (2026-12-15; hasta ese día fue una pestaña).
+  Deja las publicaciones de cartas que te faltan, de las expansiones que estás juntando: las
+  mismas que llevan el cartelito «Te falta» y que cuenta la campana (`wantedOnSale`, en
+  `src/collections.js`). Se combina con los otros filtros y **vale también adentro del catálogo
+  de un vendedor** («de lo de éste, qué me falta»). Sólo con sesión y sobre lo publicado: en
+  «Las mías» no se ofrece. La campana («Ver todas») y el cartel («Verlas en el Mercado») abren
+  el Mercado con el check puesto y sin ningún otro filtro. Sin nada que te falte en venta, lo
+  dice.
 - **Una publicación se puede editar** (2026-12-15): «Editar», entre las acciones de su dueño,
   abre el mismo formulario de publicar con todo cargado (`#mercado/editar/<número>`). Se
   cambian el texto, el precio, la carta y las fotos —sacar las que están y agregar otras—; el
@@ -89,8 +97,9 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   `src/listing.js`) y un observador mira el final de la lista adentro de lo que scrollea; al
   acercarse pide la página siguiente. Debajo queda siempre un botón, «Ver más publicaciones»
   —o «Reintentar» si esa carga falló—, para el navegador que no tiene observador. Vale para
-  «Todas», «Las mías», el catálogo de un vendedor y el Mercado sin sesión. **«Me faltan» pide
-  las suyas por número** (`ids`), estén en la página que estén. Después de pausar o borrar
+  «Todas», «Las mías», el catálogo de un vendedor y el Mercado sin sesión. **Con «Me faltan»
+  puesto se piden las suyas por número** (`ids`), estén en la página que estén, con los demás
+  filtros encima (el del vendedor también). Después de pausar o borrar
   se relee de una vez todo lo que ya estaba en pantalla, para que la lista no se acorte.
 - **Cuántas se pueden publicar lo decide la API**: 30 nuevas por hora por cuenta, sin tope de
   cuántas se tienen a la vez. Pasado eso el formulario muestra el aviso del servidor y deja

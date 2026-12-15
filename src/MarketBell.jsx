@@ -16,7 +16,7 @@ import { tileOn } from './color'
  * allá, que acá quiere decir que algo anda mal.
  *
  * QUÉ LISTA: cada publicación de una carta que a esta persona le falta, de una expansión que
- * está juntando. Es el MISMO cruce del cartel, del número del botón «Mercado» y de la pestaña
+ * está juntando. Es el MISMO cruce del cartel, del número del botón «Mercado» y del check
  * «Me faltan» (`wantedOnSale`; lo arma la app y llega en `items`).
  *
  * COMO EN LA PLANTILLA, NO HAY NADA QUE MARCAR COMO LEÍDO: un renglón existe mientras esa carta
@@ -24,7 +24,7 @@ import { tileOn } from './color'
  * su álbum. El globo es cuántas son AHORA. (El cartel de «se vende una carta que te falta» sí
  * sale una vez por tanda; abrir la campana lo da por visto: `onOpen`.)
  *
- * Un renglón lleva a SU publicación y «Ver todas», al Mercado en «Me faltan». Sin nada que
+ * Un renglón lleva a SU publicación y «Ver todas», al Mercado con «Me faltan» puesto. Sin nada que
  * avisar la campana sigue ahí, sin globo, y dice qué va a aparecer.
  *
  * El cuadrito de cada renglón lleva el color de la banda de su expansión, hecho vidrio igual

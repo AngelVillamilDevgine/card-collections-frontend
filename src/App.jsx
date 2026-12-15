@@ -1102,7 +1102,7 @@ export default function App() {
      El servidor manda en /api/yo las cartas que están en venta (`account.marketCards`) y acá
      se cruzan con la colección: te falta y es de una expansión que ya empezaste (la regla, en
      `wantedOnSale`). De ese ÚNICO cruce salen las tres cosas que lo dicen, para que no puedan
-     contradecirse: el número del botón «Mercado», la pestaña «Me faltan» con su cartelito
+     contradecirse: el número del botón «Mercado», el check «Me faltan» con su cartelito
      «Te falta», y el cartel de abajo. Se recalcula con cada carta que se marca: al cargar la
      que te faltaba, deja de contarse sola.
      Lee `collectionData` y no `quantities`, que se declara más abajo. Y espera a la colección:
@@ -1199,18 +1199,18 @@ export default function App() {
     setPanelView(null)
   }
   /* El Mercado se abre y se cierra igual que el panel: cerrar es `closeDashboard`. */
-  /* `marketTab`: la pestaña que se le PIDE al Mercado. Sólo el cartel y la campana de «se
-     vende una carta que te falta» piden una («Me faltan»); cualquier otra entrada no pide
-     nada y lo deja en la de siempre, o en la que estaba. Es un pedido con número (`n`) y no
-     un valor suelto, porque la campana está también en la barra del Mercado: pedir dos veces
-     lo mismo tiene que volver a llevar. Fue un ref que el Mercado leía sólo al montarse. */
-  const [marketTab, setMarketTab] = useState({ tab: null, n: 0 })
-  const openMarketOn = (tab) => {
-    setMarketTab((r) => ({ tab, n: r.n + 1 }))
+  /* `wantedRequest`: el Mercado CON «ME FALTAN» PUESTO, que es lo que piden el cartel y la
+     campana de «se vende una carta que te falta»; cualquier otra entrada no pide nada y lo deja
+     como estaba. Es un pedido con número (`n`) y no un valor suelto, porque la campana está
+     también en la barra del Mercado: pedir dos veces lo mismo tiene que volver a llevar. Fue una
+     pestaña hasta el 2026-12-15; hoy «Me faltan» es un check junto a los filtros. */
+  const [wantedRequest, setWantedRequest] = useState({ on: false, n: 0 })
+  const openMarketOn = (wanted) => {
+    setWantedRequest((r) => ({ on: wanted, n: r.n + 1 }))
     history.pushState({ dbzPanel: true }, '', hrefFor(PANEL_HASH.market))
     setPanelView('market')
   }
-  const openMarket = () => openMarketOn(null)
+  const openMarket = () => openMarketOn(false)
   /* DESDE LA CAMPANA, UNA PUBLICACIÓN. La dirección sale de `hrefFor`, como todas, y el Mercado
      —que guarda su vista en un estado propio y sólo la relee con `popstate`— se entera por la
      señal. Si ya se la está mirando no se empuja de nuevo: sería un Atrás que no cambia nada.
@@ -1224,12 +1224,12 @@ export default function App() {
     setPanelView('market')
     setMarketSignal((n) => n + 1)
   }
-  /* Y «VER TODAS»: el Mercado en «Me faltan». Estando ya en el feed sólo cambia la pestaña —otra
-     entrada igual sería, otra vez, un Atrás que no cambia nada—; desde una vista de adentro
+  /* Y «VER TODAS»: el Mercado con «Me faltan» puesto. Estando ya en el feed sólo pone el check
+     —otra entrada igual sería, otra vez, un Atrás que no cambia nada—; desde una vista de adentro
      empuja la del feed, igual que «Mercado» en el menú. */
   const seeAllWanted = () => {
-    if (marketOpen && routeHash() === PANEL_HASH.market) { setMarketTab((r) => ({ tab: 'wanted', n: r.n + 1 })); return }
-    openMarketOn('wanted')
+    if (marketOpen && routeHash() === PANEL_HASH.market) { setWantedRequest((r) => ({ on: true, n: r.n + 1 })); return }
+    openMarketOn(true)
     setMarketSignal((n) => n + 1)
   }
   /* «VERLAS EN EL MERCADO», desde el cartel. Cerrarlo saca su entrada del historial con un
@@ -1238,7 +1238,7 @@ export default function App() {
      cierre con un oyente de un solo uso, y recién ahí se abre. */
   const seeWanted = () => {
     if (!visibleWantedAt.current) return
-    window.addEventListener('popstate', () => openMarketOn('wanted'), { once: true })
+    window.addEventListener('popstate', () => openMarketOn(true), { once: true })
     dismissWanted()
   }
   /* «INICIO», desde la barra lateral: a las cartas, estés donde estés (2026-12-09). EMPUJA una
@@ -2512,7 +2512,7 @@ export default function App() {
   const accountName = displayName(account)
   const accountInitials = initialsOf(account)
   /* LA CAMPANA (2026-12-14): cada publicación de una carta que le falta, siempre a mano. Lee
-     el MISMO cruce que el cartel, el número del botón «Mercado» y la pestaña «Me faltan». */
+     el MISMO cruce que el cartel, el número del botón «Mercado» y el check «Me faltan». */
   const marketBell = (
     <MarketBell items={wanted} surface={surface} tintBoost={tintBoost}
                 onOpen={seeBell} onOpenListing={openListing} onSeeAll={seeAllWanted} />
@@ -3336,7 +3336,7 @@ export default function App() {
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
                     topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal}
-                    wanted={wantedIds} tabRequest={marketTab} wantedVariants={wantedVariantIds} />
+                    wanted={wantedIds} wantedRequest={wantedRequest} wantedVariants={wantedVariantIds} />
           </Suspense>
         </ErrorBoundary>
       )}

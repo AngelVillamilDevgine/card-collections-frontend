@@ -47,7 +47,7 @@ import './market.css'
 
 /* Sin sesión, o si la app todavía no cruzó nada, a nadie le falta ninguna. */
 const NOT_WANTED = new Set()
-const NO_TAB = { tab: null, n: 0 }
+const NO_REQUEST = { on: false, n: 0 }
 const MARKET_HASH = '#mercado'
 /* EL HASH SE LEE CON `routeHash()` Y SE ESCRIBE CON `hrefFor()`, los dos de `routes.js`:
    mirando una publicación la barra dice `/p?n=12` —una dirección que el servidor puede leer,
@@ -478,17 +478,12 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
   onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
-  wanted = NOT_WANTED, tabRequest = NO_TAB, wantedVariants = NOT_WANTED,
+  wanted = NOT_WANTED, wantedRequest = NO_REQUEST, wantedVariants = NOT_WANTED,
 }) {
   const page = useRef(null)
   const title = useRef(null)
   const [route, go, back, replace] = useMarketRoute(routeSignal)
-  /* `tabRequest`: la pestaña que pide la app. Quien llega desde el cartel o la campana de «se
-     vende una carta que te falta» cae en «Me faltan»: al montarse y, con el Mercado ya abierto
-     —la campana está también en su barra—, cada vez que el pedido cambia. Un pedido sin
-     pestaña (el botón «Mercado» de siempre) no toca la que está puesta. */
-  const [tab, setTab] = useState(tabRequest.tab === 'wanted' ? 'wanted' : 'feed')
-  useEffect(() => { if (tabRequest.tab === 'wanted') setTab('wanted') }, [tabRequest])
+  const [tab, setTab] = useState('feed')
   const [collection, setCollection] = useState('all')
   const [kind, setKind] = useState('all')
   /* POR EXPANSIÓN (2026-12-15): un tercer filtro, que existe sólo con una colección elegida.
@@ -496,6 +491,20 @@ export default function Market({
   const [expansion, setExpansion] = useState('all')
   const expansions = expansionChoices(catalogs, collection)
   const activeExpansion = chosenExpansion(expansions, expansion)
+  /* «ME FALTAN» ES UN FILTRO MÁS, UN CHECK (2026-12-15). Angel: «agregá un check en el mercado de
+     "Me faltan" con los filtros». Fue una pestaña, que existía sólo si había alguna; como check
+     está siempre a mano, se combina con los otros filtros y vale también adentro del catálogo
+     de un vendedor —«de lo de éste, qué me falta»—, donde no hay pestañas.
+     `wantedRequest`: quien llega desde el cartel o la campana de «se vende una carta que te
+     falta» lo quiere PUESTO, y solo —un filtro que quedó de antes le escondería alguna, y vería
+     menos que el número de la campana—: al montarse y, con el Mercado ya abierto (la campana
+     está también en su barra), cada vez que el pedido cambia. Un pedido sin eso (el botón
+     «Mercado» de siempre) no toca nada. */
+  const [onlyWanted, setOnlyWanted] = useState(wantedRequest.on)
+  useEffect(() => {
+    if (!wantedRequest.on) return
+    setTab('feed'); setOnlyWanted(true); setCollection('all'); setKind('all'); setExpansion('all')
+  }, [wantedRequest])
   const [list, setList] = useState(null) // la lista de la pestaña activa; null mientras llega
   const [error, setError] = useState(null)
   const [reload, setReload] = useState(0)
@@ -530,14 +539,16 @@ export default function Market({
   const lastSeller = useRef(null)
   if (view === 'feed') lastSeller.current = routeSeller
   const listSeller = lastSeller.current
+  /* Mirando un catálogo no hay pestañas: lo que se lista es lo publicado, como en «Todas». */
+  const shownTab = listSeller !== null ? 'feed' : tab
   /* «ME FALTAN» (2026-12-14): las publicaciones de cartas que a quien mira le faltan, de las
      expansiones que está juntando. `wanted` son sus números, y los arma la app (`wantedOnSale`)
-     con lo que el servidor le mandó al arrancar: es el MISMO conjunto del que sale el número del
-     botón «Mercado», así que los dos dicen lo mismo. La pestaña existe sólo si hay alguna —como
-     el filtro «Repetidas» del inicio—, y si la última se va estando ahí, se cae sola a «Todas». */
-  const chosenTab = tab === 'wanted' && wanted.size === 0 ? 'feed' : tab
-  /* Mirando un catálogo no hay pestañas: lo que se lista es lo publicado, como en «Todas». */
-  const shownTab = listSeller !== null ? 'feed' : chosenTab
+     con lo que el servidor le mandó al arrancar: es el MISMO conjunto del que salen el número del
+     botón «Mercado», la campana y el cartelito «Te falta», así que con el check puesto se ven
+     justo las que llevan ese cartelito, y todos dicen lo mismo.
+     EL CHECK VALE SOBRE LO PUBLICADO —«Todas» y el catálogo de un vendedor— y con sesión: sin
+     ella no hay colección con la que cruzar, y entre las propias nunca hay una que te falte. */
+  const wantedOn = onlyWanted && !guest && shownTab === 'feed'
 
   /* Escape: con un diálogo de la app encima no es para acá (los dos escuchan en `window` y
      un Escape cerraría ambos). En el formulario no hace nada: tirar por una tecla lo que
@@ -602,11 +613,12 @@ export default function Market({
 
      `fetchPage` es UNA página de la lista que se está mirando, sea cual sea:
        · lo que espera revisión llega entero, como siempre (es del admin y sale de la cola);
-       · «ME FALTAN» pide las suyas POR NÚMERO (`ids`): con el feed de a páginas ya no puede
-         filtrar «la lista cargada», porque la carta que te falta puede estar en la quinta;
+       · con «ME FALTAN» puesto se piden las suyas POR NÚMERO (`ids`): con el feed de a páginas
+         no se puede filtrar «la lista cargada», porque la carta que te falta puede estar en la
+         quinta. Los otros filtros van encima, el del vendedor incluido;
        · las demás —todas, las mías, el catálogo de un vendedor, con sesión o sin ella— van
          con `limit` y `offset`. */
-  const listKey = `${shownTab}|${collection}|${kind}|${activeExpansion ?? ''}|${listSeller ?? ''}`
+  const listKey = `${shownTab}|${wantedOn ? 'wanted' : ''}|${collection}|${kind}|${activeExpansion ?? ''}|${listSeller ?? ''}`
   const loadedKey = useRef(null)
   const [more, setMore] = useState(false) // ¿queda otra página?
   const [moreState, setMoreState] = useState('idle') // la carga de la que sigue: idle, loading o error
@@ -623,10 +635,10 @@ export default function Market({
   const fetchPage = (offset, limit) => {
     if (shownTab === 'review') return fetchPendingListings().then(({ listings }) => ({ listings, more: false }))
     const filters = { collection: collection === 'all' ? null : collection, kind: kind === 'all' ? null : kind, expansion: activeExpansion, seller: listSeller }
-    if (shownTab === 'wanted') {
+    if (wantedOn) {
       const ids = wantedIds.slice(offset, offset + limit)
       if (!ids.length) return Promise.resolve({ listings: [], more: false })
-      return fetchListings({ ...filters, seller: null, ids })
+      return fetchListings({ ...filters, ids })
         .then(({ listings }) => ({ listings, more: offset + limit < wantedIds.length }))
     }
     return (guest ? fetchPublicListings : fetchListings)({ ...filters, mine: shownTab === 'mine', offset, limit })
@@ -638,12 +650,12 @@ export default function Market({
     if (!same) { setList(null); setMore(false) }
     setError(null)
     setMoreState('idle')
-    const size = shownTab === 'wanted' ? WANTED_PAGE : same ? reloadSize(listRef.current?.length ?? 0) : FEED_PAGE
+    const size = wantedOn ? WANTED_PAGE : same ? reloadSize(listRef.current?.length ?? 0) : FEED_PAGE
     fetchPage(0, size)
       .then((page) => {
         if (!alive) return
         loadedKey.current = listKey
-        cursor.current = shownTab === 'wanted' ? size : page.listings.length
+        cursor.current = wantedOn ? size : page.listings.length
         setList(page.listings)
         setMore(page.more === true)
         if (shownTab === 'review') setPendingCount(page.listings.length)
@@ -662,14 +674,14 @@ export default function Market({
   const loadMore = () => {
     if (!more || moreState === 'loading' || list === null) return
     const run = listRun.current
-    const size = shownTab === 'wanted' ? WANTED_PAGE : FEED_PAGE
+    const size = wantedOn ? WANTED_PAGE : FEED_PAGE
     setMoreState('loading')
     fetchPage(cursor.current, size)
       .then((page) => {
         if (run !== listRun.current) return
-        cursor.current += shownTab === 'wanted' ? size : page.listings.length
+        cursor.current += wantedOn ? size : page.listings.length
         setList((current) => mergePage(current ?? [], page.listings))
-        setMore(page.more === true && (shownTab === 'wanted' || page.listings.length > 0))
+        setMore(page.more === true && (wantedOn || page.listings.length > 0))
         setMoreState('idle')
       })
       .catch((e) => {
@@ -783,26 +795,23 @@ export default function Market({
   const changeTab = (next) => { setFlash(''); setTab(next) }
   const tabs = [
     { id: 'feed', label: 'Todas' },
-    /* Cuántas hay va en el segundo renglón, como el «faltan N» de cada álbum. */
-    ...(wanted.size ? [{ id: 'wanted', label: 'Me faltan', shortLabel: 'Faltan', note: `${wanted.size} en venta` }] : []),
     { id: 'mine', label: 'Las mías' },
     /* Al admin, cuántas esperan: es el segundo renglón de su segmento, como el «faltan N» de
        cada álbum en el inicio. Fue «Por aprobar (3)» en un solo rótulo, que en un tercio del
-       riel de un teléfono no entra. Con «Me faltan» son cuatro, y en el teléfono van los
-       rótulos cortos. */
-    ...(admin ? [{ id: 'review', label: 'Por aprobar', shortLabel: 'Aprobar', note: pendingCount ? (pendingCount === 1 ? '1 espera' : `${pendingCount} esperan`) : null }] : []),
+       riel de un teléfono no entra. */
+    ...(admin ? [{ id: 'review', label: 'Por aprobar', note: pendingCount ? (pendingCount === 1 ? '1 espera' : `${pendingCount} esperan`) : null }] : []),
   ]
   const filtered = collection !== 'all' || kind !== 'all' || activeExpansion !== null
   const emptyText = shownTab === 'review'
     ? 'No hay nada esperando revisión.'
     : filtered ? 'No hay publicaciones con esos filtros.'
-      : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.'
-        : shownTab === 'wanted' ? 'Ya no está en venta ninguna de las cartas que te faltan.'
+      : wantedOn ? `De las expansiones que estás juntando, ${sellerMode ? 'este vendedor no tiene' : 'no hay en venta'} ninguna carta que te falte.`
+        : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.'
           : shownTab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
-  /* Lo que se dibuja: en «Me faltan», de lo que se pidió por número quedan las que siguen en
-     el conjunto, en venta y no son propias (entre el cruce y este pedido alguna pudo venderse). */
+  /* Lo que se dibuja: con «Me faltan» puesto, de lo que se pidió por número quedan las que siguen
+     en el conjunto, en venta y no son propias (entre el cruce y este pedido alguna pudo venderse). */
   const isWanted = (listing) => wanted.has(listing.id) && !listing.mine && !isSold(listing)
-  const visible = shownTab === 'wanted' ? list?.filter(isWanted) ?? null : list
+  const visible = wantedOn ? list?.filter(isWanted) ?? null : list
 
   /* AL LLEGAR ABAJO SE TRAE MÁS, SOLO. Un observador mira el final de la lista (`sentinel`)
      ADENTRO de lo que scrollea —`page`, no la ventana: el Mercado es una página con su propio
@@ -950,7 +959,7 @@ export default function Market({
             ) : (
               /* LAS PESTAÑAS son el selector de vista de toda la app (`Segmented`): el mismo
                  riel de las colecciones del inicio y de los períodos del Panel. */
-              <Segmented label="Qué publicaciones ver" use="market.tab." value={chosenTab} onChange={changeTab} options={tabs} />
+              <Segmented label="Qué publicaciones ver" use="market.tab." value={tab} onChange={changeTab} options={tabs} />
             )}
 
             {ownShared && (
@@ -983,6 +992,14 @@ export default function Market({
                     </select>
                   </label>
                 )}
+                {/* «ME FALTAN»: el último, en su renglón. Sólo sobre lo publicado y con sesión
+                    (`wantedOn`): en «Las mías» no filtraría nada. */}
+                {!guest && shownTab === 'feed' && (
+                  <label className="market-check market-filter-check">
+                    <input type="checkbox" checked={onlyWanted} onChange={(e) => setOnlyWanted(e.target.checked)} />
+                    <span>Me faltan</span>
+                  </label>
+                )}
               </div>
             )}
 
@@ -999,7 +1016,7 @@ export default function Market({
               <div className="market-empty">
                 <MarketIcon size={34} />
                 <p>{emptyText}</p>
-                {sellerMode && !filtered && <button data-use="market.empty.feed" className="market-button" onClick={back}>Ir al Mercado</button>}
+                {sellerMode && !filtered && !wantedOn && <button data-use="market.empty.feed" className="market-button" onClick={back}>Ir al Mercado</button>}
               </div>
             ) : (
               <ul className="market-grid">
