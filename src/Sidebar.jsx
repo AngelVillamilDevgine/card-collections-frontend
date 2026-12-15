@@ -62,6 +62,13 @@ const ICONS = {
       <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" />
     </>
   ),
+  /* La campana de la barra de arriba (`MarketBell.jsx`). */
+  bell: (
+    <>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </>
+  ),
   /* Las dos pantallas de adentro del Panel: el dibujo de su puerta y el de su título. */
   users: (
     <>

@@ -38,6 +38,9 @@ export const USE_LABELS = {
   'bar.account': 'Abrir la cuenta (el círculo)',
   'bar.account.profile': 'Cuenta: Mi perfil',
   'bar.account.logout': 'Cuenta: Cerrar sesión',
+  'bar.bell': 'Abrir la campana',
+  'bar.bell.item': 'Campana: una publicación',
+  'bar.bell.all': 'Campana: Ver todas en el Mercado',
 
   'menu.home': 'Inicio',
   'menu.market': 'Mercado',

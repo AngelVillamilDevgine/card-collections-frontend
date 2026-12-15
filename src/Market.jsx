@@ -46,6 +46,7 @@ import './market.css'
 
 /* Sin sesión, o si la app todavía no cruzó nada, a nadie le falta ninguna. */
 const NOT_WANTED = new Set()
+const NO_TAB = { tab: null, n: 0 }
 const MARKET_HASH = '#mercado'
 /* EL HASH SE LEE CON `routeHash()` Y SE ESCRIBE CON `hrefFor()`, los dos de `routes.js`:
    mirando una publicación la barra dice `/p?n=12` —una dirección que el servidor puede leer,
@@ -462,14 +463,17 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
   onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
-  wanted = NOT_WANTED, startTab = null,
+  wanted = NOT_WANTED, tabRequest = NO_TAB,
 }) {
   const page = useRef(null)
   const title = useRef(null)
   const [route, go, back] = useMarketRoute(routeSignal)
-  /* `startTab`: quien llega desde el cartel de «se vende una carta que te falta» cae en la
-     pestaña «Me faltan». Se lee al montar y nada más. */
-  const [tab, setTab] = useState(startTab === 'wanted' ? 'wanted' : 'feed')
+  /* `tabRequest`: la pestaña que pide la app. Quien llega desde el cartel o la campana de «se
+     vende una carta que te falta» cae en «Me faltan»: al montarse y, con el Mercado ya abierto
+     —la campana está también en su barra—, cada vez que el pedido cambia. Un pedido sin
+     pestaña (el botón «Mercado» de siempre) no toca la que está puesta. */
+  const [tab, setTab] = useState(tabRequest.tab === 'wanted' ? 'wanted' : 'feed')
+  useEffect(() => { if (tabRequest.tab === 'wanted') setTab('wanted') }, [tabRequest])
   const [collection, setCollection] = useState('all')
   const [kind, setKind] = useState('all')
   const [list, setList] = useState(null) // la lista de la pestaña activa; null mientras llega

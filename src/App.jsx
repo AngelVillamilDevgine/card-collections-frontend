@@ -82,6 +82,7 @@ import PageHead from './PageHead'
 import Segmented from './Segmented'
 import { displayName, initialsOf } from './identity'
 import AccountActions from './AccountActions'
+import MarketBell from './MarketBell'
 
 /* Los tres listados que un coleccionista realmente necesita: qué buscar,
    qué puede cambiar y qué le conviene reemplazar. */
@@ -1121,13 +1122,20 @@ export default function App() {
      a la vista. Lo que se anota es el instante de la más nueva de TODAS las que le faltan. */
   const visibleWantedAt = useRef(0)
   visibleWantedAt.current = wantedVisible ? Math.max(...wanted.map((w) => w.at)) : 0
-  const dismissWanted = useCallback(() => {
-    const at = visibleWantedAt.current
+  /* «YA LO VI» SE ANOTA EN UN SOLO LUGAR, para el cartel y para la campana. */
+  const markWantedSeen = useCallback((at) => {
     if (!at) return
     setAccount((c) => (c ? { ...c, marketSeen: Math.max(c.marketSeen ?? 0, at) } : c))
     /* Si no llega a anotarse, vuelve a salir la próxima vez: es el lado inofensivo. */
     markMarketSeen(at).catch(() => {})
   }, [])
+  const dismissWanted = useCallback(() => markWantedSeen(visibleWantedAt.current), [markWantedSeen])
+  /* ABRIR LA CAMPANA TAMBIÉN ES HABERLAS VISTO: ahí está la lista entera. Sin esto, quien las
+     miró en la campana estando en el Mercado se encontraba el cartel al volver a sus cartas.
+     Sólo si hay alguna nueva: sin nada nuevo, abrir la campana no le pide nada al servidor. */
+  const freshWantedAt = useRef(0)
+  freshWantedAt.current = freshWanted.length ? Math.max(...wanted.map((w) => w.at)) : 0
+  const seeBell = useCallback(() => markWantedSeen(freshWantedAt.current), [markWantedSeen])
 
   const isDialogOpen = otherDialogOpen || noticeVisible || wantedVisible
   const closeDialogs = useCallback(() => {
@@ -1188,16 +1196,39 @@ export default function App() {
     setPanelView(null)
   }
   /* El Mercado se abre y se cierra igual que el panel: cerrar es `closeDashboard`. */
-  /* `marketStartTab`: en qué pestaña arranca. La lee el Mercado al montarse, y sólo el cartel
-     de «se vende una carta que te falta» pide una («Me faltan»); cualquier otra entrada la
-     deja en la de siempre. */
-  const marketStartTab = useRef(null)
+  /* `marketTab`: la pestaña que se le PIDE al Mercado. Sólo el cartel y la campana de «se
+     vende una carta que te falta» piden una («Me faltan»); cualquier otra entrada no pide
+     nada y lo deja en la de siempre, o en la que estaba. Es un pedido con número (`n`) y no
+     un valor suelto, porque la campana está también en la barra del Mercado: pedir dos veces
+     lo mismo tiene que volver a llevar. Fue un ref que el Mercado leía sólo al montarse. */
+  const [marketTab, setMarketTab] = useState({ tab: null, n: 0 })
   const openMarketOn = (tab) => {
-    marketStartTab.current = tab
+    setMarketTab((r) => ({ tab, n: r.n + 1 }))
     history.pushState({ dbzPanel: true }, '', hrefFor(PANEL_HASH.market))
     setPanelView('market')
   }
   const openMarket = () => openMarketOn(null)
+  /* DESDE LA CAMPANA, UNA PUBLICACIÓN. La dirección sale de `hrefFor`, como todas, y el Mercado
+     —que guarda su vista en un estado propio y sólo la relee con `popstate`— se entera por la
+     señal. Si ya se la está mirando no se empuja de nuevo: sería un Atrás que no cambia nada.
+     LA MARCA `dbzMarketView` va sólo si el Mercado ya estaba abierto: es la que le dice a
+     «Volver al Mercado» que hay un feed atrás al que volver con `back()`. Viniendo de las
+     cartas no lo hay, y ese `back()` dejaría en las cartas en vez de en el Mercado. */
+  const openListing = (id) => {
+    const hash = `${PANEL_HASH.market}/p/${id}`
+    if (marketOpen && routeHash() === hash) return
+    history.pushState({ dbzPanel: true, ...(marketOpen ? { dbzMarketView: true } : {}) }, '', hrefFor(hash))
+    setPanelView('market')
+    setMarketSignal((n) => n + 1)
+  }
+  /* Y «VER TODAS»: el Mercado en «Me faltan». Estando ya en el feed sólo cambia la pestaña —otra
+     entrada igual sería, otra vez, un Atrás que no cambia nada—; desde una vista de adentro
+     empuja la del feed, igual que «Mercado» en el menú. */
+  const seeAllWanted = () => {
+    if (marketOpen && routeHash() === PANEL_HASH.market) { setMarketTab((r) => ({ tab: 'wanted', n: r.n + 1 })); return }
+    openMarketOn('wanted')
+    setMarketSignal((n) => n + 1)
+  }
   /* «VERLAS EN EL MERCADO», desde el cartel. Cerrarlo saca su entrada del historial con un
      `back()` asíncrono, y el Mercado empuja la suya: a la vez, ese `back()` se la llevaría
      puesta. Es lo mismo que pasa con el cajón (`afterMenu`): se espera el `popstate` de ese
@@ -2477,10 +2508,17 @@ export default function App() {
      va el mail, como siempre. Los usan el círculo, su desplegable y el pie de la barra lateral. */
   const accountName = displayName(account)
   const accountInitials = initialsOf(account)
+  /* LA CAMPANA (2026-12-14): cada publicación de una carta que le falta, siempre a mano. Lee
+     el MISMO cruce que el cartel, el número del botón «Mercado» y la pestaña «Me faltan». */
+  const marketBell = (
+    <MarketBell items={wanted} surface={surface} tintBoost={tintBoost}
+                onOpen={seeBell} onOpenListing={openListing} onSeeAll={seeAllWanted} />
+  )
   const accountActions = (
     <AccountActions username={account.username} name={accountName} initials={accountInitials}
                     theme={theme} onToggleTheme={toggleTheme}
-                    onProfile={() => setProfileOpen(true)} onLogout={handleLogout} loggingOut={loggingOut} />
+                    onProfile={() => setProfileOpen(true)} onLogout={handleLogout} loggingOut={loggingOut}
+                    bell={account.market ? marketBell : null} />
   )
 
   /* EL BOTÓN DEL MENÚ, lo primero de la barra de arriba EN LAS TRES PANTALLAS (2026-12-09).
@@ -3286,7 +3324,7 @@ export default function App() {
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
                     topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal}
-                    wanted={wantedIds} startTab={marketStartTab.current} />
+                    wanted={wantedIds} tabRequest={marketTab} />
           </Suspense>
         </ErrorBoundary>
       )}

@@ -771,6 +771,8 @@ export function wantedOnSale(cards, catalogs, quantities) {
     wanted.push({
       id: card.id, cardKey: card.cardKey, at: card.at, price: card.price,
       name: cardName(slot.exp, slot.n, variant), expansion: slot.exp.nombre, collection: homes.get(slot.exp).collection,
+      /* El color de la banda de su expansión: tiñe su cuadrito en la campana de la barra de arriba. */
+      color: slot.exp.color ?? null,
     })
   }
   return wanted

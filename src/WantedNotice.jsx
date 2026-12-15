@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { trapFocus, useCloseOnEscape } from './dialog'
 import { formatPrice } from './money'
+import { wantedPhrase } from './market-badge'
 
 /* «SE VENDE UNA CARTA QUE TE FALTA» (2026-12-14). Angel: «estaría bueno que de alguna forma el
  * market te avise cuando alguna carta que te falta se está vendiendo, te moleste».
@@ -32,7 +33,7 @@ export default function WantedDialog({ fresh, total, onSee, onClose }) {
     <div className="overlay" onClick={onClose}>
       <div className="dialog notice wanted" role="dialog" aria-modal="true" aria-labelledby="wanted-title"
            ref={box} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
-        <h3 id="wanted-title">{one ? 'Se vende una carta que te falta' : `Se venden ${fresh.length} cartas que te faltan`}</h3>
+        <h3 id="wanted-title">{wantedPhrase(fresh.length)}</h3>
         <ul className="wanted-list">
           {shown.map((card) => (
             <li key={card.id}>

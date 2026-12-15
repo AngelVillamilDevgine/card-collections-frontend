@@ -21,7 +21,7 @@ import { marketCount, marketLabel } from '../src/market-badge.js'
 const source = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8')
 
 const collection = (expansiones) => ({ expansiones: expansiones.map((e) => withVariants(e, { expansiones })), condicion: true })
-const A = { id: 'a', nombre: 'Expansión A', desde: 1, hasta: 5 }
+const A = { id: 'a', nombre: 'Expansión A', desde: 1, hasta: 5, color: '#336699' }
 const B = { id: 'b', nombre: 'Expansión B', desde: 6, hasta: 10 }
 const V = {
   id: 'v', nombre: 'Con fondos', desde: 1, hasta: 4, prefijo: 'F',
@@ -33,7 +33,7 @@ const ids = (cards, quantities, cats = catalogs) => wantedOnSale(cards, cats, qu
 
 test('avisa de una carta que no tenés, de una expansión donde ya tenés alguna', () => {
   const wanted = wantedOnSale([sale(1, 'a:2'), sale(2, 'a:1'), sale(3, 'b:6')], catalogs, { 'a:1': 1 })
-  assert.deepEqual(wanted, [{ id: 1, cardKey: 'a:2', at: 1001, price: 500, name: 'Carta 2', expansion: 'Expansión A', collection: 'uno' }])
+  assert.deepEqual(wanted, [{ id: 1, cardKey: 'a:2', at: 1001, price: 500, name: 'Carta 2', expansion: 'Expansión A', collection: 'uno', color: '#336699' }])
 })
 
 test('una expansión que no empezaste no avisa, aunque tengas cartas de otra de la misma colección', () => {
@@ -150,7 +150,7 @@ test('el cruce se hace UNA vez, con la colección ya cargada, y de ahí lo leen 
   assert.match(app, /marketWanted=\{wanted\.length\}/, 'la barra lateral')
   assert.match(app, /marketLabel\(!!account\.market, account\.marketPending, wanted\.length\)/, 'la barra de abajo, en voz alta')
   assert.match(app, /marketCount\(account\.marketPending, wanted\.length\) > 0 \? <b className="count">\{marketCount\(account\.marketPending, wanted\.length\)\}<\/b>/, 'la barra de abajo, el número')
-  assert.match(app, /wanted=\{wantedIds\} startTab=\{marketStartTab\.current\}/, 'el Mercado')
+  assert.match(app, /wanted=\{wantedIds\} tabRequest=\{marketTab\}/, 'el Mercado')
   assert.match(app, /<WantedDialog fresh=\{freshWanted\} total=\{wanted\.length\} onSee=\{seeWanted\} onClose=\{dismissWanted\} \/>/, 'el cartel')
   const sidebar = source('Sidebar.jsx')
   assert.match(sidebar, /aria-label=\{marketLabel\(marketEnabled, marketPending, marketWanted\)\}/)
@@ -185,7 +185,7 @@ test('en el Mercado: «Te falta» va en la caja de los carteles, y la pestaña e
      quedaba sin ninguna elegida y la lista, vacía sin explicación. */
   assert.match(market, /const chosenTab = tab === 'wanted' && wanted\.size === 0 \? 'feed' : tab\n/)
   assert.match(market, /value=\{chosenTab\}/)
-  assert.match(market, /useState\(startTab === 'wanted' \? 'wanted' : 'feed'\)/)
+  assert.match(market, /useState\(tabRequest\.tab === 'wanted' \? 'wanted' : 'feed'\)/)
   const css = source('market.css')
   assert.match(css, /\.market-wanted \{ border-color: var\(--accent\); background: var\(--accent\); color: var\(--on-accent\); \}/, 'sin su regla, «Te falta» sale gris')
 })

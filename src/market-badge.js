@@ -4,7 +4,14 @@
    probarlo con `node --test`.
 
    `pending`: publicaciones que esperan revisión (sólo le llega al admin).
-   `wanted`: cartas que a esta persona le faltan y están en venta (2026-12-14, `wantedOnSale`). */
+   `wanted`: cuántas publicaciones hay de cartas que a esta persona le faltan (2026-12-14,
+   `wantedOnSale`). */
+
+/* LA FRASE, una sola para los tres lugares que la dicen: el título del cartel, la campana de la
+   barra de arriba y el botón «Mercado» en voz alta. Escrita en cada uno, el día que cambie una
+   dirían cosas distintas del mismo número. */
+export const wantedPhrase = (n) =>
+  n > 1 ? `Se venden ${n} cartas que te faltan` : n === 1 ? 'Se vende una carta que te falta' : 'No se vende ninguna carta que te falte'
 
 /* EL NÚMERO, uno solo. Al admin, las que esperan su revisión —es trabajo suyo, y va primero—;
    si no hay, o a cualquier otro, cuántas cartas que le faltan están en venta. Cero es «Beta». */
@@ -15,5 +22,19 @@ export const marketLabel = (enabled, pending = 0, wanted = 0) =>
   !enabled ? 'Mercado, todavía no está disponible'
     : ['Mercado, en beta',
       pending > 0 ? `${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión` : null,
-      wanted > 0 ? (wanted === 1 ? 'Se vende una carta que te falta' : `Se venden ${wanted} cartas que te faltan`) : null,
+      wanted > 0 ? wantedPhrase(wanted) : null,
     ].filter(Boolean).join('. ')
+
+/* HACE CUÁNTO ESTÁ EN VENTA, para cada renglón de la campana. `at` y `now` van en segundos, como
+   los manda el servidor. Sin el dato no se inventa nada, y un instante «futuro» —el reloj del
+   aparato atrasa respecto del servidor— es «recién», no «hace -3 min». Llega hasta los días: una
+   publicación vence a los 30. */
+export function agoText(at, now) {
+  if (!(at > 0)) return ''
+  const seconds = now - at // negativo si el reloj de acá atrasa: cae en «recién»
+  if (seconds < 60) return 'recién'
+  if (seconds < 3600) return `hace ${Math.floor(seconds / 60)} min`
+  if (seconds < 86400) return `hace ${Math.floor(seconds / 3600)} h`
+  const days = Math.floor(seconds / 86400)
+  return `hace ${days} ${days === 1 ? 'día' : 'días'}`
+}
