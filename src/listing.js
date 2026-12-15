@@ -229,10 +229,18 @@ export function ownerActions(listing) {
 export const conditionName = (id) => CONDITIONS.find((c) => c.id === id)?.label ?? null
 
 /* El WhatsApp al vendedor, con el mensaje ya escrito y diciendo de dónde viene: quien lo
-   recibe puede tener diez publicaciones y no sabe por cuál le escriben. */
+   recibe puede tener diez publicaciones y no sabe por cuál le escriben.
+
+   LLEVA EL ENLACE DE ESA PUBLICACIÓN (2026-12-15), y no la dirección del sitio. Angel, que es
+   quien más vende: «para marcarla como vendida tengo que hacer un quilombo» — recibía el
+   título y tenía que salir a buscar cuál era entre las suyas. Con el enlace, la toca y cae en
+   su publicación, con «Marcar como vendido» ahí. Es el mismo de «Compartir» (`shareLink`).
+   Va SOLO EN EL ÚLTIMO RENGLÓN Y ES LA ÚNICA DIRECCIÓN DEL MENSAJE: WhatsApp arma la vista
+   previa con la primera que encuentra, y con «www.cromeros.com.ar» adelante mostraba la
+   tarjeta del sitio en lugar de la foto de la publicación. */
 export const contactUrl = (listing) =>
   `https://wa.me/${listing.seller.whatsapp}?text=${encodeURIComponent(
-    `¡Hola! Vi tu publicación «${listing.title}» en www.cromeros.com.ar. ¿Sigue disponible?`
+    `¡Hola! Vi tu publicación «${listing.title}». ¿Sigue disponible?\n${shareLink(listing.id)}`
   )}`
 
 /* EL ENLACE PARA COMPARTIR una publicación (2026-12-02). Angel: «quiero que cuando yo comparta la

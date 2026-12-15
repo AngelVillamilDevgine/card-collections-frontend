@@ -17,7 +17,7 @@ import {
 } from '../src/listing.js'
 import { listingsQuery } from '../src/api.js'
 import { USE_LABELS } from '../src/use-labels.js'
-import { expansionChoices, chosenExpansion } from '../src/listing.js'
+import { expansionChoices, chosenExpansion, shareUrl } from '../src/listing.js'
 import {
   fitInside, turnedSize, coverCrop, wholeCrop, cropLimits, clampCrop, panCrop, zoomCrop, sizeAt, positionOf,
   CROP_ASPECT, cropHeight, cropOutput,
@@ -270,12 +270,23 @@ test('a cada estado, lo que su dueño puede hacer: son los movimientos que acept
   }
 })
 
-test('el WhatsApp al vendedor va a SU número y dice por qué publicación es', () => {
-  const url = contactUrl({ title: 'Carta 5 · Expansión 1 · Cromeros', seller: { whatsapp: '5491155551234' } })
+test('el WhatsApp al vendedor va a SU número, dice por qué publicación es y trae SU enlace', () => {
+  const url = contactUrl({ id: 12, title: 'Carta 5 · Expansión 1 · Cromeros', seller: { whatsapp: '5491155551234' } })
   assert.ok(url.startsWith('https://wa.me/5491155551234?text='))
-  const text = decodeURIComponent(url.split('?text=')[1])
+  const text = new URL(url).searchParams.get('text')
   assert.match(text, /«Carta 5 · Expansión 1 · Cromeros»/)
-  assert.match(text, /www\.cromeros\.com\.ar/)
+  /* EL ENLACE DE ESA PUBLICACIÓN, no la dirección del sitio (2026-12-15). Angel: «para marcarla
+     como vendida tengo que hacer un quilombo»: quien vende recibía el título y tenía que salir a
+     buscar cuál era. Es el mismo enlace de «Compartir» (`shareUrl`), solo en el último renglón. */
+  assert.equal(text, '¡Hola! Vi tu publicación «Carta 5 · Expansión 1 · Cromeros». ¿Sigue disponible?\nhttps://cromeros.com.ar/p?n=12')
+  assert.ok(text.endsWith('\n' + shareUrl({ id: 12 })))
+  /* Y ES LA ÚNICA DIRECCIÓN DEL MENSAJE: WhatsApp arma la vista previa con la primera que
+     encuentra, y con «www.cromeros.com.ar» adelante mostraría la tarjeta del sitio y no la foto
+     de la publicación. */
+  assert.equal(text.match(/cromeros\.com\.ar/g).length, 1)
+  assert.doesNotMatch(url, /[\s#]/, 'nada sin codificar')
+  /* Otra publicación, otro enlace. */
+  assert.ok(new URL(contactUrl({ id: 345, title: 'Lote', seller: { whatsapp: '5491155551234' } })).searchParams.get('text').endsWith('/p?n=345'))
 })
 
 /* --- LA TARJETA DEL FEED (2026-12-14). El título de una carta lo arma la app de corrido
