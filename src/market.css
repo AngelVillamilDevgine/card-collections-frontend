@@ -288,6 +288,10 @@
 .market-state-good { border-color: var(--good-line); background: var(--good-bg); color: var(--good-ink); }
 .market-state-perfect { border-color: var(--perfect-line); background: var(--perfect-bg); color: var(--perfect-ink); }
 .market-state-replace { border-color: var(--replace-line); background: var(--replace-bg); color: var(--replace-ink); }
+/* «TE FALTA» (2026-12-14): la carta le falta a quien mira, y es de una expansión que está
+   juntando. Va en el acento lleno: es el cartel que llama, y así no se confunde con «Vendido»
+   (tinta) ni con el estado de la carta (sus pasteles). */
+.market-wanted { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 /* UNA PUBLICACIÓN: la foto y, al lado o debajo, todo lo demás. */
 .market-detail { display: grid; gap: 20px; }

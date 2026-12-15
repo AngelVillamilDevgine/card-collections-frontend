@@ -44,6 +44,8 @@ import './market.css'
  * empiezan con `market-`: la hoja queda cargada después de cerrar, y un nombre suelto le
  * pegaría a la app (ya pasó tres veces con el panel; lo ata `styles.test.js`). */
 
+/* Sin sesión, o si la app todavía no cruzó nada, a nadie le falta ninguna. */
+const NOT_WANTED = new Set()
 const MARKET_HASH = '#mercado'
 /* EL HASH SE LEE CON `routeHash()` Y SE ESCRIBE CON `hrefFor()`, los dos de `routes.js`:
    mirando una publicación la barra dice `/p?n=12` —una dirección que el servidor puede leer,
@@ -249,7 +251,7 @@ function CatalogCall({ seller, onView }) {
      · el título va partido en renglones (`cardParts`): la colección, el número, la expansión;
      · el precio y la provincia, juntos al pie;
      · lo vendido se apaga: la foto y el precio en gris. */
-function ListingCard({ listing, collections, showStatus, onOpen }) {
+function ListingCard({ listing, collections, showStatus, wanted = false, onOpen }) {
   const status = statusOf(listing)
   const cover = listing.photos[0]?.url
   const sold = isSold(listing)
@@ -266,10 +268,14 @@ function ListingCard({ listing, collections, showStatus, onOpen }) {
             no quiero que deje de mostrarse, sólo que se agregue un chip que diga vendido sobre
             la miniatura»). Los otros estados de la publicación sólo le importan a su dueño, y
             por eso van sólo en «Las mías» y en la revisión (`showStatus`). Después, el estado
-            de la carta. */}
-        {(showsStatus || state) && (
+            de la carta.
+            «TE FALTA» (2026-12-14) va en esa misma caja, entre los dos: es de quien mira —la
+            carta le falta y es de una expansión que está juntando, ver `wantedOnSale`— y es lo
+            primero que quiere saber de esa publicación. */}
+        {(showsStatus || wanted || state) && (
           <span className="market-card-chips">
             {showsStatus && <em className={`market-status market-status-${status.id}`}>{status.label}</em>}
+            {wanted && <em className="market-status market-wanted">Te falta</em>}
             {state && <em className={`market-status market-state-${state.css}`}>{state.label}</em>}
           </span>
         )}
@@ -294,7 +300,7 @@ function ListingCard({ listing, collections, showStatus, onOpen }) {
   )
 }
 
-function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile, guest, onLogin, onSeller }) {
+function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEditProfile, guest, onLogin, onSeller, wanted = false }) {
   const [shown, setShown] = useState(0)
   const [confirming, setConfirming] = useState(null)
   const status = statusOf(listing)
@@ -346,6 +352,13 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
         {/* EN QUÉ ANDA: a su dueño (y al admin que revisa) siempre. A los demás, sólo si se
             vendió, que es lo único de su estado que les cambia algo: el mismo cartel de la
             miniatura, y una línea que lo dice. */}
+        {/* Y a quien le falta esa carta, se lo dice: el mismo cartel de la miniatura. */}
+        {wanted && !listing.mine && !sold && (
+          <p className="market-detail-state">
+            <em className="market-status market-wanted">Te falta</em>
+            <span>Es de una expansión que estás juntando.</span>
+          </p>
+        )}
         {(listing.mine || reviewing || sold) && (
           <p className="market-detail-state">
             <em className={`market-status market-status-${status.id}`}>{status.label}</em>
@@ -449,11 +462,14 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
   onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
+  wanted = NOT_WANTED, startTab = null,
 }) {
   const page = useRef(null)
   const title = useRef(null)
   const [route, go, back] = useMarketRoute(routeSignal)
-  const [tab, setTab] = useState('feed')
+  /* `startTab`: quien llega desde el cartel de «se vende una carta que te falta» cae en la
+     pestaña «Me faltan». Se lee al montar y nada más. */
+  const [tab, setTab] = useState(startTab === 'wanted' ? 'wanted' : 'feed')
   const [collection, setCollection] = useState('all')
   const [kind, setKind] = useState('all')
   const [list, setList] = useState(null) // la lista de la pestaña activa; null mientras llega
@@ -484,8 +500,14 @@ export default function Market({
   const lastSeller = useRef(null)
   if (view === 'feed') lastSeller.current = routeSeller
   const listSeller = lastSeller.current
+  /* «ME FALTAN» (2026-12-14): las publicaciones de cartas que a quien mira le faltan, de las
+     expansiones que está juntando. `wanted` son sus números, y los arma la app (`wantedOnSale`)
+     con lo que el servidor le mandó al arrancar: es el MISMO conjunto del que sale el número del
+     botón «Mercado», así que los dos dicen lo mismo. La pestaña existe sólo si hay alguna —como
+     el filtro «Repetidas» del inicio—, y si la última se va estando ahí, se cae sola a «Todas». */
+  const chosenTab = tab === 'wanted' && wanted.size === 0 ? 'feed' : tab
   /* Mirando un catálogo no hay pestañas: lo que se lista es lo publicado, como en «Todas». */
-  const shownTab = listSeller !== null ? 'feed' : tab
+  const shownTab = listSeller !== null ? 'feed' : chosenTab
 
   /* Escape: con un diálogo de la app encima no es para acá (los dos escuchan en `window` y
      un Escape cerraría ambos). En el formulario no hace nada: tirar por una tecla lo que
@@ -650,18 +672,26 @@ export default function Market({
   const changeTab = (next) => { setFlash(''); setTab(next) }
   const tabs = [
     { id: 'feed', label: 'Todas' },
+    /* Cuántas hay va en el segundo renglón, como el «faltan N» de cada álbum. */
+    ...(wanted.size ? [{ id: 'wanted', label: 'Me faltan', shortLabel: 'Faltan', note: `${wanted.size} en venta` }] : []),
     { id: 'mine', label: 'Las mías' },
     /* Al admin, cuántas esperan: es el segundo renglón de su segmento, como el «faltan N» de
        cada álbum en el inicio. Fue «Por aprobar (3)» en un solo rótulo, que en un tercio del
-       riel de un teléfono no entra. */
-    ...(admin ? [{ id: 'review', label: 'Por aprobar', note: pendingCount ? (pendingCount === 1 ? '1 espera' : `${pendingCount} esperan`) : null }] : []),
+       riel de un teléfono no entra. Con «Me faltan» son cuatro, y en el teléfono van los
+       rótulos cortos. */
+    ...(admin ? [{ id: 'review', label: 'Por aprobar', shortLabel: 'Aprobar', note: pendingCount ? (pendingCount === 1 ? '1 espera' : `${pendingCount} esperan`) : null }] : []),
   ]
   const filtered = collection !== 'all' || kind !== 'all'
   const emptyText = shownTab === 'review'
     ? 'No hay nada esperando revisión.'
     : filtered ? 'No hay publicaciones con esos filtros.'
       : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.'
-        : shownTab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
+        : shownTab === 'wanted' ? 'Ya no está en venta ninguna de las cartas que te faltan.'
+          : shownTab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
+  /* Lo que se dibuja: en «Me faltan», de la lista de siempre —la misma de «Todas», recién
+     pedida— quedan las que están en el conjunto y siguen en venta. */
+  const isWanted = (listing) => wanted.has(listing.id) && !listing.mine && !isSold(listing)
+  const visible = shownTab === 'wanted' ? list?.filter(isWanted) ?? null : list
 
   /* DE QUIÉN ES EL CATÁLOGO que se está mirando. Sale de la lista —cada publicación trae a su
      vendedor— y, si la lista vino vacía por un filtro, de lo que se sabía al llegar. De una
@@ -733,7 +763,7 @@ export default function Market({
           opened?.id === openId
             ? <ListingDetail key={opened.id} listing={opened} admin={admin} collections={collections}
                              busy={busy} problem={problem} onAct={act} onEditProfile={onEditProfile}
-                             guest={guest} onLogin={onLogin} onSeller={openSeller} />
+                             guest={guest} onLogin={onLogin} onSeller={openSeller} wanted={isWanted(opened)} />
             : missing !== openId
               ? <p className="market-loading" role="status">Cargando…</p>
               : (
@@ -761,7 +791,7 @@ export default function Market({
             ) : (
               /* LAS PESTAÑAS son el selector de vista de toda la app (`Segmented`): el mismo
                  riel de las colecciones del inicio y de los períodos del Panel. */
-              <Segmented label="Qué publicaciones ver" use="market.tab." value={tab} onChange={changeTab} options={tabs} />
+              <Segmented label="Qué publicaciones ver" use="market.tab." value={chosenTab} onChange={changeTab} options={tabs} />
             )}
 
             {ownShared && (
@@ -792,9 +822,9 @@ export default function Market({
                 <p>No se pudieron cargar las publicaciones. {error}</p>
                 <button data-use="market.retry" className="market-button" onClick={() => setReload((n) => n + 1)}>Reintentar</button>
               </div>
-            ) : list === null ? (
+            ) : visible === null ? (
               <p className="market-loading" role="status">Cargando…</p>
-            ) : list.length === 0 ? (
+            ) : visible.length === 0 ? (
               <div className="market-empty">
                 <MarketIcon size={34} />
                 <p>{emptyText}</p>
@@ -802,9 +832,10 @@ export default function Market({
               </div>
             ) : (
               <ul className="market-grid">
-                {list.map((listing) => (
+                {visible.map((listing) => (
                   <li key={listing.id}>
-                    <ListingCard listing={listing} collections={collections} showStatus={shownTab !== 'feed'}
+                    <ListingCard listing={listing} collections={collections} wanted={isWanted(listing)}
+                                 showStatus={shownTab === 'mine' || shownTab === 'review'}
                                  onOpen={(l) => { setOpened(l); openView(`p/${l.id}`) }} />
                   </li>
                 ))}

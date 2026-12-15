@@ -64,6 +64,26 @@ test('al admin le llega cuántas publicaciones esperan su revisión, y a nadie m
   assert.equal('marketPending' in await fetchAccount(), false)
 })
 
+/* «SE VENDE UNA CARTA QUE TE FALTA» (2026-12-14): el servidor manda qué cartas están en venta
+   y hasta cuándo ya se le avisó a esta cuenta; el cruce con la colección lo hace la app. Si no
+   pasan por acá, el cartel y el número del botón «Mercado» no aparecen nunca, callados. */
+test('la cuenta trae las cartas en venta y hasta cuándo se le avisó, y descarta lo que no tiene forma de carta', async () => {
+  const good = { id: 4, cardKey: 'gl-2:1355', at: 1797000100, price: 3000 }
+  reply = { usuario: 'ana', admin: false, market: true, marketSeen: 1797000000,
+    marketCards: [good, null, 'x', { id: 'x', cardKey: 'a:1', at: 1, price: 1 }, { id: 5, cardKey: 7, at: 1, price: 1 }, { id: 6, cardKey: 'exp-1:5', at: 'ayer', price: 10 }] }
+  const account = await fetchAccount()
+  assert.deepEqual(account.marketCards, [good])
+  assert.equal(account.marketSeen, 1797000000)
+  /* Un servidor de antes no manda ninguno de los dos: nada en venta y nunca se le avisó. */
+  reply = { usuario: 'ana', admin: false, market: true }
+  const old = await fetchAccount()
+  assert.deepEqual(old.marketCards, [])
+  assert.equal(old.marketSeen, 0)
+  reply = { usuario: 'ana', admin: false, market: true, marketCards: 'muchas', marketSeen: 'ayer' }
+  assert.deepEqual((await fetchAccount()).marketCards, [])
+  assert.equal((await fetchAccount()).marketSeen, 0)
+})
+
 /* EL NOMBRE DEL PERFIL (2026-12-09): lo muestra el desplegable de la cuenta, en la barra de
    arriba. Angel: «si tengo nombre cargado debería aparecer ahí». Si no pasa por acá, el
    desplegable sigue mostrando el mail aunque el servidor mande el nombre, y nadie lo nota. */

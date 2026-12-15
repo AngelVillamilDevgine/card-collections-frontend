@@ -3176,6 +3176,28 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
 .dialog.notice .exits { margin: 18px 0 0; }
 .dialog.notice .exits .primary { width: 100%; }
 
+/* «SE VENDE UNA CARTA QUE TE FALTA» (2026-12-14, `WantedNotice.jsx`): el cartel que sale al
+   abrir la app cuando se publicó algo que a esa persona le falta. Es un aviso más —la caja y
+   el título de `.dialog.notice`— con la lista de cartas (el nombre y su expansión a la
+   izquierda, el precio a la derecha) y las dos salidas apiladas: ir a verlas, o no. */
+.dialog.wanted .wanted-list { margin: 0 0 14px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.dialog.wanted .wanted-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dialog.wanted .wanted-card { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dialog.wanted .wanted-card b { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.dialog.wanted .wanted-card span { font-size: 13px; line-height: 1.3; color: var(--ink2); }
+.dialog.wanted .wanted-price { flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.dialog.wanted .wanted-list .wanted-more { justify-content: center; font-size: 13.5px; color: var(--ink2); }
+.dialog.wanted .wanted-total { margin: 0; font-size: 13.5px; color: var(--ink2); text-align: center; }
+.dialog.wanted .exits { flex-direction: column; gap: 0; }
+.dialog.wanted .exits .cancel { margin-top: 6px; font-size: 14px; }
+
 /* «PRONTO»: la etiqueta del Mercado mientras está en construcción, en la barra lateral.
    Apagado se dice con COLORES y no con `opacity`, que deshace el contraste: `--ink3` sobre
    blanco pasa 4.5:1, que es para lo que ese token está medido. */

@@ -194,6 +194,9 @@ export const resetUserPassword = (username) =>
 /* LOS AVISOS. Cerrar uno lo deja anotado en la cuenta; publicarlos es sólo del admin (a otro
    el servidor le contesta 404). Las tres acciones del admin devuelven la lista actualizada. */
 export const markNoticeSeen = (id) => request('/notice/seen', { method: 'POST', json: { id } })
+/* «Se vende una carta que te falta»: cerrar ese cartel deja anotado en la cuenta hasta cuándo
+   se le avisó (`at`: el instante, en segundos, de la publicación más nueva que vio). */
+export const markMarketSeen = (at) => request('/market/seen', { method: 'POST', json: { at } })
 export const fetchNotices = () => request('/admin/notices')
 export const publishNotice = (notice) => request('/admin/notices', { method: 'POST', json: notice })
 export const repeatNotice = (id) => request(`/admin/notices/${id}/repeat`, { method: 'POST', json: {} })
@@ -270,6 +273,14 @@ export async function fetchAccount() {
       /* Sólo al admin: cuántas publicaciones esperan que las revise. Es el número que le
          muestra el botón del Mercado, para que se entere sin entrar a mirar. */
       ...(typeof d.marketPending === 'number' ? { marketPending: d.marketPending } : {}),
+      /* «SE VENDE UNA CARTA QUE TE FALTA» (2026-12-14): las cartas que están en venta —la app
+         las cruza con la colección, ver `wantedOnSale`— y hasta cuándo ya se le avisó a esta
+         cuenta. Van SIEMPRE, vacías si el servidor no las manda (uno de antes, o una consulta
+         que falló): así quien las lee no tiene que preguntar si están. Lo que no tiene forma
+         de carta en venta se descarta acá, una sola vez. */
+      marketCards: (Array.isArray(d.marketCards) ? d.marketCards : []).filter((c) =>
+        Number.isInteger(c?.id) && typeof c.cardKey === 'string' && Number.isFinite(c.at) && Number.isFinite(c.price)),
+      marketSeen: Number.isFinite(d.marketSeen) ? d.marketSeen : 0,
       ...(d.salud ? { health: d.salud } : {}),
       /* El aviso que a esta cuenta le falta ver, si hay alguno. */
       ...(d.notice ? { notice: d.notice } : {}),

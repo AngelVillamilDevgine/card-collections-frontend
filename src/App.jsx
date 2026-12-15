@@ -8,7 +8,8 @@ import { flushUses } from './uses'
 import Login from './Login'
 import ExportDialog from './ExportDialog'
 import Celebration from './Celebration'
-import Sidebar, { marketLabel } from './Sidebar'
+import Sidebar from './Sidebar'
+import { marketLabel, marketCount } from './market-badge'
 import BulkLoad from './BulkLoad'
 import FinishGuide, { FinishThumb } from './FinishGuide'
 /* El panel del administrador se baja aparte y recién cuando se abre.
@@ -64,16 +65,17 @@ import { pathFor, syncPath, settleUrl, routeHash, hrefFor, atLogin, openLogin, u
 import { whatIsStale, staleText } from './health'
 import { ErrorBoundary } from './ErrorBoundary'
 import { whatsappTo, suggestionText } from './contact'
-import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, panelCollections, expansionForNumber, plainNumberRun, bandRangeText } from './collections'
+import { COLLECTIONS, DEFAULT_COLLECTION, readCollection, rememberCollection, readHiddenCollections, rememberHiddenCollections, visibleCollections, loadCatalogs, slotKey, slotsOf, variantsFor, missingVariantsOf, drawableVariants, pointsToASlot, cardLabel, cardDetail, albumPercent, albumTally, closestToComplete, slotOf, slotName, orphanName, completionBy, countsInTally, isExportable, panelCollections, expansionForNumber, plainNumberRun, bandRangeText, wantedOnSale } from './collections'
 import ConnectionTrouble, { AUTO_RETRY_SECONDS } from './ConnectionTrouble'
 import {
   saveBatch,
   ApiError,
   downloadJson, readBackupFile, fetchAccount, logout,
   fetchCollection, saveCard, replaceCollection,
-  changePassword, token, TOKEN_STORAGE_KEY, markNoticeSeen,
+  changePassword, token, TOKEN_STORAGE_KEY, markNoticeSeen, markMarketSeen,
 } from './api'
 import NoticeDialog from './Notice'
+import WantedDialog from './WantedNotice'
 import { MarketIcon } from './MarketIcon'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
@@ -1094,9 +1096,43 @@ export default function App() {
     markNoticeSeen(id).catch(() => {})
   }, [])
 
-  const isDialogOpen = otherDialogOpen || noticeVisible
+  /* «SE VENDE UNA CARTA QUE TE FALTA» (2026-12-14). Angel: «estaría bueno que de alguna forma
+     el market te avise cuando alguna carta que te falta se está vendiendo, te moleste».
+     El servidor manda en /api/yo las cartas que están en venta (`account.marketCards`) y acá
+     se cruzan con la colección: te falta y es de una expansión que ya empezaste (la regla, en
+     `wantedOnSale`). De ese ÚNICO cruce salen las tres cosas que lo dicen, para que no puedan
+     contradecirse: el número del botón «Mercado», la pestaña «Me faltan» con su cartelito
+     «Te falta», y el cartel de abajo. Se recalcula con cada carta que se marca: al cargar la
+     que te faltaba, deja de contarse sola.
+     Lee `collectionData` y no `quantities`, que se declara más abajo. Y espera a la colección:
+     con el álbum todavía sin llegar, todo «falta». */
+  const wanted = useMemo(
+    () => (account?.market && collectionLoaded ? wantedOnSale(account.marketCards, catalogs, collectionData.cantidades) : []),
+    [account?.market, account?.marketCards, collectionLoaded, catalogs, collectionData.cantidades]
+  )
+  const wantedIds = useMemo(() => new Set(wanted.map((w) => w.id)), [wanted])
+  /* EL CARTEL sale una vez por tanda: sólo si hay alguna publicada DESPUÉS de lo último que
+     esta cuenta ya vio en él (`marketSeen`, que vive en la cuenta y vale en todos sus
+     aparatos). Va después del aviso de Angel —nunca dos carteles a la vez— y, como él, sólo
+     sobre las cartas y sin nada más encima. */
+  const freshWanted = useMemo(() => wanted.filter((w) => w.at > (account?.marketSeen ?? 0)), [wanted, account?.marketSeen])
+  const wantedVisible = freshWanted.length > 0 && !account.mustChange && !otherDialogOpen && panelView === null && !noticeVisible
+  /* Por ref, igual que el aviso: `closeDialogs` no puede dar por visto un cartel que no estaba
+     a la vista. Lo que se anota es el instante de la más nueva de TODAS las que le faltan. */
+  const visibleWantedAt = useRef(0)
+  visibleWantedAt.current = wantedVisible ? Math.max(...wanted.map((w) => w.at)) : 0
+  const dismissWanted = useCallback(() => {
+    const at = visibleWantedAt.current
+    if (!at) return
+    setAccount((c) => (c ? { ...c, marketSeen: Math.max(c.marketSeen ?? 0, at) } : c))
+    /* Si no llega a anotarse, vuelve a salir la próxima vez: es el lado inofensivo. */
+    markMarketSeen(at).catch(() => {})
+  }, [])
+
+  const isDialogOpen = otherDialogOpen || noticeVisible || wantedVisible
   const closeDialogs = useCallback(() => {
     dismissNotice()
+    dismissWanted()
     setExportOpen(false)
     setPasswordDialogOpen(false)
     setProfileOpen(false)
@@ -1110,7 +1146,7 @@ export default function App() {
     setVariantPrompt(null)
     setPendingRestore(null)
     setCelebration(null)
-  }, [dismissNotice])
+  }, [dismissNotice, dismissWanted])
   useCloseOnBack(isDialogOpen, closeDialogs)
 
   /* QUE NO SE SCROLLEE LO DE ATRÁS mientras hay algo encima. Va en un solo lugar para
@@ -1152,9 +1188,24 @@ export default function App() {
     setPanelView(null)
   }
   /* El Mercado se abre y se cierra igual que el panel: cerrar es `closeDashboard`. */
-  const openMarket = () => {
+  /* `marketStartTab`: en qué pestaña arranca. La lee el Mercado al montarse, y sólo el cartel
+     de «se vende una carta que te falta» pide una («Me faltan»); cualquier otra entrada la
+     deja en la de siempre. */
+  const marketStartTab = useRef(null)
+  const openMarketOn = (tab) => {
+    marketStartTab.current = tab
     history.pushState({ dbzPanel: true }, '', hrefFor(PANEL_HASH.market))
     setPanelView('market')
+  }
+  const openMarket = () => openMarketOn(null)
+  /* «VERLAS EN EL MERCADO», desde el cartel. Cerrarlo saca su entrada del historial con un
+     `back()` asíncrono, y el Mercado empuja la suya: a la vez, ese `back()` se la llevaría
+     puesta. Es lo mismo que pasa con el cajón (`afterMenu`): se espera el `popstate` de ese
+     cierre con un oyente de un solo uso, y recién ahí se abre. */
+  const seeWanted = () => {
+    if (!visibleWantedAt.current) return
+    window.addEventListener('popstate', () => openMarketOn('wanted'), { once: true })
+    dismissWanted()
   }
   /* «INICIO», desde la barra lateral: a las cartas, estés donde estés (2026-12-09). EMPUJA una
      entrada y no hace `back()` como «Volver», y la diferencia es a propósito: «Volver»
@@ -2543,6 +2594,7 @@ export default function App() {
         marketEnabled={!!account.market}
         marketActive={marketOpen}
         marketPending={account.marketPending ?? 0}
+        marketWanted={wanted.length}
         onMarket={() => afterMenu(() => {
           if (!marketOpen) { openMarket(); return }
           if (routeHash() === PANEL_HASH.market) return
@@ -2758,15 +2810,16 @@ export default function App() {
               className={`to-market${marketOpen ? ' active' : ''}`}
               onClick={openMarket}
               disabled={!account.market}
-              aria-label={marketLabel(!!account.market, account.marketPending)}
+              aria-label={marketLabel(!!account.market, account.marketPending, wanted.length)}
             >
               <MarketIcon className="icon" size={21} />
               <span className="short">Mercado</span>
               {/* El tercer renglón, donde los filtros llevan su contador: «Beta» desde que
-                  está abierto; al admin, cuántas publicaciones esperan su revisión; y
+                  está abierto; al admin, cuántas publicaciones esperan su revisión; a
+                  cualquiera, cuántas cartas que le faltan están en venta (`marketCount`); y
                   «Pronto» si el servidor todavía no se lo habilita a esta cuenta. */}
               {!account.market ? <b>Pronto</b>
-                : account.marketPending > 0 ? <b className="count">{account.marketPending}</b>
+                : marketCount(account.marketPending, wanted.length) > 0 ? <b className="count">{marketCount(account.marketPending, wanted.length)}</b>
                   : <b>Beta</b>}
             </button>
         </div>
@@ -3214,6 +3267,7 @@ export default function App() {
       )}
 
       {noticeVisible && <NoticeDialog notice={account.notice} onClose={dismissNotice} />}
+      {wantedVisible && <WantedDialog fresh={freshWanted} total={wanted.length} onSee={seeWanted} onClose={dismissWanted} />}
 
       {/* EL MERCADO: una página a pantalla completa, como el panel, y con su mismo cuidado:
           el límite de error y el respaldo tienen la forma de la página, para que un pedazo
@@ -3231,7 +3285,8 @@ export default function App() {
                     admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}
-                    topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal} />
+                    topbarAccount={accountActions} topbarStart={menuButton} routeSignal={marketSignal}
+                    wanted={wantedIds} startTab={marketStartTab.current} />
           </Suspense>
         </ErrorBoundary>
       )}

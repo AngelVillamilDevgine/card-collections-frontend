@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { trapFocus, useCloseOnEscape } from './dialog'
 import { MarketIcon } from './MarketIcon'
+import { marketLabel, marketCount } from './market-badge'
 
 /* LA BARRA LATERAL ES LA NAVEGACIÓN: «Inicio», «Mercado», «Panel» (sólo el admin) y, aparte,
  * «Colecciones».
@@ -118,14 +119,9 @@ export function AccountWho({ username, name, initials }) {
   )
 }
 
-/* Cómo se dice el botón del Mercado en voz alta. Lo comparten la barra lateral y el atajo de
-   la barra de abajo del teléfono, para que no digan cosas distintas. */
-export const marketLabel = (enabled, pending = 0) =>
-  !enabled ? 'Mercado, todavía no está disponible'
-    : pending > 0 ? `Mercado, en beta. ${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión`
-      : 'Mercado, en beta'
-
-export default function Sidebar({ open, onClose, returnFocusTo, username, name, initials, isAdmin, homeActive, onHome, panelActive, panelAlert, panelLabel, onPanel, onCollections, marketEnabled, marketActive, marketPending = 0, onMarket }) {
+/* El número del botón del Mercado y cómo se dice en voz alta salen de `market-badge.js`, que
+   comparte con el atajo de la barra de abajo del teléfono. */
+export default function Sidebar({ open, onClose, returnFocusTo, username, name, initials, isAdmin, homeActive, onHome, panelActive, panelAlert, panelLabel, onPanel, onCollections, marketEnabled, marketActive, marketPending = 0, marketWanted = 0, onMarket }) {
   const box = useRef(null)
   useCloseOnEscape(() => { if (open) onClose() })
   // En el cajón (teléfono) el foco queda adentro mientras está abierto; en escritorio `open` nunca se prende.
@@ -166,11 +162,11 @@ export default function Sidebar({ open, onClose, returnFocusTo, username, name, 
             <button data-use="menu.market" type="button"
                     className={`sidebar-item${marketActive ? ' active' : ''}`}
                     aria-current={marketActive ? 'page' : undefined}
-                    aria-label={marketLabel(marketEnabled, marketPending)}
+                    aria-label={marketLabel(marketEnabled, marketPending, marketWanted)}
                     disabled={!marketEnabled} onClick={onMarket}>
               <SectionIcon section="market" /><span>Mercado</span>
               {!marketEnabled ? <em className="sidebar-soon">Pronto</em>
-                : marketPending > 0 ? <em className="sidebar-soon sidebar-count">{marketPending}</em>
+                : marketCount(marketPending, marketWanted) > 0 ? <em className="sidebar-soon sidebar-count">{marketCount(marketPending, marketWanted)}</em>
                   : <em className="sidebar-soon sidebar-beta">Beta</em>}
             </button>
           </li>

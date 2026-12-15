@@ -250,6 +250,17 @@ export function missingVariantsOf(exp, n, quantities, drawable) {
  * o sufijo es dato del catálogo; acá sólo se pegan. */
 export const cardLabel = (exp, n) => `${exp?.prefijo ?? ''}${n}${exp?.sufijo ?? ''}`
 
+/* CÓMO SE NOMBRA UNA CARTA SUELTA, en una frase y lejos de su banda: «Carta 1355», «Carta F504»,
+   «Carta 109E», y con su fondo si es una variante («Carta 1088 Azul»). Un rótulo que ya es una
+   palabra no lleva «Carta» adelante: «Manual 3», «Leyenda 4».
+   Es el primer tramo del título de una publicación (`cardTitle`, en `listing.js`) y el renglón
+   del aviso de «se vende una carta que te falta»: una sola respuesta para los dos. */
+export const cardName = (exp, n, variant = null) => {
+  const label = cardLabel(exp, n)
+  const card = /^\p{L}{2,}/u.test(label) ? label : `Carta ${label}`
+  return variant ? `${card} ${variant.nombre}` : card
+}
+
 /* AGREGAR POR NÚMERO: a qué expansión pertenece un número TIPEADO, sin más contexto que
  * lo escrito. Lo usa el botón «Agregar por número» del encabezado.
  *
@@ -708,6 +719,61 @@ export function closestToComplete(catalog, quantities, limit = 5) {
     }
   }
   return best
+}
+
+/* «SE VENDE UNA CARTA QUE TE FALTA» (2026-12-14). Angel: «estaría bueno que de alguna forma el
+ * market te avise cuando alguna carta que te falta se está vendiendo, te moleste».
+ *
+ * `cards` es lo que manda el servidor en /api/yo: las cartas que están en venta y no son tuyas
+ * (`{ id, cardKey, at, price }`; el servidor no sabe qué le falta a nadie, porque el catálogo
+ * vive acá). Devuelve las que hay que avisarte, en el mismo orden, cada una con su nombre.
+ *
+ * LA REGLA SON DOS CONDICIONES, Y HACEN FALTA LAS DOS:
+ *   · TE FALTA: el hueco no tiene nada. «Tener» es lo mismo que cuenta la banda —alguno de sus
+ *     casilleros con algo, variantes incluidas, también las que el catálogo no declara—: con
+ *     otra cuenta, el aviso diría «te falta» al lado de una banda que dice que la tenés. Así
+ *     que una carta que tenés en un fondo NO te falta aunque se venda en otro.
+ *   · LA ESTÁS JUNTANDO: ya tenés alguna carta de ESA expansión. Lo eligió Angel con el número
+ *     en la mano: ese día había 19 cartas en venta, casi todas de expansiones del final, y con
+ *     la regla simple («no la tenés») le faltaban a 61 de las 65 cuentas con algo de Cromeros, a
+ *     50 de ellas más de 10. Era avisarle de todo a todos. Con ésta eran 20 cuentas.
+ *
+ * Una clave que no apunta a ningún hueco —un catálogo que cambió, una colección que no cargó—
+ * se saltea: no es un error de quien mira. */
+export function wantedOnSale(cards, catalogs, quantities) {
+  if (!Array.isArray(cards) || !catalogs || !quantities) return []
+  const homes = new Map() // cada expansión → su colección
+  for (const [collection, catalog] of Object.entries(catalogs))
+    for (const exp of catalog?.expansiones ?? []) homes.set(exp, { collection, expansions: catalog.expansiones })
+
+  /* Qué números de una expansión tienen algo: se calcula una vez por expansión, y sólo para
+     las que tienen alguna carta en venta. */
+  const drawableOf = new Map()
+  const ownedOf = new Map()
+  const ownedNumbers = (exp) => {
+    if (!ownedOf.has(exp)) {
+      const { collection, expansions } = homes.get(exp)
+      if (!drawableOf.has(collection)) drawableOf.set(collection, drawableVariants(expansions, quantities))
+      const variants = drawableOf.get(collection)[exp.id]
+      ownedOf.set(exp, new Set(exp.cardNumbers.filter((n) =>
+        slotsOf(exp, n, variants, quantities).some((s) => (quantities[s.cardKey] ?? 0) > 0))))
+    }
+    return ownedOf.get(exp)
+  }
+
+  const wanted = []
+  for (const card of cards) {
+    const slot = slotOf(card?.cardKey, catalogs)
+    if (!slot) continue
+    const owned = ownedNumbers(slot.exp)
+    if (owned.size === 0 || owned.has(slot.n)) continue
+    const variant = slot.variantId ? slot.exp.variantes.find((v) => v.id === slot.variantId) ?? null : null
+    wanted.push({
+      id: card.id, cardKey: card.cardKey, at: card.at, price: card.price,
+      name: cardName(slot.exp, slot.n, variant), expansion: slot.exp.nombre, collection: homes.get(slot.exp).collection,
+    })
+  }
+  return wanted
 }
 
 /* ¿ESTE TOQUE COMPLETÓ ALGO? Lo pidió Angel: «cuando completo una colección, que salten

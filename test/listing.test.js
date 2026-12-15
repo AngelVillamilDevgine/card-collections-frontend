@@ -200,8 +200,10 @@ test('lo vendido sigue a la vista: el cartel dice «Vendido» en cualquier lista
      vendido y el de estado los pondría en el mismo lugar, así cuando una persona mira las cards
      siempre mira al mismo lugar para ver info extra»): los dos adentro de la misma caja, sobre
      la foto. */
-  assert.match(market, /<span className="market-card-photo">[\s\S]*?<span className="market-card-chips">\s*\{showsStatus && <em [^\n]*\n\s*\{state && <em className=\{`market-status market-state-\$\{state\.css\}`\}>\{state\.label\}<\/em>\}\s*<\/span>/,
-    'el cartel de la publicación y el del estado de la carta dejaron de ir juntos sobre la foto')
+  /* Entre los dos va «Te falta» (el mismo día, más tarde): es info extra de esa publicación, y
+     por la misma razón va en esa caja y no en otro lado. Lo suyo está en `wanted.test.js`. */
+  assert.match(market, /<span className="market-card-photo">[\s\S]*?<span className="market-card-chips">\s*\{showsStatus && <em [^\n]*\n\s*\{wanted && <em className="market-status market-wanted">Te falta<\/em>\}\s*\{state && <em className=\{`market-status market-state-\$\{state\.css\}`\}>\{state\.label\}<\/em>\}\s*<\/span>/,
+    'el cartel de la publicación, «Te falta» y el estado de la carta dejaron de ir juntos sobre la foto')
   assert.equal(market.match(/market-state-/g).length, 1, 'el estado de la carta se dibuja en otro lugar de la tarjeta además del de los carteles')
   /* La publicación abierta: el estado se le muestra a cualquiera si se vendió, con su línea. */
   assert.match(market, /\{\(listing\.mine \|\| reviewing \|\| sold\) && \(/)

@@ -5,8 +5,9 @@
  * Los límites de acá son los MISMOS que valida el servidor (`backend/src/market.js`). No se
  * pueden importar de un repo al otro: si se toca uno, se toca el otro. El servidor dice la
  * última palabra; esto existe para avisar al lado del campo, sin viaje. */
-import { cardLabel, numbersOf, slotKey, variantsFor } from './collections.js'
+import { cardName, numbersOf, slotKey, variantsFor } from './collections.js'
 import { CONDITIONS } from './conditions.js'
+import { formatPrice } from './money.js'
 import { SITE, shareLink, sellerLink } from './share-page.js'
 
 /* Los tres tipos de publicación. El id es lo que se guarda; el rótulo, lo que se lee. */
@@ -22,8 +23,8 @@ export const DESCRIPTION_MAX = 1000
 export const PRICE_MAX = 99_999_999
 export const MAX_PHOTOS = 4
 
-const PESOS = new Intl.NumberFormat('es-AR')
-export const formatPrice = (price) => `$ ${PESOS.format(price)}`
+/* El precio se escribe igual acá y en el aviso de la app: `money.js`. */
+export { formatPrice }
 
 /* EL PRECIO SE TIPEA COMO SALGA —«12.000», «$ 12000», «12 000»— y vale lo que dicen sus
    dígitos, en pesos enteros. Lo único que se mira antes es una cola de centavos («,50» o
@@ -42,12 +43,12 @@ export function parsePrice(text) {
 
    El número sale de `cardLabel`, que es la única respuesta a «cómo se llama esta carta»
    (504E, F504, Manual 1). Adelante va «Carta» salvo que el rótulo ya sea una palabra:
-   «Carta Manual 1» o «Carta Leyenda 3» no lo dice nadie. Si con la colección no entra en el
-   ancho que acepta el servidor, la colección se cae: la expansión ya la identifica. */
+   «Carta Manual 1» o «Carta Leyenda 3» no lo dice nadie. Ese primer tramo lo arma `cardName`
+   (en `collections.js`), que es también el renglón del aviso de «se vende una carta que te
+   falta». Si con la colección no entra en el ancho que acepta el servidor, la colección se
+   cae: la expansión ya la identifica. */
 export function cardTitle(collectionName, exp, n, variant = null) {
-  const label = cardLabel(exp, n)
-  const card = /^\p{L}{2,}/u.test(label) ? label : `Carta ${label}`
-  const named = variant ? `${card} ${variant.nombre}` : card
+  const named = cardName(exp, n, variant)
   const full = `${named} · ${exp.nombre} · ${collectionName}`
   if (full.length <= TITLE_MAX) return full
   const short = `${named} · ${exp.nombre}`
