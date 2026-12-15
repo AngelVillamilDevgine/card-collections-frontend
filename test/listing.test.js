@@ -758,8 +758,10 @@ test('el filtro por expansión viaja al servidor, y está cableado en el Mercado
   /* SIN SESIÓN TAMBIÉN: el Mercado de invitado recibe los catálogos (la app los carga igual). */
   const app = fs.readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
   assert.match(app, /<Market guest collections=\{COLLECTIONS\} catalogs=\{catalogs\} onLogin=\{openGuestLogin\} \/>/)
-  /* En el teléfono va debajo de los otros dos y al ancho entero; de 640 px para arriba, tercero. */
+  /* En el teléfono va debajo de los otros dos y al ancho entero; de 640 px para arriba, tercero,
+     en la misma fila (que ahí es una fila flexible: cada desplegable mide 220 px como mucho, y
+     si no entran el de expansión es el último en achicarse: sus nombres son los largos). */
   const css = fs.readFileSync(new URL('../src/market.css', import.meta.url), 'utf8')
   assert.match(css, /\n\.market-filter-wide \{ grid-column: 1 \/ -1; \}/)
-  assert.match(css, /@media \(min-width: 640px\) \{\s*\.market-filters \{ grid-template-columns: repeat\(3, minmax\(0, 220px\)\); \}\s*\.market-filter-wide \{ grid-column: auto; \}\s*\}/)
+  assert.match(css, /@media \(min-width: 640px\) \{\s*\.market-filters \{ display: flex; align-items: flex-end; \}\s*\.market-filter \{ flex: 0 100 220px; min-width: 130px; \}\s*\.market-filter-wide \{ flex-shrink: 1; min-width: 0; \}\s*\}/)
 })

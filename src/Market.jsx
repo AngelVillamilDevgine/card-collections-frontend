@@ -992,8 +992,9 @@ export default function Market({
                     </select>
                   </label>
                 )}
-                {/* «ME FALTAN»: el último, en su renglón. Sólo sobre lo publicado y con sesión
-                    (`wantedOn`): en «Las mías» no filtraría nada. */}
+                {/* «ME FALTAN»: el último, en la misma fila que los desplegables y con su misma
+                    caja. Sólo sobre lo publicado y con sesión (`wantedOn`): en «Las mías» no
+                    filtraría nada. */}
                 {!guest && shownTab === 'feed' && (
                   <label className="market-check market-filter-check">
                     <input type="checkbox" checked={onlyWanted} onChange={(e) => setOnlyWanted(e.target.checked)} />

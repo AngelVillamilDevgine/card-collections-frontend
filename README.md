@@ -72,7 +72,8 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   de un vendedor** («de lo de éste, qué me falta»). Sólo con sesión y sobre lo publicado: en
   «Las mías» no se ofrece. La campana («Ver todas») y el cartel («Verlas en el Mercado») abren
   el Mercado con el check puesto y sin ningún otro filtro. Sin nada que te falte en venta, lo
-  dice.
+  dice. **Va en la misma fila que los desplegables, con su misma caja** (de 640 px para arriba;
+  en el teléfono, debajo y al ancho entero): un test compara las dos reglas de `market.css`.
 - **Una publicación se puede editar** (2026-12-15): «Editar», entre las acciones de su dueño,
   abre el mismo formulario de publicar con todo cargado (`#mercado/editar/<número>`). Se
   cambian el texto, el precio, la carta y las fotos —sacar las que están y agregar otras—; el

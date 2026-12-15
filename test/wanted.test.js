@@ -250,10 +250,45 @@ test('en el Mercado: «Te falta» va en la caja de los carteles, y «Me faltan»
   assert.match(market, /\{sellerMode && !filtered && !wantedOn && <button data-use="market\.empty\.feed"/)
   const css = source('market.css')
   assert.match(css, /\.market-wanted \{ border-color: var\(--accent\); background: var\(--accent\); color: var\(--on-accent\); \}/, 'sin su regla, «Te falta» sale gris')
-  /* En su propio renglón, debajo de los desplegables: el de expansión aparece y desaparece, y
-     el check no puede correrse de costado cuando eso pasa. */
-  assert.match(css, /\.market-filter-check \{[^}]*grid-column: 1 \/ -1;[^}]*\}/)
   assert.match(css, /\.market-filter-check \{[^}]*-webkit-tap-highlight-color: transparent;[^}]*\}/, 'en el teléfono, el recuadro azul al tocar')
+})
+
+/* EL CHECK VA EN LA FILA DE LOS DESPLEGABLES, COMO UN CONTROL MÁS (2026-12-15, el mismo día).
+   Salió en un renglón aparte, suelto debajo de los filtros, y Angel lo rechazó al verlo: «está muy
+   mal integrado ese ui, cómo lo vas a poner abajo en un salto de línea». */
+test('el check «Me faltan» va en la fila de los desplegables, con la misma caja', () => {
+  const css = source('market.css')
+  const rule = (selector) => {
+    const found = new RegExp(`\\n${selector.replace(/[.-]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)
+    assert.ok(found, `falta la regla ${selector}`)
+    return found[1]
+  }
+  const valueOf = (body, prop) => new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+);`).exec(body)?.[1].trim()
+  /* LA MISMA CAJA QUE UN DESPLEGABLE: son dos reglas, y si una cambia sin la otra el check deja
+     de leerse como un filtro más de esa fila. */
+  const select = rule('.market-filter select'), box = rule('.market-filter-check')
+  for (const prop of ['min-height', 'border', 'border-radius', 'background', 'font-size']) {
+    assert.ok(valueOf(select, prop), `el desplegable no dice su ${prop}`)
+    assert.equal(valueOf(box, prop), valueOf(select, prop), `la caja del check y la de un desplegable no coinciden en ${prop}`)
+  }
+  /* DE 640 PX PARA ARRIBA, EN LA MISMA FILA: los filtros son una fila que no se parte, alineada
+     por abajo (los desplegables llevan su rótulo arriba y el check no), y el check no se achica. */
+  const row = /@media \(min-width: 640px\) \{\s*\.market-filters \{ display: flex; align-items: flex-end; \}\s*\.market-filter \{ flex: 0 100 220px; min-width: 130px; \}\s*\.market-filter-wide \{ flex-shrink: 1; min-width: 0; \}\s*\}/
+  assert.match(css, row)
+  assert.equal(valueOf(box, 'flex'), 'none')
+  assert.doesNotMatch(css, /\.market-filters \{[^}]*flex-wrap/, 'si la fila se parte, el check vuelve a quedar solo en un renglón')
+  /* CUANDO NO ENTRAN A 220, CEDEN PRIMERO COLECCIÓN Y TIPO (cien veces más que el de expansión,
+     hasta su mínimo): lo que dicen es corto, y los nombres de las expansiones son largos. Parejo,
+     «Guerreros Legendarios 1» salía cortado de 1024 a 1100 px, que es una compu. Y ese mínimo
+     sólo vale si la fila va DESPUÉS de la regla de base, que dice `min-width: 0`. */
+  const base = css.indexOf('\n.market-filter { display: flex; flex-direction: column;')
+  assert.ok(base > 0 && css.search(row) > base, 'la fila de 640 px tiene que ir después de la regla de base de .market-filter: si no, su min-width no vale')
+  /* EN EL TELÉFONO NO ENTRA AL LADO —dos desplegables ya llenan el ancho—: va debajo y AL ANCHO
+     ENTERO, como un campo más, no suelto a la izquierda. */
+  assert.equal(valueOf(box, 'grid-column'), '1 / -1')
+  assert.equal(valueOf(box, 'justify-self'), undefined, 'en el teléfono el check volvió a quedar suelto a la izquierda')
+  /* Sigue después de `.market-check`: misma especificidad, gana la última del archivo. */
+  assert.ok(css.indexOf('\n.market-filter-check {') > css.indexOf('\n.market-check {'), 'la regla del check de los filtros tiene que ir después de .market-check')
 })
 
 /* Cuando lo que falta es la VARIANTE (la carta la tiene en otra), la publicación abierta lo

@@ -37,11 +37,18 @@
    dos no se muevan cuando aparece: en el teléfono, debajo y al ancho entero —los nombres son
    largos: «Guerreros Legendarios 1»—; de 640 px para arriba, al lado. */
 .market-filter-wide { grid-column: 1 / -1; }
-@media (min-width: 640px) {
-  .market-filters { grid-template-columns: repeat(3, minmax(0, 220px)); }
-  .market-filter-wide { grid-column: auto; }
-}
 .market-filter { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+/* DE 640 PX PARA ARRIBA LOS FILTROS SON UNA FILA QUE NO SE PARTE: los desplegables (220 px como
+   mucho) y, último, el check «Me faltan», alineados por abajo porque los desplegables llevan su
+   rótulo arriba y el check no. CUANDO NO ENTRAN A 220 CEDEN PRIMERO COLECCIÓN Y TIPO —cien veces
+   más que el de expansión, hasta 130 px—: lo que dicen es corto. Parejo, «Guerreros Legendarios 1»
+   salía cortado de 1024 a 1100 px (medido). ESTE BLOQUE VA DESPUÉS DE LA REGLA DE ARRIBA, que
+   dice `min-width: 0`: misma especificidad, gana la última del archivo. */
+@media (min-width: 640px) {
+  .market-filters { display: flex; align-items: flex-end; }
+  .market-filter { flex: 0 100 220px; min-width: 130px; }
+  .market-filter-wide { flex-shrink: 1; min-width: 0; }
+}
 .market-filter span {
   font-size: 11px;
   font-weight: 700;
@@ -555,18 +562,25 @@
 .market-price-input input { padding-left: 28px; }
 .market-check { display: flex; align-items: center; gap: 8px; min-height: 46px; font-size: 15px; cursor: pointer; }
 .market-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
-/* «ME FALTAN» (2026-12-15) es un check, el último de los filtros del feed. Va EN SU RENGLÓN,
-   debajo de los desplegables y en todos los anchos: el de expansión aparece y desaparece, y un
-   check al lado se correría de costado cada vez. Es el «Negociable» del formulario
-   (`.market-check`) a la altura de un desplegable, y sin el recuadro azul que el teléfono le
-   pone a lo que se toca. ESTA REGLA VA DESPUÉS DE `.market-check`: misma especificidad, gana la
-   última del archivo. */
+/* «ME FALTAN» (2026-12-15) es un check, el último de los filtros del feed, y VA EN LA FILA DE
+   LOS DESPLEGABLES, COMO UN CONTROL MÁS. Salió en un renglón aparte, suelto debajo de los
+   filtros, y Angel lo rechazó al verlo: «está muy mal integrado ese ui, cómo lo vas a poner abajo
+   en un salto de línea». Por eso lleva LA MISMA CAJA que un desplegable —borde, esquinas, fondo,
+   alto y letra—: lo ata un test, porque son dos reglas. De 640 px para arriba va en la fila, a
+   la derecha del último desplegable (la fila es flexible y él no se achica). En el teléfono no
+   entra al lado —dos desplegables ya llenan el ancho—: va debajo y al ancho entero, como un
+   campo más. Sin el recuadro azul que el teléfono le pone a lo que se toca. ESTA REGLA VA
+   DESPUÉS DE `.market-check`: misma especificidad, gana la última del archivo. */
 .market-filter-check {
   grid-column: 1 / -1;
-  justify-self: start;
+  flex: none;
   min-height: 44px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--white);
   color: var(--ink);
-  font-weight: 600;
+  font-size: 15px;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
