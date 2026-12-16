@@ -2856,7 +2856,28 @@ body.with-install-bar { padding-bottom: var(--install-height, 150px); }
 .print-sheet-bar { flex-wrap: wrap; }
 /* 14 de aire entre «Descargar imagen» y «Copiar imagen»: con 10, en el teléfono un
    pulgar que caía apenas a la derecha tocaba el de al lado. */
-.print-sheet-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+.print-sheet-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* «SÓLO LO QUE FALTA» (2026-12-16): el check va con los botones de la imagen —es lo que cambia
+   lo que se copia o se descarga— y lleva la caja de un control: borde, esquinas, 44 px para el
+   dedo, y sin el recuadro azul del teléfono al tocarlo. La planilla es siempre clara. */
+.print-sheet-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #bbb;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a1a;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.print-sheet-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+/* Resumida y con todo completo: la frase en el lugar de la grilla. */
+.print-table-done { margin: 6px 0 0; font-weight: 600; font-size: 13px; color: #1a1a1a; }
 
 .print-sheet-body { max-width: 900px; margin: 0 auto; padding: 18px 16px 40px; }
 .print-sheet-body h1 { font-size: 20px; margin: 0 0 4px; }

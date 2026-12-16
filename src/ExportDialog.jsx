@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { trapFocus, useCloseOnEscape } from './dialog'
-import { slotsOf, missingVariantsOf, cardLabel, variantsFor, slotKey } from './collections'
+import { slotsOf, missingVariantsOf, cardLabel, variantsFor } from './collections'
+import { buildSheet, condenseSheet, condensedNote, ALL_DONE } from './sheet'
 import { CONDITIONS } from './conditions'
 import { downloadBlob } from './api'
 import { columnStyleOf, CELL_WASH } from './color'
@@ -271,7 +272,9 @@ const variantShort = (v) => v.corto ?? v.id.toUpperCase()
    SÓLO TILDES: un día (2026-11-30) la columna que tenías completa llevó una línea de punta a
    punta en vez de una tilde por celda, y Angel la mandó sacar al otro día — «sin la línea esa,
    que vuelvan los sólo tildes». No reintroducirla. */
-const legendParts = (date) => ['✓ la tenés', 'vacía: te falta', 'gris oscuro: no existe en ese fondo', date]
+/* Y en modo RESUMIDO (`note`, de `condensedNote`), qué se escondió: va antes de la fecha, en la
+   vista previa y en la imagen. */
+const legendParts = (date, note = null) => ['✓ la tenés', 'vacía: te falta', 'gris oscuro: no existe en ese fondo', ...(note ? [note] : []), date]
 
 /* La columna de cada acabado lleva su foto o su color: `columnStyleOf`, en `color.js`. */
 /* Las fotos del canvas: se cargan una vez por dirección y se guardan. Una que falla resuelve null y
@@ -329,9 +332,11 @@ function drawCover(ctx, img, x, y, w, h) {
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
 }
 
-function sheetImageCanvas(table, legendDate, images = new Map()) {
+function sheetImageCanvas(table, legendDate, images = new Map(), note = null) {
   const { exp, cols, rows, offeredCells, ownedCells } = table
   const styles = cols.map((v) => columnStyleOf(v, images.has(v.id)))
+  /* Resumida y con todo completo no queda ni una fila: en el lugar de la grilla va la frase. */
+  const empty = rows.length === 0
 
   /* Medición en un contexto descartable: el ancho de la columna de la carta lo manda el
      rótulo más largo (las únicas llevan nombre), y el de cada columna, su corto. */
@@ -351,9 +356,16 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
      estiran hasta llenarlo, como hace la tabla de la vista previa. */
   const title = `${exp.nombre} · ${ownedCells} de ${offeredCells} variantes`
   probe.font = `700 15px ${SHEET_FONT}`
-  const minW = Math.max(340, Math.ceil(probe.measureText(title).width) + pad * 2)
-  if (pad * 2 + cardW + cols.length * colW < minW) colW = Math.ceil((minW - pad * 2 - cardW) / cols.length)
-  const w = pad * 2 + cardW + cols.length * colW
+  const titleW = Math.ceil(probe.measureText(title).width)
+  /* Y NINGUNA PARTE DE LA LEYENDA PUEDE QUEDAR CORTADA: `wrap` sólo parte entre partes, y la
+     nota de «sólo lo que falta» es más ancha que una tabla de una columna (las Cartas F
+     resumidas). Se vio en el PNG, no en la vista previa, que envuelve sola. */
+  probe.font = `11px ${SHEET_FONT}`
+  const legend = legendParts(legendDate, note)
+  const legendW = Math.ceil(Math.max(...legend.map((part) => probe.measureText(part).width)))
+  const minW = Math.max(340, titleW + pad * 2, legendW + pad * 2)
+  if (cols.length && pad * 2 + cardW + cols.length * colW < minW) colW = Math.ceil((minW - pad * 2 - cardW) / cols.length)
+  const w = Math.max(minW, pad * 2 + cardW + cols.length * colW)
 
   /* La clave de los cortos — «NA Naranja · RO Rojo…» — envuelta al ancho de la tabla:
      el que recibe la imagen por WhatsApp no tiene otra forma de saber qué es «TU». */
@@ -372,13 +384,14 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
   const keyLines = wrap(cols.map((v) => `${variantShort(v)} ${v.nombre}`))
   /* La leyenda también envuelve: en una tabla angosta (las Cartas F son tres columnas) se cortaba
      contra el borde derecho de la imagen. */
-  const legendLines = wrap(legendParts(legendDate))
+  const legendLines = wrap(legend)
 
   const titleH = 29 + (legendLines.length + keyLines.length) * 15
   /* El pie con la dirección, como en el texto exportado y por lo mismo: la imagen la ve
      gente que no sabe que la app existe, y el pie es lo único que se lo dice. */
   const footH = 26
-  const h = titleH + headH + rows.length * rowH + footH
+  const gridH = empty ? 30 : headH + rows.length * rowH
+  const h = titleH + gridH + footH
 
   const SCALE = 2
   const canvas = document.createElement('canvas')
@@ -399,10 +412,16 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
 
   const left = pad
   const top = titleH
-  const gridBottom = top + headH + rows.length * rowH
+  const gridBottom = top + gridH
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'center'
 
+  if (empty) {
+    ctx.fillStyle = '#1a1a1a'
+    ctx.font = `600 13px ${SHEET_FONT}`
+    ctx.textAlign = 'left'
+    ctx.fillText(ALL_DONE, pad, top + 19)
+  } else {
   /* Primero los fondos de columna, después los textos, y la grilla al final. */
   cols.forEach((v, i) => {
     const s = styles[i]
@@ -475,6 +494,7 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
     ctx.lineTo(left + cardW + cols.length * colW, y)
   }
   ctx.stroke()
+  }
 
   ctx.fillStyle = '#555'
   ctx.font = `600 12px ${SHEET_FONT}`
@@ -502,6 +522,10 @@ function sheetImageCanvas(table, legendDate, images = new Map()) {
    adentro del diálogo: es una página entera encima de todo, no una caja más adentro de
    la caja del diálogo, que tiene su propio alto y su propio scroll. */
 function VariantsSheet({ catalog, quantities, heading, onClose }) {
+  /* «SÓLO LO QUE FALTA» (2026-12-16, pedido de Angel): sin las columnas y las filas que ya
+     tenés completas (`condenseSheet`, en sheet.js). Es de esta vista, no se recuerda: un
+     toque, y la vista previa y la imagen cambian juntas. */
+  const [condensed, setCondensed] = useState(false)
   const [imageStatus, setImageStatus] = useState(null)
   const imageTimerRef = useRef(null)
   const [copyStatus, setCopyStatus] = useState(null)
@@ -528,7 +552,7 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
      bajó la dejaría en blanco— y a la tipografía. Una promesa, así sirve también al portapapeles. */
   async function buildSheetBlob(table) {
     const [images] = await Promise.all([loadSheetImages(table.cols), loadSheetFonts()])
-    const canvas = sheetImageCanvas(table, legendDate, images)
+    const canvas = sheetImageCanvas(table, legendDate, images, legendNote(table))
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('sin blob'))), 'image/png'))
   }
 
@@ -554,30 +578,11 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
      pasa a ser la acción principal. */
   const canCopyImage = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
 
-  const tables = []
-  for (const exp of catalog) {
-    const cols = exp.variantes ?? []
-    if (!cols.length) continue
-    const rows = []
-    let offeredCells = 0
-    let ownedCells = 0
-    for (const n of exp.cardNumbers) {
-      const offered = variantsFor(exp, n)
-      if (!offered.length) continue
-      const offeredIds = new Set(offered.map((v) => v.id))
-      const cells = cols.map((v) => {
-        if (!offeredIds.has(v.id)) return null
-        offeredCells++
-        const owned = (quantities[slotKey(exp.id, n, v.id)] ?? 0) > 0
-        if (owned) ownedCells++
-        return { owned }
-      })
-      const name = exp.detalle?.[n]?.nombre ?? null
-      rows.push({ n, label: cardLabel(exp, n) + (name ? ` · ${name}` : ''), cells })
-    }
-    if (rows.length) tables.push({ exp, cols, rows, offeredCells, ownedCells })
-  }
+  /* La tabla se arma una vez (sheet.js); resumida es la misma tabla sin lo completo. */
+  const full = catalog.map((exp) => buildSheet(exp, quantities)).filter(Boolean)
+  const tables = condensed ? full.map(condenseSheet) : full
   const legendDate = new Date().toLocaleDateString('es-AR')
+  const legendNote = (table) => (condensed ? condensedNote(table) : null)
 
   return createPortal(
     /* El stopPropagation no es opcional: un portal burbujea por el árbol de REACT, así
@@ -586,6 +591,10 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
       <div className="print-sheet-bar">
         <button data-use="export.sheet.back" className="secondary" onClick={onClose}>Volver</button>
         <div className="print-sheet-actions">
+          <label className="print-sheet-check">
+            <input type="checkbox" checked={condensed} onChange={(e) => setCondensed(e.target.checked)} />
+            <span>Sólo lo que falta</span>
+          </label>
           <button data-use="export.sheet.download" className={canCopyImage ? 'secondary' : 'primary'} onClick={downloadImage}>
             {imageStatus ?? 'Descargar imagen'}
           </button>
@@ -597,7 +606,7 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
       <div className="print-sheet-body">
         <h1>{heading ? `${heading} · ` : ''}Planilla de variantes</h1>
         <p className="print-sheet-legend">
-          {legendParts(legendDate).join(' · ')}
+          {legendParts(legendDate, legendNote(tables[0])).join(' · ')}
         </p>
         {tables.map(({ exp, cols, rows, offeredCells, ownedCells }) => {
           const styles = cols.map((v) => columnStyleOf(v))
@@ -610,7 +619,11 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
             <p className="print-table-key">{cols.map((v) => `${variantShort(v)} ${v.nombre}`).join(' · ')}</p>
             {/* El scroll horizontal vive ACÁ y no en la página: con la página entera
                 scrolleando de costado, la barra pegajosa de arriba —que sólo se fija en
-                vertical— quedaba corrida, con el botón flotando sobre los encabezados. */}
+                vertical— quedaba corrida, con el botón flotando sobre los encabezados.
+                Resumida y con todo completo no hay grilla: va la frase, como en la imagen. */}
+            {rows.length === 0
+              ? <p className="print-table-done">{ALL_DONE}</p>
+              : (
             <div className="print-table-scroll">
             <table>
               <thead>
@@ -651,6 +664,7 @@ function VariantsSheet({ catalog, quantities, heading, onClose }) {
               </tbody>
             </table>
             </div>
+              )}
           </section>
           )
         })}

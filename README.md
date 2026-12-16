@@ -32,7 +32,8 @@ coincidencias no se dibujan.
 
 Además: «Agregar por número» (en Cromeros), «Carga masiva» para marcar una expansión o un
 tramo de una vez, y «Exportar», que arma el texto de faltantes o repetidas para pegar en un
-grupo y, en Leyenda, la planilla de variantes como imagen.
+grupo y, en Leyenda, la planilla de variantes como imagen (con un check «Sólo lo que falta»
+que esconde las filas y las columnas que ya tenés completas).
 
 ## El Mercado (beta)
 
