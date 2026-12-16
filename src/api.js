@@ -282,6 +282,10 @@ export async function fetchAccount() {
          manda, y entonces va el mail, como siempre. Ver `identity.js`. */
       ...(typeof d.firstName === 'string' && d.firstName ? { firstName: d.firstName } : {}),
       ...(typeof d.lastName === 'string' && d.lastName ? { lastName: d.lastName } : {}),
+      /* EL NÚMERO DE LA CUENTA (2026-12-16): arma la dirección del catálogo propio (`/p?v=<n>`),
+         adonde lleva «Las mías». Un servidor de antes no lo manda, y entonces «Las mías» es la
+         lista de siempre, sin dirección. */
+      ...(Number.isInteger(d.id) ? { id: d.id } : {}),
       /* Si esta cuenta puede usar el Mercado. Desde el 2026-12-02 el servidor se lo manda a
          todas (está en beta); mientras estuvo en construcción, sólo al admin. */
       market: !!d.market,

@@ -148,10 +148,13 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   sigue siendo por el hash: las dos traducciones están en `src/routes.js`.
 - **Cada vendedor tiene su catálogo, `/p?v=<número>`**: todo lo suyo que está a la vista, en
   una dirección. Es el feed con un filtro que no está en los desplegables, con una cabecera
-  que dice de quién es. Se comparte con un botón —en «Las mías», y en la cabecera del
-  catálogo—, la tarjeta de WhatsApp lleva su nombre y la foto de la publicación más nueva, y
-  desde una publicación se llega con «Ver todo lo que publica». La atiende la misma función
-  que `/p?n=`.
+  que dice de quién es y un botón para compartirlo; la tarjeta de WhatsApp lleva su nombre y
+  la foto de la publicación más nueva, y desde una publicación se llega con «Ver todo lo que
+  publica». La atiende la misma función que `/p?n=`. **«Las mías» ES el catálogo propio**
+  (2026-12-16): la pestaña lleva a esa dirección, las pestañas siguen a la vista adentro de
+  cualquier catálogo, y su dueño ve ahí también lo que no está publicado, con su cartel de
+  estado; quien abre el enlace ve sólo lo publicado y lo vendido. El número de la cuenta
+  viaja en `/api/yo` (`id`).
 
 Vive en `#mercado` (`src/Market.jsx`, `src/MarketForm.jsx`, `src/PhotoCropper.jsx`, `src/listing.js`, `src/photo.js`)
 y viaja aparte del bundle principal.

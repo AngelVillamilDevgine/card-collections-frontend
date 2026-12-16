@@ -3330,7 +3330,7 @@ export default function App() {
                 completan en «Mi perfil» SIN salir del formulario.
                 `quantities` y `conditions`: la colección de ahora, para que la publicación
                 abierta diga cómo estás con esa carta (`null` mientras no llegó). */}
-            <Market onClose={closeDashboard} collections={loadedCollections} catalogs={catalogs}
+            <Market onClose={closeDashboard} accountId={account.id} collections={loadedCollections} catalogs={catalogs}
                     admin={!!account?.admin} covered={isDialogOpen} profileOpen={profileOpen}
                     onEditProfile={() => setProfileOpen(true)} onSessionExpired={handleSessionExpired}
                     onPending={(n) => setAccount((c) => (c && c.marketPending !== n ? { ...c, marketPending: n } : c))}

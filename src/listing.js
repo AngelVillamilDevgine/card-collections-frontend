@@ -321,6 +321,22 @@ export const canShare = (listing) => listing.status === 'approved'
 export const isSold = (listing) => listing.status === 'sold'
 export const isOnView = (listing) => isSold(listing) || canShare(listing)
 
+/* «LAS MÍAS» ES EL CATÁLOGO PROPIO (2026-12-16). Angel: «quiero que el botón "Las mías" me mande
+   directamente ahí». Un catálogo (`v/<número>`) es el propio cuando su número es el de la cuenta,
+   que llega de /api/yo: sin número (un servidor de antes, o sin sesión) ningún catálogo es el
+   propio, ni comparando «nada» con «nada». */
+export const isOwnCatalog = (sellerId, accountId) => Number.isInteger(accountId) && sellerId === accountId
+/* Qué se lista: fuera de un catálogo, la pestaña elegida; en el propio, «Las mías» (el servidor
+   manda TODO lo propio, con sus estados); en el de otro, lo publicado, como en «Todas». */
+export const catalogTab = (sellerId, accountId, tab) =>
+  (sellerId === null ? tab : isOwnCatalog(sellerId, accountId) ? 'mine' : 'feed')
+/* Lo que la cabecera del catálogo propio le dice a su dueño: quien abre su enlace ve sólo lo
+   publicado y lo vendido, y si entre lo cargado hay algo que no lo está, lo aclara. Mira la lista
+   que llegó y no cuenta: el feed llega de a páginas, y un número podía quedar corto. */
+export const ownCatalogNote = (listings) => (listings.some((l) => !isOnView(l))
+  ? 'Quien abre tu enlace ve las publicadas y las vendidas. Las demás las ves sólo vos.'
+  : 'Así las ve quien abre tu enlace.')
+
 /* «2 dic»: el día en que salió. Con el año cuando no es de éste: desde que nada vence, una
    publicación puede llevar más de uno a la vista, y «2 dic» a secas diría que es de ayer. */
 export function publishedOn(listing, now = new Date()) {

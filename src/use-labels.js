@@ -166,8 +166,6 @@ export const USE_LABELS = {
   'market.confirm.reject': 'Confirmar: No aprobar',
   'market.confirm.cancel': 'Confirmar: Cancelar',
   'market.edit.back': 'Editar: Volver a la publicación',
-  'market.mine.share': 'Tu catálogo: Compartir',
-  'market.mine.view': 'Tu catálogo: Verlo',
   'market.catalog.share': 'Catálogo de un vendedor: Compartir',
   'market.missing.feed': 'Publicación que ya no está: Ir al Mercado',
   'market.empty.feed': 'Catálogo vacío: Ir al Mercado',

@@ -245,12 +245,13 @@ test('en el Mercado: «Te falta» va en la caja de los carteles, y «Me faltan»
   /* Y YA NO ES UNA PESTAÑA: con las dos cosas, lo mismo estaría dos veces en la pantalla. */
   assert.doesNotMatch(market, /id: 'wanted'/, 'volvió la pestaña «Me faltan»')
   assert.doesNotMatch(market, /chosenTab/)
-  assert.match(market, /<Segmented label="Qué publicaciones ver" use="market\.tab\." value=\{tab\} onChange=\{changeTab\} options=\{tabs\} \/>/)
+  /* (Desde el 2026-12-16 marca la que se LISTA, que adentro del catálogo propio es «Las mías»: ver own-catalog.test.js.) */
+  assert.match(market, /<Segmented label="Qué publicaciones ver" use="market\.tab\." value=\{shownTab\} onChange=\{changeTab\} options=\{tabs\} \/>/)
   assert.doesNotMatch(source('use-labels.js'), /market\.tab\.wanted/, 'quedó el renglón de un botón que ya no existe')
   /* Sin nada que le falte en venta, lo dice con la regla: de las expansiones que está juntando. */
   assert.match(market, /: wantedOn \? `De las expansiones que estás juntando, \$\{sellerMode \? 'este vendedor no tiene' : 'no hay en venta'\} ninguna carta que te falte\.`\n/)
   /* Con el check puesto, un catálogo vacío no ofrece «Ir al Mercado»: está filtrado, no vacío. */
-  assert.match(market, /\{sellerMode && !filtered && !wantedOn && <button data-use="market\.empty\.feed"/)
+  assert.match(market, /\{sellerMode && !ownCatalog && !filtered && !wantedOn && <button data-use="market\.empty\.feed"/)
   const css = source('market.css')
   assert.match(css, /\.market-wanted \{ border-color: var\(--accent\); background: var\(--accent\); color: var\(--on-accent\); \}/, 'sin su regla, «Te falta» sale gris')
   assert.match(css, /\.market-filter-check \{[^}]*-webkit-tap-highlight-color: transparent;[^}]*\}/, 'en el teléfono, el recuadro azul al tocar')
@@ -309,7 +310,7 @@ test('la publicación abierta dice cómo estás con esa carta, con la colección
   assert.doesNotMatch(app, /wantedVariant/, 'quedó la cuenta aparte de las variantes: hoy sale de `cardStanding`')
   const market = source('Market.jsx')
   assert.doesNotMatch(market, /wantedVariant/)
-  assert.match(market, /quantities = null, conditions = null,\n/)
+  assert.match(market, /quantities = null, conditions = null, accountId = null,\n/)
   /* Sólo de una CARTA (un lote no es un casillero del álbum) y sólo con sesión. */
   assert.match(market, /const openedStanding = useMemo\(\n\s*\(\) => \(opened\?\.kind === 'card' && !guest \? cardStanding\(opened\.cardKey, catalogs, quantities, conditions\) : null\),\n\s*\[opened, guest, catalogs, quantities, conditions\]\n\s*\)/)
   assert.match(market, /standing=\{openedStanding\}/)

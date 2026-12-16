@@ -10,6 +10,7 @@ import {
   LISTING_KINDS, formatPrice, statusOf, ownerActions, contactUrl, publishedOn, standingText,
   shareUrl, shareText, canShare, sellerUrl, sellerTitle, sellerShareText, isSold, isOnView, cardParts,
   mergePage, reloadSize, FEED_PAGE, WANTED_PAGE, canEdit, expansionChoices, chosenExpansion,
+  isOwnCatalog, catalogTab, ownCatalogNote,
 } from './listing'
 import { cardStanding } from './collections'
 import { nearWidth } from './photo'
@@ -107,9 +108,11 @@ function useMarketRoute(signal) {
     setRoute('')
   }
   /* Pasar a otra vista SIN dejar una entrada: para salir de una a la que se llegó con la
-     dirección ya escrita, cuando el destino no es el feed (de editar, a esa publicación). */
+     dirección ya escrita, cuando el destino no es el feed (de editar, a esa publicación); y
+     para las pestañas, que nunca dejaron una («Las mías» al catálogo propio, y de un catálogo
+     al feed: '' deja `#mercado` a secas, no `#mercado/`). */
   const replace = (next) => {
-    history.replaceState(history.state, '', hrefFor(`${MARKET_HASH}/${next}`))
+    history.replaceState(history.state, '', hrefFor(next ? `${MARKET_HASH}/${next}` : MARKET_HASH))
     setRoute(next)
   }
   return [route, go, back, replace]
@@ -206,52 +209,34 @@ const PinIcon = () => (
    foto de la publicación más nueva (ver `routes.js` y `share-page.js`).
 
    Ésta es su cabecera: de quién es lo de abajo, y el botón que comparte esa misma dirección.
-   A su dueño se le dice que así lo ve cualquiera — de sus borradores y las que esperan
-   revisión acá no hay nada: ésas siguen en «Las mías». */
-function SellerHead({ seller, mine }) {
+   EL PROPIO ES «LAS MÍAS» (2026-12-16; antes esa pestaña era una lista aparte, con una caja «Tu
+   catálogo» para compartir y «Verlo», que Angel mandó sacar: «un paso intermedio innecesario»).
+   Su dueño ve acá TODO lo suyo, con el cartel de estado de lo que no está publicado; quien abre
+   el enlace ve sólo lo publicado y lo vendido, y la cabecera se lo aclara (`ownCatalogNote`).
+   Compartir se ofrece al dueño sólo si hay algo a la vista: el enlace de un catálogo vacío no
+   muestra nada. */
+function SellerHead({ seller, mine, listings }) {
   const [shared, share] = useShare()
   const url = sellerUrl(seller.id)
+  const shareable = !mine || (listings?.some(isOnView) ?? false)
   return (
     <div className="market-callout market-seller-head">
       <div className="market-callout-text market-seller-who">
         <h2>{mine ? 'Tus publicaciones' : <>Publicaciones de <b>{seller.name || 'un coleccionista'}</b></>}</h2>
-        {(mine || seller.province) && <p>{mine ? 'Así las ve quien abre tu enlace.' : seller.province}</p>}
+        {mine ? (listings && <p>{ownCatalogNote(listings)}</p>) : seller.province && <p>{seller.province}</p>}
       </div>
-      <div className="market-callout-actions">
-        <button data-use="market.catalog.share" type="button" className="market-button market-catalog-share"
-                onClick={() => share({ url, title: sellerTitle(seller, mine), text: sellerShareText(seller, mine) })}>
-          <ShareIcon />
-          {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
-        </button>
-      </div>
+      {shareable && (
+        <div className="market-callout-actions">
+          <button data-use="market.catalog.share" type="button" className="market-button market-catalog-share"
+                  onClick={() => share({ url, title: sellerTitle(seller, mine), text: sellerShareText(seller, mine) })}>
+            <ShareIcon />
+            {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
+          </button>
+        </div>
+      )}
       {/* Región viva siempre puesta, para que «se copió» se anuncie. */}
       <p className="market-share-note" role="status">
-        {shared === 'copied' && 'Pegalo donde quieras: sale con el nombre y una foto.'}
-        {shared === 'shown' && <>Copiá este enlace: <b>{url}</b></>}
-      </p>
-    </div>
-  )
-}
-
-/* Y EN «LAS MÍAS», EL PROPIO: el mismo enlace, a mano donde el vendedor maneja lo suyo, y
-   «Verlo» para mirar lo que va a encontrar quien lo abra. Sólo aparece si tiene algo a la
-   vista: el enlace de un catálogo vacío no muestra nada. */
-function CatalogCall({ seller, onView }) {
-  const [shared, share] = useShare()
-  const url = sellerUrl(seller.id)
-  return (
-    <div className="market-callout market-catalog">
-      <p className="market-callout-text"><b>Tu catálogo.</b> Todo lo que tenés a la vista, en un solo enlace para pasar.</p>
-      <div className="market-callout-actions">
-        <button data-use="market.mine.share" type="button" className="market-button market-button-primary market-catalog-share"
-                onClick={() => share({ url, title: sellerTitle(seller, true), text: sellerShareText(seller, true) })}>
-          <ShareIcon />
-          {shared === 'copied' ? 'Enlace copiado' : 'Compartir'}
-        </button>
-        <button data-use="market.mine.view" type="button" className="market-button market-catalog-view" onClick={onView}>Verlo</button>
-      </div>
-      <p className="market-share-note" role="status">
-        {shared === 'copied' && 'Pegalo donde quieras: se ven todas tus publicaciones a la vista.'}
+        {shared === 'copied' && (mine ? 'Pegalo donde quieras: se ven todas tus publicaciones a la vista.' : 'Pegalo donde quieras: sale con el nombre y una foto.')}
         {shared === 'shown' && <>Copiá este enlace: <b>{url}</b></>}
       </p>
     </div>
@@ -660,7 +645,7 @@ function ListingDetail({ listing, admin, collections, busy, problem, onAct, onEd
 export default function Market({
   onClose, collections, catalogs, admin = false, covered = false, profileOpen = false,
   onEditProfile, onSessionExpired, onPending, guest = false, onLogin, topbarAccount, topbarStart, routeSignal = 0,
-  wanted = NOT_WANTED, wantedRequest = NO_REQUEST, quantities = null, conditions = null,
+  wanted = NOT_WANTED, wantedRequest = NO_REQUEST, quantities = null, conditions = null, accountId = null,
 }) {
   const page = useRef(null)
   const title = useRef(null)
@@ -712,8 +697,8 @@ export default function Market({
   const openId = view === 'detail' ? Number(route.slice(2)) : view === 'edit' ? Number(editRoute[1]) : null
 
   /* EL CATÁLOGO DE UN VENDEDOR: `v/<número>` es el feed con un filtro que no está en los
-     desplegables. Es la MISMA vista —la grilla y los dos filtros—, con la cabecera del vendedor
-     (`SellerHead`) en el lugar de las pestañas.
+     desplegables. Es la MISMA vista —la grilla y los filtros—, con la cabecera del vendedor
+     (`SellerHead`) debajo de las pestañas.
      `listSeller` es el vendedor de la lista que está cargada, y NO cambia mientras se mira una
      publicación: así, al volver de ella la lista no se pide de nuevo ni se pierde el lugar. */
   const routeSeller = /^v\/[1-9]\d{0,9}$/.test(route) ? Number(route.slice(2)) : null
@@ -721,8 +706,17 @@ export default function Market({
   const lastSeller = useRef(null)
   if (view === 'feed') lastSeller.current = routeSeller
   const listSeller = lastSeller.current
-  /* Mirando un catálogo no hay pestañas: lo que se lista es lo publicado, como en «Todas». */
-  const shownTab = listSeller !== null ? 'feed' : tab
+  /* «LAS MÍAS» ES EL CATÁLOGO PROPIO (2026-12-16). Angel: «quiero que el botón "Las mías" me
+     mande directamente ahí (…) y no quiero que el selector desaparezca cuando estoy en un
+     catálogo». La pestaña lleva a `v/<número de la cuenta>` —la misma dirección que se
+     comparte—, y adentro de un catálogo las pestañas siguen a la vista, marcando la que se
+     lista: en el propio, «Las mías», y se lista TODO lo propio (el servidor manda todos los
+     estados con `mine`), con su cartel de estado; en el de otro, «Todas», y se lista lo
+     publicado, que es lo que ve cualquiera. Cuál es el propio lo dice `accountId`, que llega de
+     /api/yo; sin él (un servidor de antes) todo catálogo es ajeno y «Las mías» es la lista de
+     siempre, sin dirección. */
+  const shownTab = catalogTab(listSeller, accountId, tab)
+  const ownCatalog = sellerMode && isOwnCatalog(routeSeller, accountId)
   /* «ME FALTAN» (2026-12-14): las publicaciones de cartas que a quien mira le faltan, de las
      expansiones que está juntando. `wanted` son sus números, y los arma la app (`wantedOnSale`)
      con lo que el servidor le mandó al arrancar: es el MISMO conjunto del que salen el número del
@@ -737,8 +731,8 @@ export default function Market({
      alguien venía escribiendo es peor que no tener atajo. */
   useCloseOnEscape(() => {
     if (covered || view === 'form' || view === 'edit') return
-    if (view === 'detail' || sellerMode) back()
-    else onClose?.() // sin sesión el feed no tiene a dónde volver: no hay app debajo
+    if (view === 'detail' || (sellerMode && !ownCatalog)) back()
+    else onClose?.() // el catálogo propio es una pestaña: cierra el Mercado, como el feed (sin sesión no hay app debajo)
   })
 
   /* Al cambiar de vista el foco va al título —lo que anuncia el cambio— y el scroll, arriba.
@@ -775,12 +769,12 @@ export default function Market({
     if (history.state?.dbzMarketView) history.back()
     else replace(`p/${openId}`)
   }
-  /* Al catálogo de un vendedor se llega desde una publicación suya («Ver todo lo que publica»)
-     o desde «Las mías» («Verlo»). Lo que ya se sabe de él se guarda: si la lista llega vacía
-     por un filtro, la cabecera igual puede decir de quién es. */
+  /* Al catálogo de un vendedor se llega desde una publicación suya («Ver todo lo que publica»);
+     al propio, con la pestaña «Las mías» (`changeTab`). Lo que ya se sabe de él se guarda: si
+     la lista llega vacía por un filtro, la cabecera igual puede decir de quién es. */
   const knownSeller = useRef(null)
-  const openSeller = (seller, mine = false) => {
-    knownSeller.current = { ...seller, mine }
+  const openSeller = (seller) => {
+    knownSeller.current = seller
     openView(`v/${seller.id}`)
   }
 
@@ -968,13 +962,29 @@ export default function Market({
       ? 'Listo: tu publicación ya está a la vista.'
       : 'Listo: quedó en revisión. Cuando se apruebe aparece en el Mercado.')
     if (status === 'pending') setPendingCount((n) => (n === null ? n : n + 1))
-    setTab('mine')
     setReload((n) => n + 1)
     feedScroll.current = {}
-    back()
+    /* Al catálogo propio, en el lugar del formulario: Atrás vuelve a donde se estaba antes de
+       publicar. Sin número de cuenta, a la lista «Las mías» de antes. */
+    if (Number.isInteger(accountId)) { knownSeller.current = { id: accountId }; setTab('feed'); replace(`v/${accountId}`) }
+    else { setTab('mine'); back() }
   }
 
-  const changeTab = (next) => { setFlash(''); setTab(next) }
+  const changeTab = (next) => {
+    setFlash('')
+    if (next === 'mine' && Number.isInteger(accountId)) {
+      /* «LAS MÍAS» LLEVA AL CATÁLOGO PROPIO, en el lugar: ninguna pestaña deja una entrada. `tab`
+         queda en «Todas», que es lo que se lista al salir del catálogo por la dirección. */
+      if (ownCatalog) return
+      leaveList()
+      knownSeller.current = { id: accountId }
+      setTab('feed')
+      replace(`v/${accountId}`)
+      return
+    }
+    if (sellerMode) { leaveList(); replace('') }
+    setTab(next)
+  }
   const tabs = [
     { id: 'feed', label: 'Todas' },
     { id: 'mine', label: 'Las mías' },
@@ -988,8 +998,8 @@ export default function Market({
     ? 'No hay nada esperando revisión.'
     : filtered ? 'No hay publicaciones con esos filtros.'
       : wantedOn ? `De las expansiones que estás juntando, ${sellerMode ? 'este vendedor no tiene' : 'no hay en venta'} ninguna carta que te falte.`
-        : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.'
-          : shownTab === 'mine' ? 'Todavía no publicaste nada.' : 'Todavía no hay publicaciones.'
+        : shownTab === 'mine' ? 'Todavía no publicaste nada.'
+          : sellerMode ? 'Este vendedor no tiene publicaciones a la vista.' : 'Todavía no hay publicaciones.'
   /* Lo que se dibuja: con «Me faltan» puesto, de lo que se pidió por número quedan las que siguen
      en el conjunto, en venta y no son propias (entre el cruce y este pedido alguna pudo venderse). */
   const isWanted = (listing) => wanted.has(listing.id) && !listing.mine && !isSold(listing)
@@ -1025,13 +1035,14 @@ export default function Market({
 
   /* DE QUIÉN ES EL CATÁLOGO que se está mirando. Sale de la lista —cada publicación trae a su
      vendedor— y, si la lista vino vacía por un filtro, de lo que se sabía al llegar. De una
-     cuenta que no tiene nada a la vista no se sabe nada, y entonces no hay cabecera: el
-     servidor no tiene una ruta que cuente quién es. */
+     cuenta ajena que no tiene nada a la vista no se sabe nada, y entonces no hay cabecera: el
+     servidor no tiene una ruta que cuente quién es. El propio la tiene siempre (con la dirección
+     escrita a mano y nada publicado también): de uno mismo alcanza con el número. */
   const sellerListing = sellerMode ? list?.find((l) => l.seller.id === routeSeller) : null
-  if (sellerListing) knownSeller.current = { ...sellerListing.seller, mine: sellerListing.mine }
-  const seller = sellerMode && knownSeller.current?.id === routeSeller ? knownSeller.current : null
-  /* En «Las mías», el enlace del catálogo propio: hace falta tener algo a la vista. */
-  const ownShared = !guest && !sellerMode && view === 'feed' && shownTab === 'mine' ? list?.find((l) => l.mine && isOnView(l)) : null
+  if (sellerListing) knownSeller.current = sellerListing.seller
+  const seller = sellerMode
+    ? (knownSeller.current?.id === routeSeller ? knownSeller.current : ownCatalog ? { id: routeSeller } : null)
+    : null
 
   return (
     <div className={`market-page full-page${guest ? ' market-guest' : ''}`}>
@@ -1053,9 +1064,10 @@ export default function Market({
       <div className="page-body market-body">
         {/* EL ENCABEZADO ES EL DE TODAS LAS PANTALLAS (`PageHead`, 2026-12-10):
               · PARA SALIR DE UNA VISTA DE ADENTRO: de una publicación o del formulario, al
-                Mercado; del catálogo de un vendedor, al Mercado entero. Era el «Volver» de la
-                barra de arriba, que Angel mandó sacar («es horrible»); acá dice a dónde lleva.
-                Deshace UN paso (`back`), igual que Atrás.
+                Mercado; del catálogo de OTRO vendedor, al Mercado entero (el propio es la
+                pestaña «Las mías»: se sale por las pestañas). Era el «Volver» de la barra de
+                arriba, que Angel mandó sacar («es horrible»); acá dice a dónde lleva. Deshace
+                UN paso (`back`), igual que Atrás.
               · EL TÍTULO recibe el foco al cambiar de vista —es lo que anuncia el cambio a un
                 lector de pantalla—, y por eso existe también en una publicación, donde no se
                 ve (`titleHidden`): ahí el título a la vista es el de la publicación. El
@@ -1064,7 +1076,7 @@ export default function Market({
               · «CREAR PUBLICACIÓN» va a su derecha, en el feed. */}
         <PageHead
           backLabel={view === 'edit' ? 'Volver a la publicación'
-            : view !== 'feed' || sellerMode ? (sellerMode ? 'Todo el Mercado' : 'Volver al Mercado') : null}
+            : view !== 'feed' ? 'Volver al Mercado' : sellerMode && !ownCatalog ? 'Todo el Mercado' : null}
           onBack={view === 'edit' ? leaveEdit : back} backUse="market.back"
           title={view === 'detail' ? 'Publicación' : view === 'form' ? 'Publicar' : view === 'edit' ? 'Editar' : 'Mercado'}
           titleHidden={view === 'detail'}
@@ -1138,23 +1150,21 @@ export default function Market({
             {/* Siempre en el DOM y vacía hasta que hay algo que decir: así el cambio se anuncia. */}
             <p className="market-flash" role="status">{flash}</p>
 
-            {/* Sin sesión hay una sola lista —lo publicado—, así que no hay pestañas: en su
-                lugar va el llamador a entrar, que dice para qué sirve la cuenta.
-                En el catálogo de un vendedor tampoco: va su cabecera, y para entrar quedan el
-                «Entrar» de la barra de arriba y el llamador de cada publicación. */}
-            {sellerMode ? (
-              seller && <SellerHead key={seller.id} seller={seller} mine={!!seller.mine} />
-            ) : guest ? (
+            {/* LAS PESTAÑAS son el selector de vista de toda la app (`Segmented`): el mismo riel
+                de las colecciones del inicio y de los períodos del Panel. Van también adentro de
+                un catálogo (2026-12-16), marcando la que se LISTA: en el propio, «Las mías». */}
+            {!guest && (
+              <Segmented label="Qué publicaciones ver" use="market.tab." value={shownTab} onChange={changeTab} options={tabs} />
+            )}
+            {/* Sin sesión hay una sola lista —lo publicado—, así que en lugar de las pestañas va
+                el llamador a entrar, que dice para qué sirve la cuenta. En el catálogo de un
+                vendedor tampoco: va su cabecera, y para entrar quedan el «Entrar» de la barra de
+                arriba y el llamador de cada publicación. */}
+            {guest && !sellerMode && (
               <JoinCall onLogin={onLogin}>Para publicar o escribirle a un vendedor, entrá a tu cuenta.</JoinCall>
-            ) : (
-              /* LAS PESTAÑAS son el selector de vista de toda la app (`Segmented`): el mismo
-                 riel de las colecciones del inicio y de los períodos del Panel. */
-              <Segmented label="Qué publicaciones ver" use="market.tab." value={tab} onChange={changeTab} options={tabs} />
             )}
-
-            {ownShared && (
-              <CatalogCall key={ownShared.seller.id} seller={ownShared.seller} onView={() => openSeller(ownShared.seller, true)} />
-            )}
+            {/* LA CABECERA DEL CATÁLOGO, debajo de las pestañas: de quién es, y «Compartir». */}
+            {sellerMode && seller && <SellerHead key={seller.id} seller={seller} mine={ownCatalog} listings={list} />}
 
             {shownTab !== 'review' && (
               <div className="market-filters">
@@ -1207,7 +1217,7 @@ export default function Market({
               <div className="market-empty">
                 <MarketIcon size={34} />
                 <p>{emptyText}</p>
-                {sellerMode && !filtered && !wantedOn && <button data-use="market.empty.feed" className="market-button" onClick={back}>Ir al Mercado</button>}
+                {sellerMode && !ownCatalog && !filtered && !wantedOn && <button data-use="market.empty.feed" className="market-button" onClick={back}>Ir al Mercado</button>}
               </div>
             ) : (
               <ul className="market-grid">

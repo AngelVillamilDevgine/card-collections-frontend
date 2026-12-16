@@ -106,6 +106,18 @@ test('la cuenta trae el nombre y el apellido cuando el servidor los manda, y no 
   }
 })
 
+/* EL NÚMERO DE LA CUENTA (2026-12-16): es el que arma la dirección del catálogo propio
+   (`/p?v=<número>`), al que lleva «Las mías». Sin él, «Las mías» sería una lista sin dirección,
+   como antes; y un servidor de antes no lo manda. */
+test('la cuenta trae su número cuando el servidor lo manda, y no inventa uno', async () => {
+  reply = { usuario: 'ana', admin: false, market: true, id: 42 }
+  assert.equal((await fetchAccount()).id, 42)
+  for (const body of [{ usuario: 'ana', admin: false }, { usuario: 'ana', admin: false, id: '42' }, { usuario: 'ana', admin: false, id: 4.5 }, { usuario: 'ana', admin: false, id: null }]) {
+    reply = body
+    assert.equal('id' in await fetchAccount(), false, JSON.stringify(body))
+  }
+})
+
 /* AL ENTRAR, LA CUENTA ES LA MISMA QUE AL RECARGAR. Lo que contestan /sesion y /registro es lo
    mínimo, y con eso solo se armaba la cuenta: desde que se lanzó el Mercado, a quien entraba o
    se registraba el botón le decía «Pronto» hasta que recargaba. Los tests de arriba no lo
