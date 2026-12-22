@@ -643,3 +643,30 @@ test('los lugares de la barra de abajo reparten el ancho parejo: el contenedor d
   for (const place of ['.filter', '.toolbar .share', '.toolbar .to-market'])
     assert.ok(mediaBlocks(css).some((b) => /flex:\s*1\s+1\s+0/.test(ruleIn(b.body, place))), place + ' no reparte en partes iguales')
 })
+
+/* ABRIR UNA EXPANSIÓN NO MUEVE A LAS DE AL LADO (2026-12-22). Angel: «cuando despliego una
+   expansión se hace muy violentamente, y al volver se ve el salto de línea que hace una box de
+   expansión para volver al inline muy bruscamente». Medido cuadro por cuadro a 768 px (dos
+   columnas): el despliegue ocupa la fila entera y la grilla acomodaba a las bandas en orden
+   SIN volver atrás, así que la de al lado de la que se abría saltaba de golpe a la fila de
+   abajo —y todas las que seguían cambiaban de columna— y al cerrar volvía igual de golpe. Con
+   `grid-auto-flow: dense` cada banda ocupa el casillero que ya tenía (son todas del mismo
+   tamaño: no se reordena nada) y el despliegue cae en la fila siguiente. Y el aire entre filas
+   es margen de la banda y no `row-gap`: con gap, la fila del despliegue sumaba 10 px de golpe al
+   nacer y los sacaba de golpe al desmontarse, después de que la animación ya había terminado. */
+test('abrir una expansión deja a las bandas de al lado donde estaban y nada salta de golpe: la grilla va densa y sin gap entre filas', () => {
+  const css = read('styles.css')
+  const grid = declarations(outsideMedia(css), '.expansions').join(' ')
+  assert.match(grid, /grid-auto-flow:\s*(row\s+)?dense/, 'sin `dense`, la banda de al lado de la abierta salta a la fila de abajo')
+  assert.match(grid, /(^|[\s;])gap:\s*0\s+\d+px|row-gap:\s*0(px)?(\s|;|$)/, 'un row-gap mete un salto de 10 px al nacer y al morir el despliegue')
+  assert.match(grid, /margin-bottom:\s*-10px/, 'la grilla descuenta el margen de la última fila de bandas')
+  const band = declarations(outsideMedia(css), '.expansions .band').join(' ')
+  assert.match(band, /margin-bottom:\s*10px/, 'el aire entre filas es margen de la banda')
+  const unfold = declarations(outsideMedia(css), '.expansions .unfold').join(' ')
+  assert.match(unfold, /margin-bottom:\s*40px/, 'el aire debajo de una grilla abierta son 40 px (eran 30 más los 10 del gap)')
+  for (const name of ['unfold', 'refold']) {
+    const frames = withoutComments(css).match(new RegExp('@keyframes\\s+' + name + '\\s*\\{([\\s\\S]*?)\\}\\s*\\}'))?.[1] ?? ''
+    assert.match(frames, /margin-bottom:\s*40px/, `@keyframes ${name}: el margen de la animación no es el de la regla`)
+    assert.match(frames, /margin-bottom:\s*0(px)?\s*[;}]/, `@keyframes ${name}: no arranca (o termina) en 0`)
+  }
+})

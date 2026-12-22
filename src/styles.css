@@ -535,17 +535,28 @@ button { cursor: pointer; }
    LA BANDA y EL DESPLIEGUE por separado — la banda es una celda más, del mismo tamaño
    abierta o plegada (abrir no la estira a lo ancho de la página), y sólo el despliegue
    de cartas ocupa la fila entera, que es el único que necesita el ancho. El costo es
-   que los márgenes de la sección dejan de existir: el ritmo vertical pasa a los gaps, y
-   el aire grande de abajo de una grilla abierta vive en el margin del .unfold (que las
-   animaciones acompañan, o saltaba seco al desmontar). Queda un hueco en la fila al
-   lado de una ficha abierta — su despliegue empuja a las que siguen — y es a propósito:
-   rellenarlo con `dense` reordena la lectura. */
+   que los márgenes de la sección dejan de existir: el ritmo vertical pasa al margen de
+   la banda, y el aire grande de abajo de una grilla abierta vive en el margin del .unfold
+   (que las animaciones acompañan, o saltaba seco al desmontar).
+
+   LA GRILLA VA DENSA (2026-12-22). Sin `dense`, la grilla acomoda en orden y sin volver
+   atrás: al abrir una banda su despliegue —que ocupa la fila entera— se iba a la fila de
+   abajo y la banda de al lado saltaba de golpe detrás de él, con todas las que siguen
+   cambiando de columna; al cerrar, el salto de vuelta. Medido cuadro por cuadro a 768 px.
+   Con `dense` cada banda vuelve a caer en el casillero que ya tenía —son todas del mismo
+   tamaño, así que no se reordena nada— y el despliegue cae en la primera fila libre, la
+   siguiente. Y el aire entre filas es MARGEN de la banda y no `row-gap`: un gap se suma de
+   golpe cuando nace la fila del despliegue (todavía de 0 px de alto) y se va de golpe al
+   desmontarse, un tic de 10 px después de que la animación ya terminó. El margen de la
+   última fila lo descuenta el margin negativo de la grilla. */
 .expansions {
   display: grid;
   /* El min(340px, 100%) no es adorno: con 340 a secas, en una pantalla de 320 la
      columna no puede achicarse y la página entera desborda 44 px de costado. */
   grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-  gap: 10px 12px;
+  grid-auto-flow: dense;
+  gap: 0 12px;
+  margin-bottom: -10px;
 }
 .expansion { display: contents; }
 /* El scroll-margin vive en la banda porque con display: contents la sección no tiene
@@ -553,10 +564,11 @@ button { cursor: pointer; }
    mide la barra pegajosa, o queda tapada abajo de ella (ver --sticky-bar). */
 .expansions .band {
   min-width: 0;
-  margin-bottom: 0;
+  margin-bottom: 10px;
   scroll-margin-top: var(--sticky-bar);
 }
-.expansions .unfold { grid-column: 1 / -1; margin-bottom: 30px; }
+/* 40 = los 30 de siempre más los 10 que ponía el row-gap. */
+.expansions .unfold { grid-column: 1 / -1; margin-bottom: 40px; }
 
 .band {
   display: flex;
@@ -704,13 +716,13 @@ button { cursor: pointer; }
    sección) viaja DENTRO de los keyframes: si no, al desmontar saltaban 30 px secos. */
 @keyframes unfold {
   from { grid-template-rows: 0fr; opacity: 0; margin-bottom: 0; }
-  to { grid-template-rows: 1fr; opacity: 1; margin-bottom: 30px; }
+  to { grid-template-rows: 1fr; opacity: 1; margin-bottom: 40px; }
 }
 /* El cierre es la misma animación al revés, con forwards para quedarse en el estado
    final el frame que tarda React en desmontar. */
 .unfold.closing { animation: refold 0.22s ease forwards; }
 @keyframes refold {
-  from { grid-template-rows: 1fr; opacity: 1; margin-bottom: 30px; }
+  from { grid-template-rows: 1fr; opacity: 1; margin-bottom: 40px; }
   to { grid-template-rows: 0fr; opacity: 0; margin-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1605,8 +1617,8 @@ button { cursor: pointer; }
 .band .fold.closed svg { transform: rotate(-90deg); }
 
 /* Los márgenes de plegado que vivían acá murieron con el display: contents de la
-   sección: el ritmo vertical del listado lo ponen los gaps de .expansions y el margin
-   del .unfold. */
+   sección: el ritmo vertical del listado lo ponen el margen de .expansions .band y el
+   margin del .unfold. */
 
 /* Una expansión completa cambia "129 de 129" por un tilde. Se lee de un vistazo, que es
    cuando se miran las bandas: cerradas y scrolleando rápido. Toma el color del texto de
