@@ -72,8 +72,9 @@ no se lo manda a quien no entró. Cualquier otra dirección sin sesión sigue ye
   mismas que llevan el cartelito «Te falta» y que cuenta la campana (`wantedOnSale`, en
   `src/collections.js`). Se combina con los otros filtros y **vale también adentro del catálogo
   de un vendedor** («de lo de éste, qué me falta»). Sólo con sesión y sobre lo publicado: en
-  «Las mías» no se ofrece. La campana («Ver todas») y el cartel («Verlas en el Mercado») abren
-  el Mercado con el check puesto y sin ningún otro filtro. Sin nada que te falte en venta, lo
+  «Las mías» no se ofrece. La campana («Ver todas») y la caja que recibe al entrar al Mercado
+  («Verlas») abren el Mercado con el check puesto y sin ningún otro filtro. (El cartel que salía
+  al abrir la app con lo mismo se fue el 2026-12-29.) Sin nada que te falte en venta, lo
   dice. **Va en la misma fila que los desplegables, con su misma caja** (de 640 px para arriba;
   en el teléfono, debajo y al ancho entero): un test compara las dos reglas de `market.css`.
 - **Una publicación se puede editar** (2026-12-15): «Editar», entre las acciones de su dueño,
