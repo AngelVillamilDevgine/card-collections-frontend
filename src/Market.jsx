@@ -13,6 +13,7 @@ import {
   isOwnCatalog, catalogTab, ownCatalogNote,
 } from './listing'
 import { cardStanding } from './collections'
+import { wantedPhrase, pendingPhrase } from './market-badge'
 import { nearWidth } from './photo'
 import MarketForm from './MarketForm'
 import TopBar from './TopBar'
@@ -668,9 +669,12 @@ export default function Market({
      está también en su barra), cada vez que el pedido cambia. Un pedido sin eso (el botón
      «Mercado» de siempre) no toca nada. */
   const [onlyWanted, setOnlyWanted] = useState(wantedRequest.on)
+  /* El check PUESTO Y SOLO: lo piden la campana y el cartel (`wantedRequest`) y el botón «Verlas»
+     de la caja que recibe al entrar. Una sola función, o «Verlas» mostraría menos que el número. */
+  const showWanted = () => { setTab('feed'); setOnlyWanted(true); setCollection('all'); setKind('all'); setExpansion('all') }
   useEffect(() => {
     if (!wantedRequest.on) return
-    setTab('feed'); setOnlyWanted(true); setCollection('all'); setKind('all'); setExpansion('all')
+    showWanted()
   }, [wantedRequest])
   const [list, setList] = useState(null) // la lista de la pestaña activa; null mientras llega
   const [error, setError] = useState(null)
@@ -1150,6 +1154,32 @@ export default function Market({
             {/* Siempre en el DOM y vacía hasta que hay algo que decir: así el cambio se anuncia. */}
             <p className="market-flash" role="status">{flash}</p>
 
+            {/* LAS DOS CAJAS QUE RECIBEN AL ENTRAR (2026-12-29; idea de Angel del 2026-12-16, «usar
+                ese tipo de caja para avisar cosas útiles»). Arriba de las pestañas, con la caja de
+                siempre (`market-callout`) y las MISMAS frases del botón «Mercado», el cartel y la
+                campana. Al admin, lo que espera su revisión —primero: es trabajo suyo—, salvo en
+                «Por aprobar», donde ya lo está mirando. A cualquiera con sesión, las cartas que le
+                faltan en venta, con «Verlas», que pone el check «Me faltan» y solo; va sólo en el
+                feed de todos: en un catálogo o en «Las mías» el número no es de lo que se lista, y
+                con el check puesto ya se las está mirando. Sin sesión no hay colección con qué
+                cruzar, y una cuenta a la que no le falta nada no ve nada: la caja la enciende el
+                dato. */}
+            {admin && pendingCount > 0 && shownTab !== 'review' && (
+              <div className="market-callout market-notice">
+                <p className="market-callout-text">{pendingPhrase(pendingCount)}.</p>
+                <div className="market-callout-actions">
+                  <button data-use="market.notice.review" type="button" className="market-button market-button-primary" onClick={() => changeTab('review')}>Ver por aprobar</button>
+                </div>
+              </div>
+            )}
+            {!guest && !sellerMode && shownTab === 'feed' && !wantedOn && wanted.size > 0 && (
+              <div className="market-callout market-notice">
+                <p className="market-callout-text">{wantedPhrase(wanted.size)}.</p>
+                <div className="market-callout-actions">
+                  <button data-use="market.notice.wanted" type="button" className="market-button market-button-primary" onClick={showWanted}>Verlas</button>
+                </div>
+              </div>
+            )}
             {/* LAS PESTAÑAS son el selector de vista de toda la app (`Segmented`): el mismo riel
                 de las colecciones del inicio y de los períodos del Panel. Van también adentro de
                 un catálogo (2026-12-16), marcando la que se LISTA: en el propio, «Las mías». */}

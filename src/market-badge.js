@@ -13,6 +13,11 @@
 export const wantedPhrase = (n) =>
   n > 1 ? `Se venden ${n} cartas que te faltan` : n === 1 ? 'Se vende una carta que te falta' : 'No se vende ninguna carta que te falte'
 
+/* Y LA DEL ADMIN, por lo mismo: la dicen el botón «Mercado» en voz alta y la caja que lo recibe al
+   entrar al Mercado (2026-12-29). Sin nada que espere, nada. */
+export const pendingPhrase = (n) =>
+  n > 1 ? `${n} publicaciones esperan tu revisión` : n === 1 ? 'Una publicación espera tu revisión' : ''
+
 /* EL NÚMERO, uno solo. Al admin, las que esperan su revisión —es trabajo suyo, y va primero—;
    si no hay, o a cualquier otro, cuántas cartas que le faltan están en venta. Cero es «Beta». */
 export const marketCount = (pending = 0, wanted = 0) => (pending > 0 ? pending : wanted > 0 ? wanted : 0)
@@ -21,7 +26,7 @@ export const marketCount = (pending = 0, wanted = 0) => (pending > 0 ? pending :
 export const marketLabel = (enabled, pending = 0, wanted = 0) =>
   !enabled ? 'Mercado, todavía no está disponible'
     : ['Mercado, en beta',
-      pending > 0 ? `${pending === 1 ? 'Una publicación espera' : `${pending} publicaciones esperan`} tu revisión` : null,
+      pending > 0 ? pendingPhrase(pending) : null,
       wanted > 0 ? wantedPhrase(wanted) : null,
     ].filter(Boolean).join('. ')
 

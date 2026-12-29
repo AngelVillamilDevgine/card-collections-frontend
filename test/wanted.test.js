@@ -21,7 +21,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { COLLECTIONS, withVariants, variantsFor, wantedOnSale, cardName } from '../src/collections.js'
 import { cardTitle } from '../src/listing.js'
-import { marketCount, marketLabel } from '../src/market-badge.js'
+import { marketCount, marketLabel, pendingPhrase, wantedPhrase } from '../src/market-badge.js'
+import { USE_LABELS, ADMIN_USES } from '../src/use-labels.js'
 
 const source = (name) => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8')
 
@@ -327,4 +328,38 @@ test('la publicación abierta dice cómo estás con esa carta, con la colección
     assert.ok(css.includes(`\n.market-tile-${tile} { border-color: var(--${tile}-line); background: var(--${tile}-bg); color: var(--${tile}-ink); }`), `el cuadrito de «${tile}» no lleva los colores de su casillero`)
   /* El que LLAMA (te falta, o la que se vende está mejor que la tuya) va con el acento. */
   assert.match(css, /\n\.market-standing-call \{ border-color: var\(--accent\); background: var\(--accent-wash\); \}/)
+})
+
+/* LAS DOS CAJAS AL ENTRAR AL MERCADO (2026-12-29). Idea de Angel del 2026-12-16 —usar la caja que
+   decía «Tu catálogo» «para avisar cosas útiles»—, hecha cuando la pidió: arriba de las pestañas,
+   al admin lo que espera su revisión con «Ver por aprobar», y a cualquiera con sesión las cartas
+   que le faltan en venta con «Verlas», que pone el check «Me faltan» y suelta los otros filtros,
+   EXACTAMENTE lo que hace el pedido de la campana. Son las MISMAS frases del botón «Mercado», el
+   cartel y la campana: un número, una frase. */
+test('al entrar al Mercado, dos cajas con la frase de siempre: lo que espera revisión (admin) y lo que te falta (todos), cada una con su botón', () => {
+  assert.equal(pendingPhrase(1), 'Una publicación espera tu revisión')
+  assert.equal(pendingPhrase(3), '3 publicaciones esperan tu revisión')
+  assert.equal(pendingPhrase(0), '')
+  assert.equal(marketLabel(true, 3, 0), `Mercado, en beta. ${pendingPhrase(3)}`, 'el botón «Mercado» la dice con la misma función')
+  const market = source('Market.jsx')
+  /* La del admin: con algo que espera y fuera de «Por aprobar», donde ya lo está mirando. */
+  assert.match(market, /\{admin && pendingCount > 0 && shownTab !== 'review' && \(\n\s*<div className="market-callout market-notice">\n\s*<p className="market-callout-text">\{pendingPhrase\(pendingCount\)\}\.<\/p>\n\s*<div className="market-callout-actions">\n\s*<button data-use="market\.notice\.review" type="button" className="market-button market-button-primary" onClick=\{\(\) => changeTab\('review'\)\}>Ver por aprobar<\/button>/,
+    'la caja del admin no está, o no es la caja de siempre con la frase de siempre')
+  /* La de lo que te falta: con sesión, en el feed de todos (no en un catálogo ni en «Las mías»),
+     sin el check puesto, y sólo si hay alguna. */
+  assert.match(market, /\{!guest && !sellerMode && shownTab === 'feed' && !wantedOn && wanted\.size > 0 && \(\n\s*<div className="market-callout market-notice">\n\s*<p className="market-callout-text">\{wantedPhrase\(wanted\.size\)\}\.<\/p>\n\s*<div className="market-callout-actions">\n\s*<button data-use="market\.notice\.wanted" type="button" className="market-button market-button-primary" onClick=\{showWanted\}>Verlas<\/button>/,
+    'la caja de lo que te falta no está, o no es la caja de siempre con la frase de siempre')
+  /* «Verlas» es UNA función con el pedido de la campana: si se separan, «Verlas» mostraría menos que el número. */
+  assert.match(market, /const showWanted = \(\) => \{ setTab\('feed'\); setOnlyWanted\(true\); setCollection\('all'\); setKind\('all'\); setExpansion\('all'\) \}/)
+  assert.match(market, /useEffect\(\(\) => \{\n\s*if \(!wantedRequest\.on\) return\n\s*showWanted\(\)\n\s*\}, \[wantedRequest\]\)/)
+  /* Van ARRIBA de las pestañas, y la del admin primero: es trabajo suyo. */
+  const review = market.indexOf('data-use="market.notice.review"')
+  const wantedBox = market.indexOf('data-use="market.notice.wanted"')
+  const tabs = market.indexOf('<Segmented label="Qué publicaciones ver"')
+  assert.ok(review > 0 && wantedBox > review && tabs > wantedBox, 'las cajas van antes de las pestañas, la del admin primero')
+  /* La caja es la de siempre; lo único suyo es el texto en tinta llena, que es una frase para actuar. */
+  assert.match(source('market.css'), /\n\.market-notice \.market-callout-text \{ color: var\(--ink\); \}/)
+  /* Sus nombres para el contador de botones; el del admin no figura como «nadie lo toca». */
+  assert.ok(USE_LABELS['market.notice.review'] && USE_LABELS['market.notice.wanted'], 'falta el nombre de alguna de las dos cajas')
+  assert.ok(ADMIN_USES.has('market.notice.review'), 'la caja del admin sólo la ve el admin')
 })

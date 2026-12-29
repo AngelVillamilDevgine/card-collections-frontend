@@ -182,7 +182,10 @@ test('un renglón abre SU publicación y «Ver todas» el Mercado con «Me falta
   assert.match(market, /const \[onlyWanted, setOnlyWanted\] = useState\(wantedRequest\.on\)\n/, 'al montarse')
   /* Y ya montado: sobre «Todas», con el check puesto y SOLO —un filtro que quedó de antes
      escondería alguna, y «Ver todas» mostraría menos que el número de la campana—. */
-  assert.match(market, /useEffect\(\(\) => \{\n\s*if \(!wantedRequest\.on\) return\n\s*setTab\('feed'\); setOnlyWanted\(true\); setCollection\('all'\); setKind\('all'\); setExpansion\('all'\)\n\s*\}, \[wantedRequest\]\)/, 'y ya montado')
+  /* Desde el 2026-12-29 es UNA función, `showWanted`, que comparte con el «Verlas» de la caja que
+     recibe al entrar al Mercado. */
+  assert.match(market, /const showWanted = \(\) => \{ setTab\('feed'\); setOnlyWanted\(true\); setCollection\('all'\); setKind\('all'\); setExpansion\('all'\) \}\n/, 'el check puesto y solo')
+  assert.match(market, /useEffect\(\(\) => \{\n\s*if \(!wantedRequest\.on\) return\n\s*showWanted\(\)\n\s*\}, \[wantedRequest\]\)/, 'y ya montado')
 })
 
 test('la cuenta y la campana comparten UN mecanismo de desplegable', () => {

@@ -1036,6 +1036,9 @@
 .market-callout-actions { display: flex; flex: 0 0 auto; gap: 10px; }
 /* En el feed van arriba de los filtros, con el mismo aire que dejan las pestañas. */
 .market-body > .market-callout { margin-bottom: 20px; }
+/* LAS CAJAS QUE RECIBEN AL ENTRAR (2026-12-29: lo que espera revisión, lo que te falta): la misma
+   caja, con el texto en tinta llena, porque es una frase para actuar y no una aclaración. */
+.market-notice .market-callout-text { color: var(--ink); }
 /* «Se copió»: siempre en su propio renglón. Va con dos clases para ganarle a la regla del
    teléfono de `.market-share-note` (`flex: none`, pensada para la columna de una publicación):
    acá, en una fila que envuelve, un texto que no se achica se saldría de la caja. */

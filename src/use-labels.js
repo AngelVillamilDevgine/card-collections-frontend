@@ -172,6 +172,8 @@ export const USE_LABELS = {
   'market.join.login': 'Sin sesión: Entrar',
   'market.join.signup': 'Sin sesión: Crear cuenta',
   'market.bar.login': 'Sin sesión: Entrar (barra de arriba)',
+  'market.notice.review': 'Aviso al entrar: Ver por aprobar',
+  'market.notice.wanted': 'Aviso al entrar: Verlas (las que te faltan)',
 
   'publish.submit': 'Publicar',
   'publish.cancel': 'Cancelar',
@@ -213,6 +215,7 @@ export const USE_LABELS = {
 export const ADMIN_USES = new Set([
   'menu.panel',
   'market.tab.review',
+  'market.notice.review',
   'market.action.approve',
   'market.action.reject',
   'market.confirm.reject',
