@@ -16,13 +16,13 @@ import { tileOn } from './color'
  * allá, que acá quiere decir que algo anda mal.
  *
  * QUÉ LISTA: cada publicación de una carta que a esta persona le falta, de una expansión que
- * está juntando. Es el MISMO cruce del cartel, del número del botón «Mercado» y del check
- * «Me faltan» (`wantedOnSale`; lo arma la app y llega en `items`).
+ * está juntando. Es el MISMO cruce del número del botón «Mercado», del check «Me faltan» y de
+ * la caja que recibe al entrar al Mercado (`wantedOnSale`; lo arma la app y llega en `items`).
  *
  * COMO EN LA PLANTILLA, NO HAY NADA QUE MARCAR COMO LEÍDO: un renglón existe mientras esa carta
  * siga en venta y siga faltando, y se va solo cuando se vende o cuando la persona la marca en
- * su álbum. El globo es cuántas son AHORA. (El cartel de «se vende una carta que te falta» sí
- * sale una vez por tanda; abrir la campana lo da por visto: `onOpen`.)
+ * su álbum. El globo es cuántas son AHORA. (Hasta el 2026-12-29 abrirla daba por visto el
+ * cartel que salía al abrir la app; ese cartel se fue, y con él el «ya lo vi».)
  *
  * Un renglón lleva a SU publicación y «Ver todas», al Mercado con «Me faltan» puesto. Sin nada que
  * avisar la campana sigue ahí, sin globo, y dice qué va a aparecer.
@@ -36,7 +36,7 @@ import { tileOn } from './color'
  * principal: la dibujan las tres barras. */
 const WIDTH = 375
 
-export default function MarketBell({ items, surface, tintBoost = 1, onOpen, onOpenListing, onSeeAll }) {
+export default function MarketBell({ items, surface, tintBoost = 1, onOpenListing, onSeeAll }) {
   const { place, open, setOpen, button, popover, pick, onBlur } = usePopover({ width: WIDTH })
   const label = `Avisos. ${wantedPhrase(items.length)}`
   const now = Date.now() / 1000
@@ -47,7 +47,7 @@ export default function MarketBell({ items, surface, tintBoost = 1, onOpen, onOp
           no se lee aparte: la cuenta ya está en el rótulo. */}
       <button data-use="bar.bell" type="button" className="topbar-icon bell-button" ref={button}
               aria-label={label} title={label} aria-expanded={open} aria-controls="bell-popover"
-              onClick={() => { if (!open) onOpen?.(); setOpen(!open) }}>
+              onClick={() => setOpen(!open)}>
         <Icon name="bell" size={24} />
         {items.length > 0 && <b className="bell-badge" aria-hidden="true">{items.length > 99 ? '99+' : items.length}</b>}
       </button>

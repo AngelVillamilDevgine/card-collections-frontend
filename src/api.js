@@ -204,7 +204,6 @@ export const setGroupState = (username, change) =>
 export const markNoticeSeen = (id) => request('/notice/seen', { method: 'POST', json: { id } })
 /* «Se vende una carta que te falta»: cerrar ese cartel deja anotado en la cuenta hasta cuándo
    se le avisó (`at`: el instante, en segundos, de la publicación más nueva que vio). */
-export const markMarketSeen = (at) => request('/market/seen', { method: 'POST', json: { at } })
 export const fetchNotices = () => request('/admin/notices')
 export const publishNotice = (notice) => request('/admin/notices', { method: 'POST', json: notice })
 export const repeatNotice = (id) => request(`/admin/notices/${id}/repeat`, { method: 'POST', json: {} })
@@ -299,7 +298,6 @@ export async function fetchAccount() {
          de carta en venta se descarta acá, una sola vez. */
       marketCards: (Array.isArray(d.marketCards) ? d.marketCards : []).filter((c) =>
         Number.isInteger(c?.id) && typeof c.cardKey === 'string' && Number.isFinite(c.at) && Number.isFinite(c.price)),
-      marketSeen: Number.isFinite(d.marketSeen) ? d.marketSeen : 0,
       ...(d.salud ? { health: d.salud } : {}),
       /* El aviso que a esta cuenta le falta ver, si hay alguno. */
       ...(d.notice ? { notice: d.notice } : {}),

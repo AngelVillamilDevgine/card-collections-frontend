@@ -68,13 +68,13 @@ test('«hace cuánto» está en venta: minutos, horas y días, sin inventar cuan
   assert.equal(agoText(0, now), '')
 })
 
-test('la campana, el cartel y el botón «Mercado» lo dicen con la MISMA frase', () => {
+test('la campana, la caja al entrar al Mercado y el botón «Mercado» lo dicen con la MISMA frase', () => {
   assert.equal(wantedPhrase(0), 'No se vende ninguna carta que te falte')
   assert.equal(wantedPhrase(1), 'Se vende una carta que te falta')
   assert.equal(wantedPhrase(4), 'Se venden 4 cartas que te faltan')
   assert.equal(marketLabel(true, 0, 4), `Mercado, en beta. ${wantedPhrase(4)}`)
   assert.equal(marketLabel(true, 0, 1), `Mercado, en beta. ${wantedPhrase(1)}`)
-  assert.match(source('WantedNotice.jsx'), /<h3 id="wanted-title">\{wantedPhrase\(fresh\.length\)\}<\/h3>/, 'el cartel arma su título por su cuenta')
+  assert.match(source('Market.jsx'), /\{wantedPhrase\(wanted\.size\)\}\./, 'la caja al entrar al Mercado arma su frase por su cuenta')
   assert.match(source('MarketBell.jsx'), /const label = `Avisos\. \$\{wantedPhrase\(items\.length\)\}`/, 'la campana arma su frase por su cuenta')
   assert.equal(withoutComments(source('market-badge.js')).match(/cartas que te faltan/g).length, 1, 'la frase está escrita más de una vez')
 })
@@ -155,15 +155,6 @@ test('la campana se arma UNA vez, con el mismo cruce del cartel, y va entre el t
   assert.match(app, /bell=\{account\.market \? marketBell : null\}/)
   const actions = source('AccountActions.jsx')
   assert.match(actions, /data-use="bar\.theme"[\s\S]*\n\s*\{bell\}\n[\s\S]*className="account-menu"/, 'el orden es el de la plantilla: tema, campana, cuenta')
-})
-
-test('abrir la campana es haberlas visto, igual que cerrar el cartel: lo anota una sola función', () => {
-  const app = source('App.jsx')
-  assert.match(app, /const dismissWanted = useCallback\(\(\) => markWantedSeen\(visibleWantedAt\.current\), \[markWantedSeen\]\)/)
-  assert.match(app, /freshWantedAt\.current = freshWanted\.length \? Math\.max\(\.\.\.wanted\.map\(\(w\) => w\.at\)\) : 0\n/, 'sin nada nuevo, abrir la campana no tiene que pedirle nada al servidor')
-  assert.match(app, /const seeBell = useCallback\(\(\) => markWantedSeen\(freshWantedAt\.current\), \[markWantedSeen\]\)/)
-  assert.equal(app.match(/markMarketSeen\(/g).length, 1, '«ya lo vi» se anota en más de un lugar')
-  assert.match(app, /onOpen=\{seeBell\}/)
 })
 
 test('un renglón abre SU publicación y «Ver todas» el Mercado con «Me faltan» puesto, también con el Mercado ya abierto', () => {

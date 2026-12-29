@@ -201,8 +201,6 @@ export const USE_LABELS = {
   'install.reinstall.close': 'Cartel de reinstalar: Entendido',
 
   'app.notice.close': 'Aviso: Entendido',
-  'app.wanted.see': 'Se vende una carta que te falta: Verlas en el Mercado',
-  'app.wanted.later': 'Se vende una carta que te falta: Ahora no',
   'app.trouble.retry': 'Sin conexión: Reintentar ahora',
   'app.trouble.contact': 'Sin conexión: Avisame por WhatsApp',
   'app.trouble.logout': 'Sin conexión: Salir de la cuenta',

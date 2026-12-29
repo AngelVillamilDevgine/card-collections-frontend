@@ -190,7 +190,7 @@ test('en voz alta el botón dice las dos cosas, en singular y en plural', () => 
    Con dos, el botón diría «3» y el check listaría otra cosa: es el error de los contadores
    que no cierran entre sí, que en esta app ya pasó. Son archivos con JSX, que acá no se pueden
    importar: se lee el fuente. */
-test('el cruce se hace UNA vez, con la colección ya cargada, y de ahí lo leen las dos barras, el Mercado y el cartel', () => {
+test('el cruce se hace UNA vez, con la colección ya cargada, y de ahí lo leen las dos barras, la campana y el Mercado', () => {
   const app = source('App.jsx')
   assert.equal(app.match(/wantedOnSale\(/g).length, 1, 'el cruce se hace en más de un lugar')
   assert.match(app, /account\?\.market && collectionLoaded \? wantedOnSale\(account\.marketCards, catalogs, collectionData\.cantidades\) : \[\]/,
@@ -199,26 +199,30 @@ test('el cruce se hace UNA vez, con la colección ya cargada, y de ahí lo leen 
   assert.match(app, /marketLabel\(!!account\.market, account\.marketPending, wanted\.length\)/, 'la barra de abajo, en voz alta')
   assert.match(app, /marketCount\(account\.marketPending, wanted\.length\) > 0 \? <b className="count">\{marketCount\(account\.marketPending, wanted\.length\)\}<\/b>/, 'la barra de abajo, el número')
   assert.match(app, /wanted=\{wantedIds\} wantedRequest=\{wantedRequest\}/, 'el Mercado')
-  assert.match(app, /<WantedDialog fresh=\{freshWanted\} total=\{wanted\.length\} onSee=\{seeWanted\} onClose=\{dismissWanted\} \/>/, 'el cartel')
+  assert.match(app, /<MarketBell items=\{wanted\} /, 'la campana')
   const sidebar = source('Sidebar.jsx')
   assert.match(sidebar, /aria-label=\{marketLabel\(marketEnabled, marketPending, marketWanted\)\}/)
   assert.match(sidebar, /marketCount\(marketPending, marketWanted\) > 0 \? <em className="sidebar-soon sidebar-count">\{marketCount\(marketPending, marketWanted\)\}<\/em>/)
 })
 
-test('el cartel sale una vez por tanda: sólo lo publicado después de lo último que esa cuenta vio, y nunca encima de otra cosa', () => {
-  const app = source('App.jsx')
-  assert.match(app, /const freshWanted = useMemo\(\(\) => wanted\.filter\(\(w\) => w\.at > \(account\?\.marketSeen \?\? 0\)\), \[wanted, account\?\.marketSeen\]\)/)
-  /* Ni sobre otro diálogo, ni sobre el Mercado o el Panel, ni junto con el aviso de Angel, ni
-     tapando el cambio de clave obligatorio. */
-  assert.match(app, /const wantedVisible = freshWanted\.length > 0 && !account\.mustChange && !otherDialogOpen && panelView === null && !noticeVisible\n/)
-  /* Es un diálogo más: Atrás lo cierra, y cerrarlo —como sea— es haberlo visto. */
-  assert.match(app, /const isDialogOpen = otherDialogOpen \|\| noticeVisible \|\| wantedVisible\n/)
-  assert.match(app, /const closeDialogs = useCallback\(\(\) => \{\n\s*dismissNotice\(\)\n\s*dismissWanted\(\)\n/)
-  /* Lo que se anota es la más nueva de TODAS las que le faltan, no sólo de las que se listaron. */
-  assert.match(app, /visibleWantedAt\.current = wantedVisible \? Math\.max\(\.\.\.wanted\.map\(\(w\) => w\.at\)\) : 0\n/)
-  assert.match(app, /markMarketSeen\(at\)\.catch\(\(\) => \{\}\)/)
-  /* «Verlas» espera a que el cartel termine de cerrarse antes de abrir el Mercado. */
-  assert.match(app, /window\.addEventListener\('popstate', \(\) => openMarketOn\(true\), \{ once: true \}\)\n\s*dismissWanted\(\)/)
+/* EL CARTEL QUE SALÍA AL ABRIR LA APP SE FUE (2026-12-29). Angel, al ver las cajas que reciben al
+   entrar al Mercado: «sacá el cartel que sale al abrir la app». Lo mismo lo dicen la campana, el
+   número del botón «Mercado» y esa caja. Con él se fue el «ya lo vi» (`marketSeen`), que no tenía
+   otro consumidor: el servidor de antes lo sigue mandando y la app no lo lee. Este test es para que
+   no vuelva a medias: un pedazo del cartel sin el resto es un diálogo que nadie puede cerrar. */
+test('el cartel al abrir la app no existe más: ni el componente, ni su estado, ni su «ya lo vi», ni sus botones, ni su hoja', () => {
+  /* Sin los comentarios: el que explica que el cartel se fue nombra sus piezas a propósito. */
+  const app = source('App.jsx').replace(/\/\*[\s\S]*?\*\//g, '')
+  assert.ok(!fs.existsSync(new URL('../src/WantedNotice.jsx', import.meta.url)), 'WantedNotice.jsx volvió')
+  for (const piece of ['WantedDialog', 'WantedNotice', 'freshWanted', 'wantedVisible', 'dismissWanted', 'markWantedSeen', 'markMarketSeen', 'marketSeen', 'seeBell', 'seeWanted'])
+    assert.ok(!app.includes(piece), `App.jsx todavía nombra ${piece}`)
+  /* Los diálogos de la app son los de siempre más el aviso de Angel, y nada más. */
+  assert.match(app, /const isDialogOpen = otherDialogOpen \|\| noticeVisible\n/)
+  assert.match(app, /const closeDialogs = useCallback\(\(\) => \{\n\s*dismissNotice\(\)\n\s*setExportOpen\(false\)/)
+  assert.doesNotMatch(source('api.js'), /marketSeen|market\/seen|markMarketSeen/, 'api.js sigue leyendo o mandando el «ya lo vi»')
+  assert.doesNotMatch(source('MarketBell.jsx'), /onOpen\b/, 'la campana sigue avisando que se abrió')
+  assert.doesNotMatch(source('styles.css'), /\.wanted-list|\.dialog\.wanted/, 'la hoja del cartel sigue')
+  assert.ok(!USE_LABELS['app.wanted.see'] && !USE_LABELS['app.wanted.later'], 'los botones del cartel siguen en el contador')
 })
 
 /* «ME FALTAN» ES UN CHECK JUNTO A LOS FILTROS (2026-12-15). Angel: «agregá un check en el mercado

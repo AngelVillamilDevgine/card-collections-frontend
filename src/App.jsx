@@ -72,10 +72,9 @@ import {
   ApiError,
   downloadJson, readBackupFile, fetchAccount, logout,
   fetchCollection, saveCard, replaceCollection,
-  changePassword, token, TOKEN_STORAGE_KEY, markNoticeSeen, markMarketSeen,
+  changePassword, token, TOKEN_STORAGE_KEY, markNoticeSeen,
 } from './api'
 import NoticeDialog from './Notice'
-import WantedDialog from './WantedNotice'
 import { MarketIcon } from './MarketIcon'
 import TopBar from './TopBar'
 import PageHead from './PageHead'
@@ -1101,10 +1100,10 @@ export default function App() {
      el market te avise cuando alguna carta que te falta se está vendiendo, te moleste».
      El servidor manda en /api/yo las cartas que están en venta (`account.marketCards`) y acá
      se cruzan con la colección: te falta y es de una expansión que ya empezaste (la regla, en
-     `wantedOnSale`). De ese ÚNICO cruce salen las tres cosas que lo dicen, para que no puedan
-     contradecirse: el número del botón «Mercado», el check «Me faltan» con su cartelito
-     «Te falta», y el cartel de abajo. Se recalcula con cada carta que se marca: al cargar la
-     que te faltaba, deja de contarse sola.
+     `wantedOnSale`). De ese ÚNICO cruce sale todo lo que lo dice, para que no puedan
+     contradecirse: el número del botón «Mercado», la campana, el check «Me faltan» con su
+     cartelito «Te falta» y la caja que recibe al entrar al Mercado. Se recalcula con cada
+     carta que se marca: al cargar la que te faltaba, deja de contarse sola.
      Lee `collectionData` y no `quantities`, que se declara más abajo. Y espera a la colección:
      con el álbum todavía sin llegar, todo «falta». */
   const wanted = useMemo(
@@ -1112,35 +1111,14 @@ export default function App() {
     [account?.market, account?.marketCards, collectionLoaded, catalogs, collectionData.cantidades]
   )
   const wantedIds = useMemo(() => new Set(wanted.map((w) => w.id)), [wanted])
-  /* EL CARTEL sale una vez por tanda: sólo si hay alguna publicada DESPUÉS de lo último que
-     esta cuenta ya vio en él (`marketSeen`, que vive en la cuenta y vale en todos sus
-     aparatos). Va después del aviso de Angel —nunca dos carteles a la vez— y, como él, sólo
-     sobre las cartas y sin nada más encima. */
-  const freshWanted = useMemo(() => wanted.filter((w) => w.at > (account?.marketSeen ?? 0)), [wanted, account?.marketSeen])
-  const wantedVisible = freshWanted.length > 0 && !account.mustChange && !otherDialogOpen && panelView === null && !noticeVisible
-  /* Por ref, igual que el aviso: `closeDialogs` no puede dar por visto un cartel que no estaba
-     a la vista. Lo que se anota es el instante de la más nueva de TODAS las que le faltan. */
-  const visibleWantedAt = useRef(0)
-  visibleWantedAt.current = wantedVisible ? Math.max(...wanted.map((w) => w.at)) : 0
-  /* «YA LO VI» SE ANOTA EN UN SOLO LUGAR, para el cartel y para la campana. */
-  const markWantedSeen = useCallback((at) => {
-    if (!at) return
-    setAccount((c) => (c ? { ...c, marketSeen: Math.max(c.marketSeen ?? 0, at) } : c))
-    /* Si no llega a anotarse, vuelve a salir la próxima vez: es el lado inofensivo. */
-    markMarketSeen(at).catch(() => {})
-  }, [])
-  const dismissWanted = useCallback(() => markWantedSeen(visibleWantedAt.current), [markWantedSeen])
-  /* ABRIR LA CAMPANA TAMBIÉN ES HABERLAS VISTO: ahí está la lista entera. Sin esto, quien las
-     miró en la campana estando en el Mercado se encontraba el cartel al volver a sus cartas.
-     Sólo si hay alguna nueva: sin nada nuevo, abrir la campana no le pide nada al servidor. */
-  const freshWantedAt = useRef(0)
-  freshWantedAt.current = freshWanted.length ? Math.max(...wanted.map((w) => w.at)) : 0
-  const seeBell = useCallback(() => markWantedSeen(freshWantedAt.current), [markWantedSeen])
+  /* EL CARTEL QUE SALÍA AL ABRIR LA APP con esas cartas («Se vende una carta que te falta», una
+     vez por tanda, con «ya lo vi» anotado en la cuenta) SE FUE el 2026-12-29, pedido de Angel:
+     lo mismo lo dicen la campana, el número del botón «Mercado» y la caja al entrar al Mercado.
+     Con él se fue el único consumidor de `marketSeen`. */
 
-  const isDialogOpen = otherDialogOpen || noticeVisible || wantedVisible
+  const isDialogOpen = otherDialogOpen || noticeVisible
   const closeDialogs = useCallback(() => {
     dismissNotice()
-    dismissWanted()
     setExportOpen(false)
     setPasswordDialogOpen(false)
     setProfileOpen(false)
@@ -1154,7 +1132,7 @@ export default function App() {
     setVariantPrompt(null)
     setPendingRestore(null)
     setCelebration(null)
-  }, [dismissNotice, dismissWanted])
+  }, [dismissNotice])
   useCloseOnBack(isDialogOpen, closeDialogs)
 
   /* QUE NO SE SCROLLEE LO DE ATRÁS mientras hay algo encima. Va en un solo lugar para
@@ -1228,15 +1206,6 @@ export default function App() {
     if (marketOpen && routeHash() === PANEL_HASH.market) { setWantedRequest((r) => ({ on: true, n: r.n + 1 })); return }
     openMarketOn(true)
     setMarketSignal((n) => n + 1)
-  }
-  /* «VERLAS EN EL MERCADO», desde el cartel. Cerrarlo saca su entrada del historial con un
-     `back()` asíncrono, y el Mercado empuja la suya: a la vez, ese `back()` se la llevaría
-     puesta. Es lo mismo que pasa con el cajón (`afterMenu`): se espera el `popstate` de ese
-     cierre con un oyente de un solo uso, y recién ahí se abre. */
-  const seeWanted = () => {
-    if (!visibleWantedAt.current) return
-    window.addEventListener('popstate', () => openMarketOn(true), { once: true })
-    dismissWanted()
   }
   /* «INICIO», desde la barra lateral: a las cartas, estés donde estés (2026-12-09). EMPUJA una
      entrada y no hace `back()` como «Volver», y la diferencia es a propósito: «Volver»
@@ -2509,10 +2478,11 @@ export default function App() {
   const accountName = displayName(account)
   const accountInitials = initialsOf(account)
   /* LA CAMPANA (2026-12-14): cada publicación de una carta que le falta, siempre a mano. Lee
-     el MISMO cruce que el cartel, el número del botón «Mercado» y el check «Me faltan». */
+     el MISMO cruce que el número del botón «Mercado», el check «Me faltan» y la caja al
+     entrar al Mercado. */
   const marketBell = (
     <MarketBell items={wanted} surface={surface} tintBoost={tintBoost}
-                onOpen={seeBell} onOpenListing={openListing} onSeeAll={seeAllWanted} />
+                onOpenListing={openListing} onSeeAll={seeAllWanted} />
   )
   const accountActions = (
     <AccountActions username={account.username} name={accountName} initials={accountInitials}
@@ -3314,7 +3284,6 @@ export default function App() {
       )}
 
       {noticeVisible && <NoticeDialog notice={account.notice} onClose={dismissNotice} />}
-      {wantedVisible && <WantedDialog fresh={freshWanted} total={wanted.length} onSee={seeWanted} onClose={dismissWanted} />}
 
       {/* EL MERCADO: una página a pantalla completa, como el panel, y con su mismo cuidado:
           el límite de error y el respaldo tienen la forma de la página, para que un pedazo
